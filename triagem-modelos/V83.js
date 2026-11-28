@@ -97,6 +97,7 @@ window.TRIAGEM = {
     lead: "Massagens com óleos essenciais e cremes naturais, no Espaço Viver, em Porto Alegre.",
     comoFunciona: [
       ["Escolhe teu cuidado", "Sessão única ou tratamento, e o dia e horário que ficam melhor pra ti."],
+      ["Confirma no meu WhatsApp", "Ao agendar, tu vai direto pro meu WhatsApp pra confirmar o horário e tirar qualquer dúvida."],
       ["Vem pro Espaço Viver", "R. Ramiro Barcelos, 1982, sala 202, em Porto Alegre."],
       ["Paga só depois", "Tu paga no dia, depois do atendimento. Nada agora."],
     ],
