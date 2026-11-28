@@ -13,13 +13,15 @@ const SLUG = location.pathname.replace(/^\/triagem\/?/, '').replace(/\/+$/, '').
 const app = document.getElementById('app');
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const $ = id => document.getElementById(id);
-let M, SERV = [], CHAVE, st, TESTE = false;
+let M, SERV = [], CHAVE, st, TESTE = false, PROMO = null;
 
 (async function carregar() {
   if (!SLUG) { app.innerHTML = '<p class="lead">Link incompleto.</p>'; return; }
   try {
-    const { data } = await supabase.from('agenda_config').select('servicos, whatsapp, titulo, ativo').eq('slug', SLUG).maybeSingle();
+    let { data, error } = await supabase.from('agenda_config').select('servicos, whatsapp, titulo, ativo, promo').eq('slug', SLUG).maybeSingle();
+    if (error) ({ data } = await supabase.from('agenda_config').select('servicos, whatsapp, titulo, ativo').eq('slug', SLUG).maybeSingle());
     SERV = Array.isArray(data?.servicos) ? data.servicos : [];
+    PROMO = data?.promo || null;
   } catch (e) { SERV = []; }
   const s = document.createElement('script');
   const MOD = new URLSearchParams(location.search).get('modelo');
@@ -33,6 +35,7 @@ let M, SERV = [], CHAVE, st, TESTE = false;
 // === BLOCO 2: ESTADO (fica salvo no celular: se sair, continua de onde parou) ===
 function iniciar() {
   M = window.TRIAGEM;
+  _promoDaAgenda();
   const c = M.cores || {};
   const raiz = document.documentElement.style;
   if (c.principal) raiz.setProperty('--cor', c.principal);
@@ -401,6 +404,16 @@ function mascara(v) {
 }
 
 // === BLOCO 5: PREÇOS (Black até o prazo, depois o preço novo) ===
+// (28/11) Promoção configurada na Agenda manda: vira o prazo/preços do modelo
+// (black = preço da promoção, depois = preço normal do cadastro). Sem promoção
+// configurada, vale o que está no modelo (nada muda pra quem não configurou).
+function _promoDaAgenda() {
+  if (!PROMO?.ate || !PROMO.precos) return;
+  const [, mm, dd] = PROMO.ate.split('-');
+  const black = {}, depois = {};
+  for (const sv of SERV) if (PROMO.precos[sv.id] != null) { black[sv.nome] = Number(PROMO.precos[sv.id]); if (sv.preco != null) depois[sv.nome] = Number(sv.preco); }
+  M.precos = { ...(M.precos || {}), prazo: `${dd}/${mm}`, black, depois };
+}
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 // nome igual ou o da agenda começando com o do modelo ("Deusa Grega – … (avaliação + 4 sessões)")
 const servPorNome = nome => { const n = norm(nome); return n ? (SERV.find(s => norm(s.nome) === n) || SERV.find(s => norm(s.nome).startsWith(n)) || null) : null; };

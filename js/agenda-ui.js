@@ -17,6 +17,8 @@ import { abrirCupons, gerarCupomCliente, abrirPresente, listarCuponsAtivos, envi
 import { abrirIdentidade } from './identidade-ui.js';
 import { PROTOCOLOS, ACOMPS, acompDoServico, fichaDoServico, FICHAS_NOMES } from './fotos-guiadas.js';
 import { carregarFinanceiro, perfilFinanceiroHtml, wirePerfilFinanceiro, aoFinalizarAtendimento, abrirFinanceiro, abrirCampanhas, abrirProdutos, custoServico, salvarCustos, finCfg } from './financeiro-ui.js';
+import { temDirect, abrirResponderInstagram, clientesDoInstagram } from './direct-instagram.js';
+import { precoAtual, promoAtiva, dataCurta } from './promo.js';
 import { carregarFichas, secaoFichaHtml, wireSecaoFicha, perfilFichaHtml, wirePerfilFicha, statusFichaClienteHtml, oferecerFichaAposAgendar } from './ficha-ui.js';
 
 const DOWS = [
@@ -42,6 +44,9 @@ function _fonteDoServicoNome(nome) {
   const base = sv.pacoteDe && (_cfg.servicos || []).find(x => x.id === sv.pacoteDe);
   return base?.fonteId || null;
 }
+// Campos que o editor de serviços controla (o resto, como horarios/destaque/nota, é preservado no Salvar)
+const _CAMPOS_DO_EDITOR = new Set(['id', 'nome', 'duracaoMin', 'preco', 'sessoes', 'acomp', 'pacoteDe', 'ficha', 'fonteId']);
+let _doInsta = [];   // (28/11) clientes salvas pelo "💬 Responder no Instagram"
 function _clientesVis() {
   const cs = _clientes();
   if (_modo !== 'clientes' || !_fonteFiltro) return cs;
@@ -101,6 +106,19 @@ function _clientes() {
     if (!c.contato && t.cliente_contato) c.contato = t.cliente_contato;
     (c.triagens = c.triagens || []).push(t);
   }
+  // (28/11) Clientes do Instagram: com WhatsApp juntam pela mesma regra; sem, pelo nome ou @
+  for (const d of _doInsta) {
+    const nk = _numChave(d.contato), nm = _nomeChave(d.nome);
+    let c = (nk && [...map.values()].find(x => _numChave(x.key) === nk || _numChave(x.contato) === nk))
+      || (nm && [...map.values()].find(x => _nomeChave(x.nome) === nm));
+    if (!c) {
+      const key = (d.contato || '').replace(/\D/g, '') || `ig:${d.instagram || d.nome || d.id}`;
+      c = { key, nome: d.nome || ('@' + String(d.instagram || '').replace(/^@+/, '')), contato: d.contato || null, ags: [] };
+      map.set(nk || key, c);
+    }
+    if (!c.contato && d.contato) c.contato = d.contato;
+    c.instagram = d.instagram || c.instagram; c.direct = d;
+  }
   return [...map.values()].sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
 }
 
@@ -111,6 +129,7 @@ function _etapa(c) {
   if (ags.some(a => a.status === 'confirmado')) return { ic: '📅', txt: 'Agendou' };
   if (ags.length) return { ic: '⚠️', txt: ags.some(a => a.status === 'faltou') ? 'Faltou' : 'Cancelou' };
   if ((c.triagens || []).length) return { ic: '📝', txt: 'Só triagem' };
+  if (c.direct) return { ic: '📸', txt: 'Instagram' };
   return { ic: '', txt: '' };
 }
 
@@ -157,6 +176,7 @@ function _proximosHtml() {
 async function _recarregarClientes() {
   _todos = await getAgendamentosTodos().catch(() => _todos);
   _triagens = await getTriagens().catch(() => _triagens);
+  _doInsta = await clientesDoInstagram().catch(() => _doInsta);
 }
 
 // (26/11) Excluir a cliente: cancela os atendimentos dela e apaga as triagens.
@@ -368,7 +388,7 @@ export async function montarAgendaInline(container, { dataISO } = {}) {
       const serv = servs.find(s => s.id === servId) || null;
       let dur = serv?.duracaoMin || null;
       if (horaFim) { const d = _difMin(hora, horaFim); if (d > 0) dur = d; }
-      const patch = { id: null, data: dataISO, hora, cliente_nome: nome, cliente_contato: zap, servico: serv?.nome || null, preco: serv?.preco ?? null, duracao_min: dur };
+      const patch = { id: null, data: dataISO, hora, cliente_nome: nome, cliente_contato: zap, servico: serv?.nome || null, preco: serv ? precoAtual(_cfg, serv) : null, duracao_min: dur };
       const novoId = await salvarAgendamentoManual(patch);
       marcarAgendamentoVisto(novoId);   // o dono criou → não é "novo" pra ele
       await sincronizarCompromissos().catch(() => {});
@@ -516,6 +536,7 @@ export async function abrirAgenda(opts) {
     await _carregarOcupados();   // slots já tomados (agendamentos + compromissos) pra marcar no editor
     await carregarFichas(_cfg);  // fichas de atendimento (se a profissão estiver escolhida)
     _triagens = await getTriagens().catch(() => []);   // quem fez a triagem (/triagem/<slug>)
+    _doInsta = await clientesDoInstagram().catch(() => []);   // quem chegou pelo Direct e foi salva
     await carregarFinanceiro().catch(() => {});        // vendas, custos e campanhas
     _fontes = await import('./renda.js').then(R => R.lerFontes()).then(fs => fs.filter(f => f.tipo !== 'grupo')).catch(() => []);
   } catch (e) {
@@ -592,6 +613,8 @@ function desenhar() {
       <div class="ag-servs" id="ag-servs"></div>
       <button class="ag-serv-add-btn" id="ag-serv-add" type="button">➕ Adicionar serviço</button>`)}
 
+      ${_bloco('promo', '🏷️ Promoção', _promoHtml(), promoAtiva(_cfg) ? `<span class="ag-tit-qtd">até ${dataCurta(_cfg.promo.ate)}</span>` : '')}
+
       ${_bloco('dias', '📆 Dias e horários', `
       <div class="ag-serv-sub">Dia desligado não aparece pro cliente.</div>
       <div class="ag-diassem" id="ag-diassem">
@@ -650,6 +673,7 @@ function _corpoClientes(clientesHtml) {
 
       <div class="fin-topo">
         <button class="fin-topo-btn" id="ag-fin" type="button">💰 Financeiro</button>
+        ${temDirect(_cfg) ? '<button class="fin-topo-btn" id="ag-direct" type="button">💬 Responder no Instagram</button>' : ''}
         <button class="fin-topo-btn" id="ag-camp" type="button">📣 Campanhas</button>
         <button class="fin-topo-btn" id="ag-prod" type="button">🧴 Produtos</button>
         <button class="fin-topo-btn" id="ag-cup" type="button">🎟️ Cupons</button>
@@ -683,7 +707,47 @@ function _refTimes() {
 }
 
 // Handlers que existem uma vez só (tabs, fechar, copiar, salvar, cancelar).
+// (28/11) PROMOÇÃO configurável: nome, válida até e preço na promoção de cada serviço.
+// Agenda pública, triagem e mensagens leem daqui; passou da data → preço normal.
+function _promoHtml() {
+  const p = _cfg.promo || {};
+  const servs = (_cfg.servicos || []).filter(sv => (sv.nome || '').trim() && !sv.pacoteDe);
+  const st = promoAtiva(_cfg) ? `✅ Valendo até ${dataCurta(p.ate)}` : p.ate ? `⏸️ Terminou em ${dataCurta(p.ate)}: valem os preços normais` : 'Sem promoção: valem os preços normais';
+  return `
+    <div class="ag-serv-sub">Ex.: Black Friday. Até a data, o serviço com preço aqui sai por esse preço na agenda, na triagem e nas mensagens. Depois volta sozinho pro preço normal. Pra estender, é só trocar a data.</div>
+    <div class="ag-promo-st">${st}</div>
+    <div class="dm-2col">
+      <label class="input-field"><div class="input-field-label">Nome da promoção</div><input id="pr-nome" value="${_esc(p.nome || '')}" placeholder="Ex: Black Friday"></label>
+      <label class="input-field"><div class="input-field-label">Vale até (inclusive)</div><input id="pr-ate" type="date" value="${_esc(p.ate || '')}"></label>
+    </div>
+    <div class="ag-sub-tit">Preço na promoção</div>
+    <div class="ag-serv-sub">Deixe vazio o serviço que não entra.</div>
+    ${servs.map(sv => `<label class="ag-promo-linha"><span>${_esc(sv.nome)}<small>${sv.preco != null ? `normal R$ ${_preco(sv.preco)}` : 'sem preço normal'}</small></span>
+      <input class="ag-serv-preco" data-pr-serv="${_esc(sv.id)}" type="text" inputmode="decimal" value="${p.precos?.[sv.id] != null ? _preco(p.precos[sv.id]) : ''}" placeholder="—"></label>`).join('')}
+    <div class="ag-fbtns"><button class="btn-secondary" id="pr-limpar" type="button">Encerrar promoção</button><button class="btn-primary" id="pr-salvar" type="button">Salvar promoção</button></div>`;
+}
+function _wirePromo(corpo) {
+  const sec = corpo.querySelector('[data-bloco="promo"]'); if (!sec) return;
+  const gravar = async (promo, btn) => {
+    btn.disabled = true; const t = btn.textContent; btn.textContent = 'Salvando…';
+    try {
+      await salvarAgendaConfig({ promo });
+      _cfg.promo = promo; desenhar(); showToast(promo ? '✅ Promoção salva' : 'Promoção encerrada: valem os preços normais', 'success');
+    } catch (e) { showToast('Erro: ' + e.message, 'error'); if (btn.isConnected) { btn.disabled = false; btn.textContent = t; } }
+  };
+  sec.querySelector('#pr-salvar')?.addEventListener('click', e => {
+    const nome = sec.querySelector('#pr-nome').value.trim(), ate = sec.querySelector('#pr-ate').value;
+    const precos = {};
+    sec.querySelectorAll('[data-pr-serv]').forEach(i => { const v = String(i.value).replace(',', '.').trim(); if (v !== '' && !isNaN(Number(v))) precos[i.dataset.prServ] = Number(v); });
+    if (!nome || !ate) { showToast('Preencha o nome e a data da promoção', 'info'); return; }
+    if (!Object.keys(precos).length) { showToast('Coloque o preço na promoção de pelo menos um serviço', 'info'); return; }
+    gravar({ nome, ate, precos }, e.currentTarget);
+  });
+  sec.querySelector('#pr-limpar')?.addEventListener('click', e => gravar(null, e.currentTarget));
+}
+
 function wireFixos(corpo) {
+  _wirePromo(corpo);
   // history.back() (não _close direto): assim o popstate chega ANTES da remoção
   // do overlay, e a guarda do hub Ferramentas (if #agenda-ov return) funciona —
   // senão o hub fechava junto e caía na Home. Igual ao back físico do Android.
@@ -829,6 +893,8 @@ ${_linkTriagemZap()}`;
   });
   corpo.querySelector('#ag-fin')?.addEventListener('click', () => abrirFinanceiro({ clientes: _clientesVis(), servicos: _cfg.servicos || [] }));
   corpo.querySelector('#ag-camp')?.addEventListener('click', () => abrirCampanhas({ clientes: _clientesVis() }));
+  corpo.querySelector('#ag-direct')?.addEventListener('click', () => abrirResponderInstagram(_cfg, {
+    aoMudarClientes: async () => { await _recarregarClientes(); desenhar(); } }));
   corpo.querySelector('#ag-prod')?.addEventListener('click', () => abrirProdutos());
   const _optsCupom = () => ({ servicos: (_cfg.servicos || []).filter(s => !s.pacoteDe), marca: (String(_cfg.titulo || '').split(' · ')[1] || _cfg.titulo || '').trim(), linkAgenda: _linkPublico(), linkCupom: _linkCupom(), cfg: _cfg });
   corpo.querySelector('#ag-idv')?.addEventListener('click', () => abrirIdentidade(_cfg));
@@ -1207,7 +1273,7 @@ async function _formAgendamento(ag, opts = {}) {
     try {
       const patch = {
         id: st.id, data, hora: st.hora, cliente_nome: nome, cliente_contato: zap,
-        servico: serv?.nome || null, preco: serv?.preco ?? null, duracao_min: dur,
+        servico: serv?.nome || null, preco: serv ? precoAtual(_cfg, serv) : null, duracao_min: dur,
       };
       const savedId = await salvarAgendamentoManual(patch);
       marcarAgendamentoVisto(st.id || savedId);   // o dono criou/editou → não é "novo"
@@ -1239,7 +1305,8 @@ async function salvar() {
   _syncServicos();
   const servicos = _cfg.servicos
     .filter(s => (s.nome || '').trim())
-    .map(s => ({ id: s.id, nome: s.nome.trim(), duracaoMin: parseInt(s.duracaoMin, 10) || 60, preco: (s.preco == null || s.preco === '') ? null : Number(s.preco), ...((s.sessoes || 1) > 1 ? { sessoes: s.sessoes } : {}), ...(Array.isArray(s.acomp) ? { acomp: s.acomp } : {}), ...(s.pacoteDe ? { pacoteDe: s.pacoteDe } : {}), ...(s.ficha ? { ficha: s.ficha } : {}), ...(s.fonteId ? { fonteId: s.fonteId } : {}) }));
+    // (28/11) mantém os campos extras (horarios, destaque, nota…) — antes o Salvar apagava
+    .map(s => ({ ...Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith('_') && !_CAMPOS_DO_EDITOR.has(k))), id: s.id, nome: s.nome.trim(), duracaoMin: parseInt(s.duracaoMin, 10) || 60, preco: (s.preco == null || s.preco === '') ? null : Number(s.preco), ...((s.sessoes || 1) > 1 ? { sessoes: s.sessoes } : {}), ...(Array.isArray(s.acomp) ? { acomp: s.acomp } : {}), ...(s.pacoteDe ? { pacoteDe: s.pacoteDe } : {}), ...(s.ficha ? { ficha: s.ficha } : {}), ...(s.fonteId ? { fonteId: s.fonteId } : {}) }));
   // custos ficam fora da agenda (a agenda é pública): financeiro_cfg
   const custos = {}; for (const sv of _cfg.servicos) if ((sv.nome || '').trim()) custos[sv.id] = Number(sv._custo ?? custoServico(sv.id)) || 0;
   // limpa dias vazios do PADRÃO

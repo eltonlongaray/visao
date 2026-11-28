@@ -9762,3 +9762,26 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 .rel-funil-it b { min-width: 24px; text-align: right; }
 .rel-passos { margin: 0 0 8px; padding-left: 20px; line-height: 1.5; font-size: 14px; }
 .rel-script { font-family: ui-monospace, monospace; font-size: 11px; }
+
+/* ── 💬 Responder no Instagram + 🏷️ Promoção (Agenda, 28/11/2026) ── */
+.dm-head { display: flex; align-items: center; gap: 8px; }
+.dm-head .ag-fhead { flex: 1; margin: 0; }
+.dm-voltar, .dm-x { flex: none; width: 34px; height: 34px; border-radius: 50%; border: none; background: none; color: var(--muted); font-size: 1.15rem; cursor: pointer; }
+.dm-voltar { font-size: 1.6rem; line-height: 1; }
+.dm-sec { font-weight: 700; font-size: 13.5px; margin: 14px 2px 6px; }
+.dm-nova { width: 100%; margin: 10px 0 4px; }
+.dm-ops { margin-bottom: 4px; }
+.dm-op { display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left; }
+.dm-op small { font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.dm-copiar { width: auto; padding: 11px 22px; margin: 0; }
+.dm-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dm-excluir { display: block; width: 100%; margin-top: 18px; padding: 10px; background: none; border: none; color: var(--red, #ef4444); font: inherit; font-size: 13px; cursor: pointer; }
+.ag-msg-op.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.ag-promo-st { margin: 8px 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--card); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-left: 4px solid var(--accent); font-size: 13px; }
+.ag-promo-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.ag-promo-linha span { flex: 1; min-width: 0; font-size: 13.5px; }
+.ag-promo-linha small { display: block; color: var(--muted); font-size: 11.5px; }
+.ag-promo-linha input { width: 96px; flex: none; }
+
+/* Botões do Responder no Instagram no padrão Ritual (sem degradê nem brilho) */
+.dm-nova, .dm-copiar { background: var(--card) !important; color: var(--text) !important; box-shadow: none !important; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent) !important; border-left: 4px solid var(--accent) !important; font-weight: 700; }

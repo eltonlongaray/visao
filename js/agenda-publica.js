@@ -4,6 +4,7 @@
 // nome + WhatsApp. Usa só as funções anônimas de agenda.js (RPCs seguras).
 // ─────────────────────────────────────────────────────────────
 import { supabase } from './config-supabase.js';
+import { precoAtual, precoPromo } from './promo.js';
 import { getAgendaPublica, getSlotsOcupados, estaOcupado, criarAgendamento, criarAgendamentoCombo, cancelarAgendamentoPublico, getMeusAgendamentos, cancelarMeuAgendamento, fichaStatusPublico, validarCupom, aplicarCupom } from './agenda-publica-dados.js';
 
 const pad = n => String(n).padStart(2, '0');
@@ -151,7 +152,8 @@ export async function renderAgendaPublica(app, slug) {
   }
   _montarDias();
 
-  const servicos = Array.isArray(cfg.servicos) ? cfg.servicos : [];
+  // (28/11) promoção da Agenda: até a data o serviço sai pelo preço dela (o agendamento grava esse preço)
+  const servicos = (Array.isArray(cfg.servicos) ? cfg.servicos : []).map(s => (precoPromo(cfg, s) != null ? { ...s, preco: precoAtual(cfg, s), precoNormal: s.preco } : s));
 
   // ── Navegação por SEMANA (‹ 07–13 Set ›), igual ao lado do profissional ──
   const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];

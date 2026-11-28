@@ -7,6 +7,7 @@
 // === BLOCO 1: IMPORTS E CONFIG ===
 import { getSlotsOcupados, estaOcupado } from './agenda.js';
 import { showToast } from './aviso-tela.js';
+import { promoAtiva as promoDaAgenda, precoAtual, dataCurta } from './promo.js';
 
 // Promoção por profissional (some sozinha depois de "ate"). Mesmo texto aprovado da triagem/agenda.
 const PROMO = {
@@ -30,7 +31,13 @@ const lista = v => {
   const xs = String(v || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
   return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : (xs[0] || '');
 };
-const promoAtiva = slug => { const p = PROMO[slug]; return p && iso(new Date()) <= p.ate ? p : null; };
+// (28/11) Promoção configurada na Agenda (agenda_config.promo) manda; o PROMO fixo acima
+// só vale pra quem ainda não configurou (reserva, pra nada mudar sem querer).
+const temPromoNaAgenda = cfg => !!cfg?.promo?.ate;
+function promoAtiva(cfg) {
+  if (temPromoNaAgenda(cfg)) { const p = promoDaAgenda(cfg); return p ? { nome: `preço da ${p.nome}`, prazo: dataCurta(p.ate) } : null; }
+  const p = PROMO[cfg?.slug]; return p && iso(new Date()) <= p.ate ? p : null;
+}
 
 function _zapLink(contato, texto) {
   let d = String(contato || '').replace(/\D/g, '');
@@ -56,10 +63,10 @@ function _horariosDoDia(cfg, d) {
 // (27/11) Horário oferecido numa mensagem fica guardado pra AQUELA cliente por 2 dias (neste aparelho):
 // a próxima cliente recebe outros horários, pra duas não aceitarem o mesmo.
 const _OFK = slug => `falcon_hor_oferecidos_${slug}`;
-function _oferecidos(slug) {
+export function _oferecidos(slug) {
   try { const a = JSON.parse(localStorage.getItem(_OFK(slug)) || '[]'); return Array.isArray(a) ? a.filter(x => x.ate > Date.now()) : []; } catch { return []; }
 }
-function marcarOferecidos(slug, cli, hs) {
+export function marcarOferecidos(slug, cli, hs) {
   try {
     const a = _oferecidos(slug).filter(x => x.cli !== cli);
     for (const h of hs) a.push({ k: h.k, dur: h.dur || 60, cli, ate: Date.now() + 2 * 86400000 });
@@ -94,7 +101,8 @@ function dadosCliente(cfg, c) {
   const servNome = (r.plano || [])[0] || r.indicacao || '';
   const serv = (cfg?.servicos || []).find(s => s.nome === servNome) || (cfg?.servicos || []).find(s => servNome && s.nome.startsWith(nomeCurto(servNome)));
   const promoPreco = Object.entries(PRECO_PROMO[cfg?.slug] || {}).find(([k]) => nomeCurto(servNome).startsWith(k))?.[1];
-  const preco = promoAtiva(cfg?.slug) && promoPreco != null ? promoPreco : serv?.preco;
+  const preco = temPromoNaAgenda(cfg) ? (serv ? precoAtual(cfg, serv) : null)
+    : (promoAtiva(cfg) && promoPreco != null ? promoPreco : serv?.preco);
   const queixa = lista(resp['Incômodo']);
   const regiao = lista(resp['Região']);
   const casa = String(resp['Cuidar em casa'] || '');
@@ -115,7 +123,7 @@ function dadosCliente(cfg, c) {
 // === BLOCO 5: MODELOS DE MENSAGEM ===
 // Regras (o "jeito de abordar"): nome · o que ela marcou · tirar as travas (data e pagamento) · 2 horários
 function modelos(cfg, c, hs) {
-  const d = dadosCliente(cfg, c), q = _quem(cfg), p = promoAtiva(cfg?.slug);
+  const d = dadosCliente(cfg, c), q = _quem(cfg), p = promoAtiva(cfg);
   const oi = `Oi${d.nome ? ', ' + d.nome : ''}!`;
   const h2 = hs.length >= 2 ? `${hs[0]} ou ${hs[1]}` : (hs[0] || 'um horário essa semana');
   // (27/11) pacote diz que são N sessões, e o preço é do tratamento todo
