@@ -84,8 +84,9 @@ window.TRIAGEM = {
 
   // === BLOCO 2: PERGUNTAS (uma por tela; "mostrarSe" faz a pergunta aparecer só quando faz sentido) ===
   perguntas: [
-    { id: "incomodo", grupo: "Sobre ti", tipo: "multi", curto: "Incômodo",
-      q: "O que mais te incomoda hoje?", ajuda: "Pode marcar mais de uma.",
+    // (30/11) UMA só: o que MAIS incomoda decide as próximas telas; o resto ela marca na tela "casa" no fim
+    { id: "incomodo", grupo: "Sobre ti", tipo: "unica", curto: "Incômodo",
+      q: "O que mais te incomoda hoje?", ajuda: "Escolhe o principal. No final tu pode contar o que mais te incomoda.",
       ops: [
         { v: "Celulite", icone: "🍑" }, { v: "Estrias", icone: "〰️" }, { v: "Flacidez", icone: "🤍" }, { v: "Gordura localizada / medidas", icone: "📏" },
         { v: "Inchaço e retenção", icone: "💧" }, { v: "Manchas", icone: "🌗" }, { v: "Acne, cravos, pele oleosa e/ou porosa", icone: "🌸" },
@@ -169,8 +170,8 @@ window.TRIAGEM = {
 
     // === CUIDADO EM CASA (aprovado 15/11): necessidades, sem mostrar produto; o catálogo vem depois ===
     { id: "casa", grupo: "Pra continuar em casa", tipo: "multi", curto: "Cuidar em casa",
-      q: "No atendimento eu uso óleos essenciais e cremes naturais",
-      destaque: ["E tu pode levar pra casa pra continuar ou iniciar um novo tratamento.", "O que te interessa? Pode marcar mais de uma."],
+      q: "Além do atendimento que tu escolheu, tem mais alguma coisa que te incomoda?",
+      destaque: ["No atendimento eu uso óleos essenciais e cremes naturais, e tu pode levar pra casa pra cuidar disso também.", "Pode marcar mais de uma."],
       exclusivas: ["Não tenho interesse no momento"],
       // O que combina com o que ela marcou no começo sobe pro topo com selo
       combina: {
@@ -238,6 +239,7 @@ window.TRIAGEM = {
   // Toda queixa marcada aparece no resultado: se nenhum serviço dela está na indicação/opções/extras,
   // entra o primeiro de "interessesPor" como "Quer cuidar disso também?" (gestante não recebe Deusa/Esculpe)
   indicacao(r) {
+    r = { ...r, incomodo: [].concat(r.incomodo || []) };   // (30/11) incômodo virou escolha única
     const ind = this._indicacaoBase(r);
     const gestante = (r.saude || []).includes("Estou gestante");
     const base = n => String(n || "").split(" – ")[0].split(" (")[0];
@@ -332,6 +334,7 @@ window.TRIAGEM = {
 
   // === BLOCO 5: BLEND PERSONALIZADO (junta tudo que a pessoa marcou num blend só dela) ===
   blendPersonalizadoDesligado(r) {
+    r = { ...r, incomodo: [].concat(r.incomodo || []) };
     const focos = {
       "Manchas ou melasma": ["rosto", "clareamento das manchas"], "Acne e espinhas": ["rosto", "controle da acne"],
       "Cravos e poros abertos": ["rosto", "limpeza dos poros"], "Oleosidade": ["rosto", "controle da oleosidade"],
