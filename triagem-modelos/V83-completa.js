@@ -154,7 +154,7 @@ window.TRIAGEM = {
       q: "E a tua pele, tem algo que te incomoda?", ajuda: "Assim eu já cuido disso também. Pode marcar mais de uma.",
       exclusivas: ["Nada disso"],
       ops: [
-        { v: "Manchas ou melasma", icone: "🌗", ocultarSe: ["Manchas"] }, { v: "Acne e espinhas", icone: "🌸", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] }, { v: "Cravos e poros abertos", icone: "🔍", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] },
+        { v: "Manchas ou melasma", icone: "🌗", ocultarSe: ["Manchas"] }, { v: "Espinhas", icone: "🌸", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] }, { v: "Cravos e poros abertos", icone: "🔍", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] },
         { v: "Oleosidade", icone: "💧", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] }, { v: "Ressecamento", icone: "🏜️" }, { v: "Olheiras", icone: "👁️" },
         { v: "Flacidez no rosto", icone: "✨" }, { v: "Queda de cabelo", icone: "💇", ocultarSe: ["Queda de cabelo"] }, { v: "Nada disso" }
       ] },
@@ -175,7 +175,7 @@ window.TRIAGEM = {
       exclusivas: ["Não tenho interesse no momento"],
       // O que combina com o que ela marcou no começo sobe pro topo com selo
       combina: {
-        "Espinhas, cravos e pele oleosa": ["Acne, cravos, pele oleosa e/ou porosa", "Acne e espinhas", "Cravos e poros abertos", "Oleosidade"],
+        "Espinhas, cravos e pele oleosa": ["Acne, cravos, pele oleosa e/ou porosa", "Espinhas", "Cravos e poros abertos", "Oleosidade"],
         "Manchas na axila e virilha": ["Manchas"],
         "Olheiras e bolsas nos olhos": ["Olheiras"],
         "Pele seca": ["Ressecamento"],
@@ -272,7 +272,7 @@ window.TRIAGEM = {
     const principal = inc[0];
     const pele = r.pele || [];
     const acne = principal !== "Acne, cravos, pele oleosa e/ou porosa" &&
-      (inc.includes("Acne, cravos, pele oleosa e/ou porosa") || pele.includes("Acne e espinhas") || pele.includes("Cravos e poros abertos"));
+      (inc.includes("Acne, cravos, pele oleosa e/ou porosa") || pele.includes("Espinhas") || pele.includes("Cravos e poros abertos"));
     // Extra que a cliente pode somar (ex.: espinhas → tratamento de acne)
     const extras = acne ? [{ servico: "Limpeza de pele", titulo: "Tratamento de acne", porque: "Tu contou que tem espinhas: dá pra cuidar disso também." }] : [];
     // O que ela marcou em "casa" também vira sugestão de serviço pra somar no atendimento
@@ -336,7 +336,7 @@ window.TRIAGEM = {
   blendPersonalizadoDesligado(r) {
     r = { ...r, incomodo: [].concat(r.incomodo || []) };
     const focos = {
-      "Manchas ou melasma": ["rosto", "clareamento das manchas"], "Acne e espinhas": ["rosto", "controle da acne"],
+      "Manchas ou melasma": ["rosto", "clareamento das manchas"], "Espinhas": ["rosto", "controle da acne"],
       "Cravos e poros abertos": ["rosto", "limpeza dos poros"], "Oleosidade": ["rosto", "controle da oleosidade"],
       "Ressecamento": ["rosto", "hidratação profunda"], "Olheiras": ["rosto", "suavizar as olheiras"],
       "Flacidez no rosto": ["rosto", "firmeza da pele"], "Queda de cabelo": ["cabelo", "fortalecer os fios"],
