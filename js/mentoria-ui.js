@@ -321,7 +321,7 @@ function _permutaHtml(l) {
       ${r.pessoas.map(q => `<button class="mt-perm-check mt-perm-outra" data-perm="feita" data-quem="${_esc(q)}" type="button"><span class="mt-perm-ck"></span><span>${Serv} nº ${r.feitas + 1} · pra ${_esc(q)}<small>Também paga a mentoria</small></span></button>`).join('')}`}
     ${ult ? `<div class="mt-perm-ult">Última: <b>nº ${ult.n}</b> em ${_quando(ult)}</div>` : ''}
     ${itens.length ? `<details class="mt-hist"${_histAberto.has(l.id) ? ' open' : ''} data-hist><summary><span>🗓️ Histórico <span class="mt-qtd">${itens.length}</span></span><span class="ag-bloco-seta"></span></summary>
-      <div class="mt-hist-lista">${itens.map(i => `
+      <div class="mt-hist-lista">${r.pessoas.length || r.outras ? `<div class="mt-hist-conta"><span>👤 Pra mim <b>${r.minhas}</b></span>${[...new Set([...r.pessoas, ...Object.keys(r.porPessoa)])].map(q => `<span class="outra">💜 Pra ${_esc(q)} <b>${r.porPessoa[q] || 0}</b></span>`).join('')}</div>${Number(l.permuta.anteriores) ? `<div class="mt-hist-obs">As ${Number(l.permuta.anteriores)} de antes de marcar aqui contam pra ti.</div>` : ''}` : ''}${itens.map(i => `
       <div class="mt-hist-item"><span class="mt-hist-n">nº ${i.n}</span><span class="mt-hist-q"><b>${_quandoDia(i)}</b>${i.em ? `<small>${_quandoHora(i)}</small>` : ''}</span>${r.pessoas.length || i.p ? `<button class="mt-hist-quem ${i.p ? 'outra' : ''}" data-perm-quem="${i.d}" data-em="${_esc(i.em || '')}" type="button" aria-label="Trocar pra quem foi">pra ${i.p ? _esc(i.p) : 'mim'}</button>` : ''}<button class="mt-perm-x" data-perm-x="${i.d}" data-em="${_esc(i.em || '')}" type="button" aria-label="Tirar">✕</button></div>`).join('')}</div></details>` : ''}
   </div>`;
 }
