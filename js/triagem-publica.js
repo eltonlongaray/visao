@@ -232,10 +232,13 @@ function intro() {
   const retomar = Object.keys(st.r).length > 0;
   const rod = M.intro.rodape ?? '';
   funil(0, 'Abriu a triagem');
+  // (30/11) ?depois=1: quem JÁ agendou responde pra profissional preparar a sessão
+  const depois = new URLSearchParams(location.search).has('depois');
+  const textoIntro = depois ? ['Que bom que tu agendou! Responde umas perguntinhas rápidas (2 min) pra eu preparar tua sessão do teu jeito.', 'Tuas respostas chegam direto pra mim.'] : [].concat(M.intro.texto);
   app.innerHTML = `<section class="tela">
     <p class="eyebrow">${esc(M.intro.eyebrow || '')}</p>
     <h1>${M.intro.titulo}</h1>
-    ${[].concat(M.intro.texto).map(t => `<p class="lead">${esc(t)}</p>`).join('')}
+    ${textoIntro.map(t => `<p class="lead">${esc(t)}</p>`).join('')}
     <div class="nav"><span></span><button class="btn" id="go">${retomar ? 'Continuar de onde parei' : 'Começar'} →</button></div>
     ${rod ? `<p class="rodape">${esc(rod)}</p>` : ''}</section>`;
   $('go').onclick = () => { funil(1, 'Tocou em Começar'); passo(retomar ? 'Voltou pra triagem' : 'Começou a triagem', false); if (!retomar) return depoTela(); st.i = Math.min(Math.max(st.i, 0), passos().length - 1); salvar(); tela(); };
@@ -358,7 +361,7 @@ function contato() {
     ${depoHtml(_depoContato())}
     <p class="erro" id="erro"></p>
     <div class="nav"><button class="voltar" id="volta">← Voltar</button>
-      <button class="btn" id="seg">${st.oferta ? 'Escolher meu horário →' : 'Ver meu resultado →'}</button></div></section>`;
+      <button class="btn" id="seg">${st.oferta ? 'Escolher meu horário →' : new URLSearchParams(location.search).has('depois') ? 'Enviar minhas respostas →' : 'Ver meu resultado →'}</button></div></section>`;
   progresso();
   $('c-zap').oninput = e => { e.target.value = mascara(e.target.value); };
   $('volta').onclick = voltar;
