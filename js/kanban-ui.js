@@ -8,6 +8,8 @@
 // no canto). Segura o card e arrasta: chegando na borda a tela anda pra próxima
 // coluna. Feito = histórico por dia; nada some sozinho.
 // Cada card guarda criado_em, fazendo_em e feito_em (tocar mostra as 3).
+// ⭐ Afazeres do dia (29/11): estrelinha em todo card; o primeiro botão do topo
+// junta os cards com estrela de todas as modalidades (cada um na cor da sua).
 // BLOCO 1 — IMPORTS E ESTADO
 // BLOCO 2 — ABRIR / RECARREGAR
 // BLOCO 3 — DESENHO (topo, editor da modalidade, colunas, cards)
@@ -33,19 +35,26 @@ let _aberto = null;          // id do card com o detalhe aberto
 let _addEm = null;           // coluna com a caixa de adicionar aberta
 let _feitoTudo = false;
 let _close = null;
+let _addMod = null;          // nos Afazeres do dia: em qual modalidade a tarefa nova entra
 
 const _ov = () => document.getElementById('kanban-ov');
 const _corpo = () => document.querySelector('#kanban-ov .kb-corpo');
 const _lsGet = () => { try { return localStorage.getItem(LS_MOD); } catch { return null; } };
 const _lsSet = (v) => { try { localStorage.setItem(LS_MOD, v); } catch { /* sem storage */ } };
-const _mod = () => _mods.find(m => m.id === _sel) || _mods[0] || null;
-const _daMod = () => _tarefas.filter(t => t.modalidade_id === _mod()?.id);
+const VDIA = { id: K.DIA, nome: K.DIA_NOME, cor: 'dia', virtual: true };   // modalidade virtual
+const _ehDia = () => _sel === K.DIA;
+const _mod = () => _ehDia() ? VDIA : (_mods.find(m => m.id === _sel) || _mods[0] || null);
+const _corDe = (m) => m?.cor === 'dia' ? K.DIA_COR : K.cor(m?.cor);
+const _modDa = (t) => _mods.find(m => m.id === t.modalidade_id);
+const _daMod = () => _ehDia() ? _tarefas.filter(K.doDia) : _tarefas.filter(t => t.modalidade_id === _mod()?.id);
+const _campoOrdem = () => _ehDia() ? 'ordem_dia' : 'ordem';
+const _ord = (t) => t[_campoOrdem()] || 0;
 
 // Ordem de cada coluna: A fazer/Fazendo pela posição; Feito do mais novo pro mais antigo
 function _naColuna(col) {
   const l = _daMod().filter(t => t.coluna === col);
   if (col === 'feito') return l.sort((a, b) => String(b.feito_em || '').localeCompare(String(a.feito_em || '')));
-  return l.sort((a, b) => a.ordem - b.ordem);
+  return l.sort((a, b) => _ord(a) - _ord(b));
 }
 
 // === BLOCO 2: ABRIR / RECARREGAR ===
@@ -77,11 +86,12 @@ export async function recarregarKanban() {
 
 async function _carregar() {
   [_mods, _tarefas] = await Promise.all([K.lerModalidades(), K.lerTarefas()]);
+  if (_sel === K.DIA || (!_sel && _lsGet() === K.DIA)) { _sel = K.DIA; return; }
   if (!_mods.some(m => m.id === _sel)) _sel = (_mods.find(m => m.id === _lsGet()) || _mods[0])?.id || null;
 }
 
 function _irPara(modId, redesenha = true) {
-  if (!_mods.some(m => m.id === modId)) return;
+  if (modId !== K.DIA && !_mods.some(m => m.id === modId)) return;
   _sel = modId; _lsSet(modId); _aberto = null; _addEm = null; _editando = null; _feitoTudo = false;
   if (redesenha) desenhar(0);
 }
@@ -99,14 +109,14 @@ function desenhar(coluna = null) {
       <div class="ag-title">📌 Kanban</div>
     </div>
     <div class="fin-topo kb-mods" role="tablist">
-      ${_mods.map(md => {
-        const c = K.cor(md.cor), on = md.id === m?.id;
-        return `<button type="button" class="fin-topo-btn kb-mod ${on ? 'on' : ''}" data-mod="${md.id}" role="tab" aria-selected="${on}"
+      ${[VDIA, ..._mods].map(md => {
+        const c = _corDe(md), on = md.id === m?.id;
+        return `<button type="button" class="fin-topo-btn kb-mod ${on ? 'on' : ''}" data-mod="${md.id}" ${md.virtual ? 'data-dia' : ''} role="tab" aria-selected="${on}"
           style="border-left-color:${c.fundo};${on ? `background:${c.fundo};color:${c.letra};border-color:${c.fundo}` : ''}">${esc(md.nome)}</button>`;
       }).join('')}
       <button type="button" class="fin-topo-btn kb-mod kb-mod-add" data-mod-nova>＋ Modalidade</button>
     </div>
-    ${_editando ? _editorHtml() : `<div class="kb-dica">Segura o botão da modalidade pra editar o nome ou a cor.</div>`}
+    ${_editando ? _editorHtml() : `<div class="kb-dica">${_ehDia() ? 'Toca na ☆ de um card em qualquer modalidade pra ele aparecer aqui.' : 'Segura o botão da modalidade pra editar o nome ou a cor. A ☆ manda o card pros Afazeres do dia.'}</div>`}
     <div class="kb-pts" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
     <div class="kb-trilho">${m ? K.COLUNAS.map(c => _colunaHtml(c, m)).join('') : '<div class="ag-vazio">Cria uma modalidade no ＋ lá em cima.</div>'}</div>`;
   _wire(corpo);
@@ -150,20 +160,41 @@ function _colunaHtml(col, m) {
     if (lista.length > mostra.length) cards += `<button type="button" class="kb-mais" data-feito-tudo>Ver mais ${lista.length - mostra.length}</button>`;
   } else cards = lista.map(t => _cardHtml(t, m)).join('');
   const add = _addEm === col.k
-    ? `<div class="kb-add-caixa"><textarea class="kb-add-txt" rows="2" maxlength="300" placeholder="O que precisa fazer?"></textarea>
+    ? `<div class="kb-add-caixa">${_ehDia() ? _escolheModHtml() : ''}<textarea class="kb-add-txt" rows="2" maxlength="300" placeholder="O que precisa fazer?"></textarea>
         <div class="kb-add-bts"><button type="button" class="kb-add-ok" data-add-ok>Adicionar</button><button type="button" class="kb-add-x" data-add-x aria-label="Fechar">✕</button></div></div>`
     : `<button type="button" class="kb-add" data-add="${col.k}">＋ Adicionar tarefa</button>`;
   return `<section class="kb-col" data-col="${col.k}">
     <div class="kb-col-cab"><b>${col.nome}</b><small>${lista.length}</small></div>
-    <div class="kb-lista" data-lista="${col.k}">${cards || (col.k === 'feito' ? '<div class="kb-vazio">O que tu concluir fica guardado aqui.</div>' : '')}</div>
+    <div class="kb-lista" data-lista="${col.k}">${cards || _vazioHtml(col.k)}</div>
     ${add}
   </section>`;
 }
 
-function _cardHtml(t, m) {
-  const c = K.cor(m.cor), aberto = _aberto === t.id;
+function _vazioHtml(col) {
+  if (_ehDia()) {
+    if (col === 'afazer') return '<div class="kb-vazio">Nada com estrela ainda. Marca a ☆ nos cards das outras modalidades ou adiciona aqui.</div>';
+    if (col === 'feito') return '<div class="kb-vazio">O que tu concluir hoje aparece aqui.</div>';
+    return '';
+  }
+  return col === 'feito' ? '<div class="kb-vazio">O que tu concluir fica guardado aqui.</div>' : '';
+}
+
+// Nos Afazeres do dia, a tarefa nova precisa de uma modalidade de verdade
+function _escolheModHtml() {
+  if (!_mods.some(m => m.id === _addMod)) _addMod = (_mods.find(m => m.id === _lsGet()) || _mods[0])?.id || null;
+  return `<div class="kb-add-rot">Entra em qual modalidade?</div><div class="kb-add-mods">${_mods.map(md => {
+    const c = K.cor(md.cor), on = md.id === _addMod;
+    return `<button type="button" class="kb-add-mod ${on ? 'on' : ''}" data-add-mod="${md.id}" style="border-color:${c.fundo};${on ? `background:${c.fundo};color:${c.letra}` : ''}">${esc(md.nome)}</button>`;
+  }).join('')}</div>`;
+}
+
+function _cardHtml(t, sel) {
+  const m = sel.virtual ? (_modDa(t) || sel) : sel;
+  const c = _corDe(m), aberto = _aberto === t.id;
+  const corEstrela = t.estrela ? (['amarelo', 'laranja'].includes(m.cor) ? '#111111' : '#facc15') : c.letra;
   const det = aberto ? `
     <div class="kb-det">
+      ${sel.virtual ? `<div>📂 ${esc(m.nome)}</div>` : ''}
       <div>📝 Criado em ${esc(K.quando(t.criado_em))}</div>
       ${t.fazendo_em ? `<div>▶️ Foi pra Fazendo em ${esc(K.quando(t.fazendo_em))}</div>` : ''}
       ${t.feito_em ? `<div>✅ Concluído em ${esc(K.quando(t.feito_em))}${K.levou(t) ? ` · levou ${esc(K.levou(t))}` : ''}</div>` : ''}
@@ -171,6 +202,8 @@ function _cardHtml(t, m) {
       <div class="kb-det-bts"><button type="button" data-editar>✏️ Editar</button><button type="button" data-apagar>🗑️ Apagar</button></div>
     </div>` : '';
   return `<div class="kb-card ${aberto ? 'aberto' : ''}" data-card="${t.id}" style="background:${c.fundo};color:${c.letra}">
+    <button type="button" class="kb-estrela ${t.estrela ? 'on' : ''}" data-estrela aria-pressed="${!!t.estrela}" aria-label="${t.estrela ? 'Tirar dos Afazeres do dia' : 'Pôr nos Afazeres do dia'}" style="color:${corEstrela}">${t.estrela ? '★' : '☆'}</button>
+    ${sel.virtual ? `<div class="kb-card-mod">${esc(m.nome)}</div>` : ''}
     <div class="kb-card-tit">${esc(t.titulo)}</div>
     <div class="kb-card-sub">${esc(K.linhaCurta(t))}</div>${det}
   </div>`;
@@ -196,6 +229,7 @@ function _wire(corpo) {
     const solta = () => clearTimeout(timer);
     b.addEventListener('pointerdown', () => {
       segurou = false;
+      if (b.hasAttribute('data-dia')) return;   // a modalidade do dia não se edita
       timer = setTimeout(() => { segurou = true; navigator.vibrate?.(15); _editando = b.dataset.mod; _corNova = null; _sel = b.dataset.mod; _lsSet(_sel); desenhar(); }, 550);
     });
     b.addEventListener('pointerup', solta); b.addEventListener('pointerleave', solta); b.addEventListener('pointercancel', solta);
@@ -227,6 +261,11 @@ function _wire(corpo) {
   const txt = corpo.querySelector('.kb-add-txt');
   txt?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); _adicionar(); } });
   corpo.querySelector('[data-add-ok]')?.addEventListener('click', _adicionar);
+  corpo.querySelectorAll('[data-add-mod]').forEach(b => b.addEventListener('click', () => {
+    _addMod = b.dataset.addMod;
+    const tx = corpo.querySelector('.kb-add-txt')?.value || '';
+    desenhar(); const n = _corpo()?.querySelector('.kb-add-txt'); if (n) { n.value = tx; n.focus(); }
+  }));
   corpo.querySelector('[data-add-x]')?.addEventListener('click', () => { _addEm = null; desenhar(); });
   corpo.querySelector('[data-feito-tudo]')?.addEventListener('click', () => { _feitoTudo = true; desenhar(); });
 
@@ -269,12 +308,14 @@ async function _apagarModalidade() {
 }
 
 async function _adicionar() {
-  const corpo = _corpo(); const txt = corpo?.querySelector('.kb-add-txt'); const m = _mod();
+  const corpo = _corpo(); const txt = corpo?.querySelector('.kb-add-txt');
+  const dia = _ehDia(), m = dia ? _mods.find(x => x.id === _addMod) : _mod();
   const titulo = txt?.value.trim();
   if (!titulo || !m || !_addEm) return;
   txt.value = '';
   try {
-    const nova = await K.criarTarefa({ modalidade_id: m.id, titulo, coluna: _addEm }, _naColuna(_addEm));
+    const irmas = _tarefas.filter(t => t.modalidade_id === m.id && t.coluna === _addEm);
+    const nova = await K.criarTarefa({ modalidade_id: m.id, titulo, coluna: _addEm, estrela: dia }, irmas, dia ? _naColuna(_addEm) : []);
     _tarefas.push(nova);
     desenhar();
     _corpo()?.querySelector('.kb-add-txt')?.focus();   // fica aberta pra próxima
@@ -285,8 +326,8 @@ function _detalheWire(el, t) {
   el.querySelectorAll('[data-mover]').forEach(b => b.addEventListener('click', async (e) => {
     e.stopPropagation();
     const col = b.dataset.mover, irmas = _naColuna(col);
-    const ordem = irmas.length && col !== 'feito' ? Math.min(...irmas.map(x => x.ordem)) - 1 : 0;
-    try { await K.moverTarefa(t, col, ordem); _aberto = null; desenhar(K.COLUNAS.findIndex(c => c.k === col)); }
+    const ordem = irmas.length && col !== 'feito' ? Math.min(...irmas.map(_ord)) - 1 : 0;
+    try { await K.moverTarefa(t, col, ordem, _campoOrdem()); _aberto = null; desenhar(K.COLUNAS.findIndex(c => c.k === col)); }
     catch (er) { showToast(er.message, 'error'); }
   }));
   el.querySelector('[data-editar]')?.addEventListener('click', (e) => {
@@ -323,6 +364,20 @@ let _drag = null;
 function _ligarCard(el) {
   const t = _tarefas.find(x => x.id === el.dataset.card); if (!t) return;
   if (_aberto === t.id) _detalheWire(el, t);
+  const est = el.querySelector('[data-estrela]');
+  if (est) {
+    ['pointerdown', 'pointerup'].forEach(ev => est.addEventListener(ev, x => x.stopPropagation()));
+    est.addEventListener('click', async (e) => {
+      e.stopPropagation(); navigator.vibrate?.(10);
+      const on = !t.estrela;
+      try {
+        await K.marcarEstrela(t, on, _tarefas);
+        if (on) showToast('⭐ Foi pros Afazeres do dia', 'success');
+        if (_aberto === t.id && !K.doDia(t) && _ehDia()) _aberto = null;
+        desenhar();
+      } catch (er) { showToast(er.message, 'error'); }
+    });
+  }
   let timer = null, x0 = 0, y0 = 0, mexeu = false;
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener('pointerdown', (e) => {
@@ -422,12 +477,12 @@ async function _soltarDrag() {
     let a = d.vaga.previousElementSibling; while (a && !a.classList.contains('kb-card')) a = a.previousElementSibling;
     let b = d.vaga.nextElementSibling; while (b && !b.classList.contains('kb-card')) b = b.nextElementSibling;
     const pa = viz(a), pb = viz(b);
-    ordem = pa && pb ? (pa.ordem + pb.ordem) / 2 : pa ? pa.ordem + 1 : pb ? pb.ordem - 1 : 0;
-  }
+    ordem = pa && pb ? (_ord(pa) + _ord(pb)) / 2 : pa ? _ord(pa) + 1 : pb ? _ord(pb) - 1 : 0;
+  } else ordem = _ord(d.t);
   d.tr.classList.remove('arrastando');
-  const mudou = col !== d.t.coluna || ordem !== d.t.ordem;
+  const mudou = col !== d.t.coluna || ordem !== _ord(d.t);
   if (!mudou) { desenhar(); return; }
-  try { await K.moverTarefa(d.t, col, ordem); }
+  try { await K.moverTarefa(d.t, col, ordem, _campoOrdem()); }
   catch (e) { showToast(e.message, 'error'); }
   desenhar(idxCol);
 }

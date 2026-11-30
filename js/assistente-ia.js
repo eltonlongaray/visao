@@ -52,7 +52,7 @@ import * as PL from './pet-listas.js?v=20261026a';
 import * as TRN from './treino-registro.js';
 import * as PP from './pet-preparo.js?v=20261104a';
 import * as PC from './pet-conversa.js?v=20261006a';
-import * as PN from './pet-nuvem.js?v=20261127f';
+import * as PN from './pet-nuvem.js?v=20261129a';
 import * as PNT from './pet-nota.js?v=20261006a';
 import * as PR from './pet-ritual.js?v=20261009g';
 import * as PCF from './pet-config.js?v=20261126a';
@@ -64,7 +64,7 @@ import { navigate, forceRender } from './roteador.js';
 import { currentTheme, applyTheme } from './tema.js';
 import * as PCT from './pet-contas.js?v=20261008a';
 import * as PAJ from './pet-ajustes.js?v=20261103a';
-import * as PKB from './pet-kanban.js?v=20261126b';
+import * as PKB from './pet-kanban.js?v=20261129a';
 import * as PRD from './pet-renda.js?v=20261127f';
 import { anotarNoDiario } from './pet-diario.js?v=20261007a';
 
@@ -7480,7 +7480,78 @@ async function tentarMetaKanban(text) {
   return null;
 }
 
+// ⭐ Afazeres do dia (Élton, 29/11): estrelinha nos cards; os com estrela de
+// todas as modalidades aparecem juntos no primeiro botão do Kanban.
+async function tentarKanbanDia(text) {
+  const p = PKB.lerDia(PR.semPedido(semChamado(text)));
+  if (!p) return undefined;
+  const K = await import('./kanban.js');
+  let mods, tarefas;
+  try { [mods, tarefas] = await Promise.all([K.lerModalidades(), K.lerTarefas()]); }
+  catch (e) { if (p.soSeAchar) return undefined; return `Não consegui abrir teu Kanban agora 😕 ${_esc(e.message || '')}`; }
+  const nomeM = (id) => mods.find(m => m.id === id)?.nome || '';
+  const abrir = [{ label: '⭐ Abrir os Afazeres do dia', action: () => { _abrirKanbanTela(K.DIA); return null; } }];
+  if (p.acao === 'abrir') { _abrirKanbanTela(K.DIA); return 'Abrindo os <b>⭐ Afazeres do dia</b> 📌'; }
+  if (p.acao === 'ver') {
+    const dia = tarefas.filter(K.doDia);
+    if (!dia.length) {
+      addChoices('⭐ Teus Afazeres do dia estão vazios. Toca na ☆ de um card no Kanban, ou fala <em>"põe X nos afazeres do dia"</em>.', abrir);
+      return null;
+    }
+    const linhas = K.COLUNAS.map(c => {
+      const l = dia.filter(t => t.coluna === c.k).sort((a, b) => (a.ordem_dia || 0) - (b.ordem_dia || 0));
+      return l.length ? `<b>${c.nome}</b> (${l.length})<br>` + l.map(t => `• ${_esc(t.titulo)} <small>(${_esc(nomeM(t.modalidade_id))})</small>`).join('<br>') : '';
+    }).filter(Boolean);
+    addChoices(`⭐ <b>Afazeres do dia</b><br>${linhas.join('<br>')}`, abrir);
+    return null;
+  }
+  // por / tirar: acha nas tarefas (por: as que não estão em Feito primeiro)
+  const ativas = tarefas.filter(t => t.coluna !== 'feito');
+  const base = p.acao === 'tirar' ? tarefas.filter(t => t.estrela) : ativas;
+  const achados = p.itens.map(x => ({ x, t: PKB.acharTarefa(base, x, p.soSeAchar) || (p.acao === 'por' ? PKB.acharTarefa(tarefas, x, true) : null) }));
+  const ok = [...new Set(achados.filter(a => a.t).map(a => a.t))];
+  const faltam = achados.filter(a => !a.t).map(a => a.x);
+  if (!ok.length && p.soSeAchar) return undefined;   // pode ser a ⭐ das Prioridades das listas
+  const onde = (t) => `<small>(${_esc(nomeM(t.modalidade_id))})</small>`;
+  if (p.acao === 'tirar') {
+    if (!ok.length) return `Não achei ${p.itens.map(x => `<b>${_esc(x)}</b>`).join(', ')} nos teus Afazeres do dia.`;
+    cardConfirmarLista(`☆ Tirar dos Afazeres do dia (continua na modalidade dela):<br>${ok.map(t => `• ${_esc(t.titulo)} ${onde(t)}`).join('<br>')}${faltam.length ? `<br><small>Não achei: ${faltam.map(_esc).join(', ')}</small>` : ''}`, async () => {
+      for (const t of ok) await K.marcarEstrela(t, false, tarefas);
+      return ok.length === 1 ? 'Pronto, saiu dos Afazeres do dia. ☆' : `Pronto, ${ok.length} saíram dos Afazeres do dia. ☆`;
+    }, _kanbanDepois);
+    return null;
+  }
+  const marcar = ok.filter(t => !t.estrela);
+  const ja = ok.filter(t => t.estrela);
+  const criarNovas = (m) => {
+    cardConfirmarLista(`⭐ Criar em <b>${_esc(m.nome)}</b> e pôr nos Afazeres do dia:<br>${faltam.map(x => `• ${_esc(x)}`).join('<br>')}`, async () => {
+      const irmas = tarefas.filter(t => t.modalidade_id === m.id && t.coluna === 'afazer');
+      for (const titulo of faltam) { const n = await K.criarTarefa({ modalidade_id: m.id, titulo, coluna: 'afazer', estrela: true }, irmas, tarefas.filter(K.doDia)); irmas.push(n); tarefas.push(n); }
+      return `Pronto! ${faltam.length === 1 ? 'Tarefa criada' : `${faltam.length} tarefas criadas`} com ⭐ em ${_esc(m.nome)}.`;
+    }, _kanbanDepois);
+    return null;
+  };
+  const perguntarMod = () => {
+    if (mods.length === 1) return criarNovas(mods[0]);
+    addChoices(`${faltam.length === 1 ? `<b>${_esc(faltam[0])}</b> ainda não existe` : `${faltam.map(x => `<b>${_esc(x)}</b>`).join(', ')} ainda não existem`} no Kanban. Em qual modalidade eu crio?`,
+      mods.slice(0, 10).map(m => ({ label: m.nome, action: () => criarNovas(m) })));
+    return null;
+  };
+  if (!marcar.length) {
+    if (faltam.length) return perguntarMod();
+    return `${ja.length === 1 ? `<b>${_esc(ja[0].titulo)}</b> já está` : 'Essas já estão'} nos Afazeres do dia. ⭐`;
+  }
+  cardConfirmarLista(`⭐ Pôr nos Afazeres do dia:<br>${marcar.map(t => `• ${_esc(t.titulo)} ${onde(t)}`).join('<br>')}`, async () => {
+    for (const t of marcar) await K.marcarEstrela(t, true, tarefas);
+    if (faltam.length) setTimeout(perguntarMod, 400);
+    return marcar.length === 1 ? `Pronto, <b>${_esc(marcar[0].titulo)}</b> está nos Afazeres do dia. ⭐` : `Pronto, ${marcar.length} tarefas nos Afazeres do dia. ⭐`;
+  }, _kanbanDepois);
+  return null;
+}
+
 async function tentarKanban(text) {
+  const rdia = await tentarKanbanDia(text);
+  if (rdia !== undefined) return rdia;
   const rmk = await tentarMetaKanban(text);
   if (rmk !== undefined) return rmk;
   const rl = await tentarListaProKanban(text);

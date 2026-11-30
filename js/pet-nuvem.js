@@ -212,6 +212,9 @@ export function fraseDoApp(j) {
         case 'criar': return itens ? `põe ${itens} ${no}${col ? ' na coluna ' + col : ''}` : null;
         case 'mover': return itens ? `move ${itens} ${no} pra ${col || 'fazendo'}` : null;
         case 'apagar': return itens ? `apaga ${itens} ${no}` : null;
+        case 'dia_ver': return 'quais meus afazeres do dia';
+        case 'dia_por': return itens ? `põe ${itens} nos afazeres do dia` : null;
+        case 'dia_tirar': return itens ? `tira ${itens} dos afazeres do dia` : null;
         default: return null;
       }
     }

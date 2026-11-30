@@ -6,6 +6,7 @@
 // BLOCO 3 — TAREFAS (as 3 datas: criado, foi pra Fazendo, concluído)
 // BLOCO 4 — AJUDANTES (datas, tempo que levou)
 // BLOCO 5 — VINDO DAS LISTAS (enviar itens pro Kanban)
+// BLOCO 6 — ⭐ AFAZERES DO DIA (estrelinha; SQL: sql/kanban-estrela.sql)
 // ─────────────────────────────────────────────────────────────
 import { supabase } from './config-supabase.js';
 
@@ -41,6 +42,7 @@ export const nomeColuna = (k) => COLUNAS.find(c => c.k === k)?.nome || k;
 
 const _erro = (e) => {
   const m = e?.message || '';
+  if (/estrela|ordem_dia/i.test(m)) return new Error('Falta rodar o SQL da estrelinha (sql/kanban-estrela.sql)');
   if (/kanban_(modalidades|tarefas)/i.test(m) && /does not exist|schema cache|relation/i.test(m)) return new Error('Falta rodar o SQL do Kanban (sql/kanban-tarefas.sql)');
   if (/Limite de/.test(m)) return new Error(m.replace(/^.*?(Limite de[^"]*).*$/, '$1') + '.');
   return new Error(m || 'Erro');
@@ -90,10 +92,12 @@ export async function lerTarefas(modId = null) {
 }
 
 // Entra em cima da coluna (ordem menor que a de todas)
-export async function criarTarefa({ modalidade_id, titulo, coluna = 'afazer' }, irmas = []) {
+// estrela = já nasce nos ⭐ Afazeres do dia (irmas = as da modalidade; irmasDia = as do dia)
+export async function criarTarefa({ modalidade_id, titulo, coluna = 'afazer', estrela = false }, irmas = [], irmasDia = []) {
   const ordem = irmas.length ? Math.min(...irmas.map(x => x.ordem)) - 1 : 0;
   const agora = _agora();
   const linha = { modalidade_id, titulo: String(titulo).trim().slice(0, 300), coluna, ordem };
+  if (estrela) { linha.estrela = true; linha.ordem_dia = irmasDia.length ? Math.min(...irmasDia.map(x => x.ordem_dia || 0)) - 1 : 0; }
   if (coluna === 'fazendo') linha.fazendo_em = agora;
   if (coluna === 'feito') linha.feito_em = agora;
   const { data, error } = await supabase.from('kanban_tarefas').insert(linha).select('*').single();
@@ -111,8 +115,9 @@ export function datasAoMover(t, coluna) {
   return { feito_em: agora };   // feito: mantém quando começou, pra contar o tempo
 }
 
-export async function moverTarefa(t, coluna, ordem) {
-  const patch = { coluna, ordem, updated_at: _agora(), ...datasAoMover(t, coluna) };
+// campo = 'ordem' (na modalidade) ou 'ordem_dia' (nos ⭐ Afazeres do dia)
+export async function moverTarefa(t, coluna, ordem, campo = 'ordem') {
+  const patch = { coluna, [campo]: ordem, updated_at: _agora(), ...datasAoMover(t, coluna) };
   const { error } = await supabase.from('kanban_tarefas').update(patch).eq('id', t.id);
   if (error) throw _erro(error);
   Object.assign(t, patch);
@@ -197,4 +202,27 @@ export async function enviarPraModalidade(nome, titulos) {
     irmas.push(await criarTarefa({ modalidade_id: mod.id, titulo: t, coluna: 'afazer' }, irmas)); n++;
   }
   return { mod, criada, n };
+}
+
+
+// === BLOCO 6: ⭐ AFAZERES DO DIA ===
+// Élton, 29/11: o que tem estrelinha em qualquer modalidade aparece junto na
+// modalidade virtual "⭐ Afazeres do dia" (primeiro botão do topo). É o mesmo
+// card: mover lá muda na modalidade de origem também. Lá aparecem os de A fazer
+// e Fazendo com estrela e, no Feito, só os concluídos hoje (o histórico
+// continua na modalidade de origem).
+export const DIA = 'dia';
+export const DIA_NOME = '⭐ Afazeres do dia';
+export const DIA_COR = { k: 'dia', fundo: '#facc15', letra: '#111111', nome: 'Dourado' };
+const _hoje = (iso) => { if (!iso) return false; const d = new Date(iso), h = new Date(); return d.toDateString() === h.toDateString(); };
+export const doDia = (t) => !!t.estrela && (t.coluna !== 'feito' || _hoje(t.feito_em));
+
+// on = true põe a estrela (entra no topo do A fazer do dia); false tira
+export async function marcarEstrela(t, on, todas = []) {
+  const patch = { estrela: !!on };
+  if (on) { const dia = todas.filter(doDia); patch.ordem_dia = dia.length ? Math.min(...dia.map(x => x.ordem_dia || 0)) - 1 : 0; }
+  const { error } = await supabase.from('kanban_tarefas').update({ ...patch, updated_at: _agora() }).eq('id', t.id);
+  if (error) throw _erro(error);
+  Object.assign(t, patch);
+  return t;
 }
