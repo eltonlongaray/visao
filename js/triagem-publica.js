@@ -255,6 +255,9 @@ function tela() {
   const v = st.r[p.id];
   const multi = p.tipo === 'multi';
   const marcado = o => multi ? (v || []).includes(o.v) : v === o.v;
+  // (30/11) resposta única avança sozinha ao tocar: o "Continuar" só aparece se a opção tem aviso (precisa ler)
+  const auto = !multi && !p.ops.some(o => o.outro);
+  const comAviso = val => (p.avisos || []).some(a => a.se === val);
   app.innerHTML = `<section class="tela">
     <p class="eyebrow">${esc(p.grupo || '')}</p>
     <h2 class="q">${esc(p.q)}</h2>
@@ -268,7 +271,7 @@ function tela() {
     <p class="erro" id="erro"></p>
     <div id="avisoBox"></div>
     <div class="nav"><button class="voltar" id="volta">← Voltar</button>
-      <button class="btn" id="seg">Continuar →</button></div></section>`;
+      <button class="btn" id="seg" ${auto && !comAviso(v) ? 'hidden' : ''}>Continuar →</button></div></section>`;
   progresso();
   const opOutro = p.ops.find(o => o.outro)?.v;
   const mostrarOutro = () => { const box = $('outroBox'); if (box) box.hidden = ![].concat(st.r[p.id] || []).includes(opOutro); };
@@ -294,7 +297,8 @@ function tela() {
       st.r[p.id] = val; salvar();
       app.querySelectorAll('.op').forEach(x => x.setAttribute('aria-checked', x.dataset.v === val));
       avisar();
-      if (!(p.avisos || []).some(a => a.se === val)) setTimeout(avancar, 230);
+      if (!comAviso(val)) setTimeout(avancar, 230);
+      else $('seg').hidden = false;   // tem aviso: lê e toca em Continuar
     }
   });
   $('seg').onclick = avancar;
