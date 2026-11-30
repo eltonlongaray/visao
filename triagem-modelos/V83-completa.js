@@ -7,6 +7,11 @@
 // ═══════════════════════════════════════════════════════════════
 
 // === BLOCO 1: QUEM É E VISUAL ===
+// (30/11) tela "pele" removida: o que era pele vem da tela "casa"
+const _PELE_DA_CASA = { "Espinhas, cravos e pele oleosa": ["Espinhas", "Cravos e poros abertos", "Oleosidade"], "Manchas ou melasma no rosto": ["Manchas ou melasma"],
+  "Pele seca": ["Ressecamento"], "Olheiras e bolsas nos olhos": ["Olheiras"], "Flacidez no rosto": ["Flacidez no rosto"], "Queda e falhas no cabelo ou barba": ["Queda de cabelo"] };
+const _peleDaCasa = r => r.pele || [].concat(r.casa || []).flatMap(c => _PELE_DA_CASA[c] || []);
+
 window.TRIAGEM = {
   titulo: "Triagem",
   profissional: {
@@ -149,15 +154,7 @@ window.TRIAGEM = {
         { v: "Cuidar de mim com constância", icone: "🦋" },
         { v: "Experimentar uma sessão primeiro", icone: "✨" }
       ] },
-    { id: "pele", grupo: "Tua pele", tipo: "multi", curto: "Pele e cabelo",
-      // ocultarSe: a opção some se ela já marcou isso no começo (não pergunta duas vezes)
-      q: "E a tua pele, tem algo que te incomoda?", ajuda: "Assim eu já cuido disso também. Pode marcar mais de uma.",
-      exclusivas: ["Nada disso"],
-      ops: [
-        { v: "Manchas ou melasma", icone: "🌗", ocultarSe: ["Manchas"] }, { v: "Espinhas", icone: "🌸", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] }, { v: "Cravos e poros abertos", icone: "🔍", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] },
-        { v: "Oleosidade", icone: "💧", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] }, { v: "Ressecamento", icone: "🏜️" }, { v: "Olheiras", icone: "👁️" },
-        { v: "Flacidez no rosto", icone: "✨" }, { v: "Queda de cabelo", icone: "💇", ocultarSe: ["Queda de cabelo"] }, { v: "Nada disso" }
-      ] },
+    // (30/11) a tela "pele" saiu: repetia a tela "casa" (lá no fim). As respostas de pele vêm de lá (ver _peleDaCasa).
     { id: "saude", grupo: "Tua segurança", tipo: "multi", curto: "Saúde",
       q: "Algo que eu precise saber sobre tua saúde?", ajuda: "É pra eu cuidar de ti com segurança.",
       exclusivas: ["Nada disso"],
@@ -177,6 +174,7 @@ window.TRIAGEM = {
       combina: {
         "Espinhas, cravos e pele oleosa": ["Acne, cravos, pele oleosa e/ou porosa", "Espinhas", "Cravos e poros abertos", "Oleosidade"],
         "Manchas na axila e virilha": ["Manchas"],
+        "Manchas ou melasma no rosto": ["Manchas"],
         "Olheiras e bolsas nos olhos": ["Olheiras"],
         "Pele seca": ["Ressecamento"],
         "Queda e falhas no cabelo ou barba": ["Queda de cabelo"],
@@ -187,6 +185,8 @@ window.TRIAGEM = {
       ops: [
         { v: "Espinhas, cravos e pele oleosa", icone: "🌸" },
         { v: "Manchas na axila e virilha", icone: "🌗" },
+        { v: "Manchas ou melasma no rosto", icone: "🌗" },
+        { v: "Flacidez no rosto", icone: "✨" },
         { v: "Olheiras e bolsas nos olhos", icone: "👁️" },
         { v: "Pele seca", icone: "🏜️" },
         { v: "Limpeza do rosto", icone: "🧼" },
@@ -239,7 +239,7 @@ window.TRIAGEM = {
   // Toda queixa marcada aparece no resultado: se nenhum serviço dela está na indicação/opções/extras,
   // entra o primeiro de "interessesPor" como "Quer cuidar disso também?" (gestante não recebe Deusa/Esculpe)
   indicacao(r) {
-    r = { ...r, incomodo: [].concat(r.incomodo || []) };   // (30/11) incômodo virou escolha única
+    r = { ...r, incomodo: [].concat(r.incomodo || []), pele: _peleDaCasa(r) };   // (30/11) incômodo único; pele vem da tela casa
     const ind = this._indicacaoBase(r);
     const gestante = (r.saude || []).includes("Estou gestante");
     const base = n => String(n || "").split(" – ")[0].split(" (")[0];
@@ -334,7 +334,7 @@ window.TRIAGEM = {
 
   // === BLOCO 5: BLEND PERSONALIZADO (junta tudo que a pessoa marcou num blend só dela) ===
   blendPersonalizadoDesligado(r) {
-    r = { ...r, incomodo: [].concat(r.incomodo || []) };
+    r = { ...r, incomodo: [].concat(r.incomodo || []), pele: _peleDaCasa(r) };
     const focos = {
       "Manchas ou melasma": ["rosto", "clareamento das manchas"], "Espinhas": ["rosto", "controle da acne"],
       "Cravos e poros abertos": ["rosto", "limpeza dos poros"], "Oleosidade": ["rosto", "controle da oleosidade"],
