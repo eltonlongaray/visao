@@ -8,7 +8,7 @@
 // Veio do castelo (/castelo/selecao/painel + /castelo/vendas): mesma lógica de etapas,
 // mensagens prontas e roteiro, agora no Falcon. Dados: js/mentoria.js · SQL: sql/mentoria.sql
 // ─────────────────────────────────────────────────────────────
-import { getLeads, salvarLead, criarLeadManual, apagarLead, carregarModelo, digitosDe, resumoPermuta } from './mentoria.js';
+import { getLeads, salvarLead, criarLeadManual, apagarLead, carregarModelo, digitosDe, resumoPermuta, pessoasPermuta } from './mentoria.js';
 import { getAgendaConfig } from './agenda.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
@@ -316,19 +316,22 @@ function _permutaHtml(l) {
     <div class="mt-perm-barra"><i style="width:${r.pct}%"></i></div>
     <div class="mt-perm-num"><b>${r.feitas} de ${r.precisa} ${_plural(serv, 2)}</b><span>${_brl(r.pago)} de ${_brl(r.total)}</span></div>
     <div class="mt-perm-sub">${situacao}${r.quitada ? '' : `${situacao ? ' · ' : ''}faltam ${_brl(r.falta)} (${r.restam} ${_plural(serv, r.restam)})`}</div>
-    ${r.quitada ? '' : `<button class="mt-perm-check" data-perm="feita" type="button"><span class="mt-perm-ck"></span><span>${Serv} nº ${r.feitas + 1}<small>Toca quando ela fizer</small></span></button>`}
+    ${r.outras ? `<div class="mt-perm-quem">${r.minhas} pra ti${Object.entries(r.porPessoa).map(([q, n]) => ` · ${n} pra ${_esc(q)}`).join('')} <small>(o atraso conta só as tuas)</small></div>` : ''}
+    ${r.quitada ? '' : `<button class="mt-perm-check" data-perm="feita" type="button"><span class="mt-perm-ck"></span><span>${Serv} nº ${r.feitas + 1}${r.pessoas.length ? ' · pra mim' : ''}<small>Toca quando ela fizer</small></span></button>
+      ${r.pessoas.map(q => `<button class="mt-perm-check mt-perm-outra" data-perm="feita" data-quem="${_esc(q)}" type="button"><span class="mt-perm-ck"></span><span>${Serv} nº ${r.feitas + 1} · pra ${_esc(q)}<small>Também paga a mentoria</small></span></button>`).join('')}`}
     ${ult ? `<div class="mt-perm-ult">Última: <b>nº ${ult.n}</b> em ${_quando(ult)}</div>` : ''}
     ${itens.length ? `<details class="mt-hist"${_histAberto.has(l.id) ? ' open' : ''} data-hist><summary><span>🗓️ Histórico <span class="mt-qtd">${itens.length}</span></span><span class="ag-bloco-seta"></span></summary>
       <div class="mt-hist-lista">${itens.map(i => `
-      <div class="mt-hist-item"><span class="mt-hist-n">nº ${i.n}</span><span class="mt-hist-q"><b>${_quandoDia(i)}</b>${i.em ? `<small>${_quandoHora(i)}</small>` : ''}</span><button class="mt-perm-x" data-perm-x="${i.d}" data-em="${_esc(i.em || '')}" type="button" aria-label="Tirar">✕</button></div>`).join('')}</div></details>` : ''}
+      <div class="mt-hist-item"><span class="mt-hist-n">nº ${i.n}</span><span class="mt-hist-q"><b>${_quandoDia(i)}</b>${i.em ? `<small>${_quandoHora(i)}</small>` : ''}</span>${r.pessoas.length || i.p ? `<button class="mt-hist-quem ${i.p ? 'outra' : ''}" data-perm-quem="${i.d}" data-em="${_esc(i.em || '')}" type="button" aria-label="Trocar pra quem foi">pra ${i.p ? _esc(i.p) : 'mim'}</button>` : ''}<button class="mt-perm-x" data-perm-x="${i.d}" data-em="${_esc(i.em || '')}" type="button" aria-label="Tirar">✕</button></div>`).join('')}</div></details>` : ''}
   </div>`;
 }
 
-async function _marcarPermuta(l, t = 'feita', dia = _hoje()) {
+async function _marcarPermuta(l, quem = '', dia = _hoje()) {
   const n = (resumoPermuta(l.permuta)?.feitas || 0) + 1, em = new Date().toISOString();
-  const p = { ...(l.permuta || {}), itens: [...(l.permuta?.itens || []), { d: dia, t: 'feita', em }] };
+  const item = { d: dia, t: 'feita', em }; if (quem) item.p = quem;
+  const p = { ...(l.permuta || {}), itens: [...(l.permuta?.itens || []), item] };
   const hh = new Date(em), z = x => String(x).padStart(2, '0');
-  await _salvarPermuta(l, p, `✅ ${p.servico || 'Massagem'} nº ${n} confirmada (${z(hh.getDate())}/${z(hh.getMonth() + 1)} às ${z(hh.getHours())}h${z(hh.getMinutes())})`);
+  await _salvarPermuta(l, p, `✅ ${p.servico || 'Massagem'} nº ${n}${quem ? ` (pra ${quem})` : ''} confirmada (${z(hh.getDate())}/${z(hh.getMonth() + 1)} às ${z(hh.getHours())}h${z(hh.getMinutes())})`);
 }
 async function _salvarPermuta(l, p, msg) {
   try { await salvarLead(l.id, { permuta: p }); l.permuta = p; desenhar(); if (msg) showToast(msg, 'success'); }
@@ -356,6 +359,9 @@ function _modalPermuta(l) {
     </div>
     <label class="mt-rot2" for="pm-a">Já feitos antes de marcar aqui</label>
     <input class="input-field" id="pm-a" type="number" inputmode="numeric" min="0" value="${_esc(p.anteriores ?? 0)}">
+    <label class="mt-rot2" for="pm-p">Ela atende mais alguém por essa permuta?</label>
+    <input class="input-field" id="pm-p" maxlength="80" placeholder="Ex.: Mãe (separa com vírgula)" value="${_esc(pessoasPermuta(p).join(', '))}">
+    <div class="fi-secao-sub">Ganha um botão próprio. Também paga a mentoria, mas o atraso conta só as tuas.</div>
     <div class="modal-actions">${l.permuta ? '<button class="btn-secondary" data-tirar type="button" style="color:var(--red)">Tirar permuta</button>' : ''}<button class="btn-secondary" data-x type="button">Cancelar</button><button class="btn-primary" data-ok type="button">Salvar</button></div></div>`;
   document.body.appendChild(ov);
   const fechar = trapModalBack(() => ov.remove());
@@ -376,6 +382,7 @@ function _modalPermuta(l) {
       servico: ov.querySelector('#pm-s').value.trim() || 'Massagem',
       inicio: ov.querySelector('#pm-i').value || inicio, porSemana: Math.min(7, Math.max(1, parseInt(ov.querySelector('#pm-w').value, 10) || 1)),
       anteriores: Math.max(0, parseInt(ov.querySelector('#pm-a').value, 10) || 0),
+      pessoas: ov.querySelector('#pm-p').value.split(',').map(x => x.trim().slice(0, 20)).filter(Boolean).slice(0, 5),
       itens: (p.itens || []).filter(i => i.t === 'feita' || i.t === 'repos') };
     history.back(); _salvarPermuta(l, novo, 'Permuta salva 🔁');
   };
@@ -529,7 +536,18 @@ function ligar(corpo) {
     // Começa vazio; ao tocar fica verde com o ✓ e só então registra (27/11)
     if (b.classList.contains('feito')) return;
     b.classList.add('feito'); b.querySelector('.mt-perm-ck').textContent = '✓';
-    setTimeout(() => _marcarPermuta(_alunaDe(b)), 650);
+    setTimeout(() => _marcarPermuta(_alunaDe(b), b.dataset.quem || ''), 650);
+  });
+  // Histórico: tocar em "pra mim / pra Mãe" troca pra quem foi aquela vez (30/11)
+  corpo.querySelectorAll('.mt-aluna [data-perm-quem]').forEach(b => b.onclick = () => {
+    const l = _alunaDe(b), d = b.dataset.permQuem, em = b.dataset.em || '', itens = [...(l.permuta.itens || [])];
+    const k = itens.findIndex(i => i.d === d && (i.em || '') === em && (i.t === 'feita' || i.t === 'repos'));
+    if (k < 0) return;
+    const ops = ['', ...pessoasPermuta(l.permuta)], atual = itens[k].p || '';
+    const prox = ops[(Math.max(0, ops.indexOf(atual)) + 1) % ops.length];
+    const novo = { ...itens[k] }; if (prox) novo.p = prox; else delete novo.p;
+    itens[k] = novo;
+    _salvarPermuta(l, { ...l.permuta, itens }, prox ? `Agora conta pra ${prox}` : 'Agora conta pra ti');
   });
   corpo.querySelectorAll('.mt-aluna [data-hist]').forEach(d => d.addEventListener('toggle', () => { const id = d.closest('.mt-aluna').dataset.id; d.open ? _histAberto.add(id) : _histAberto.delete(id); }));
   corpo.querySelectorAll('.mt-aluna [data-perm-x]').forEach(b => b.onclick = () => {
