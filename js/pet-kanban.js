@@ -192,3 +192,42 @@ export function lerModalidadeCmd(texto) {
   }
   return null;
 }
+
+// === BLOCO 5: ⭐ AFAZERES DO DIA (Élton, 29/11) ===
+// Os cards com estrelinha aparecem juntos na modalidade "⭐ Afazeres do dia".
+// "põe responder e-mails nos afazeres do dia", "marca X com estrela",
+// "tira X dos afazeres do dia", "quais meus afazeres do dia?", "abre os afazeres do dia".
+// { acao: 'ver'|'abrir'|'por'|'tirar', itens, soSeAchar } ou null.
+// soSeAchar = falou só "estrela" (sem "afazeres do dia"/kanban): pode ser a ⭐
+// das Prioridades das listas, então só vale se bater com uma tarefa do Kanban.
+const DIA_RE = /\bafazeres? (?:do|de|pra|para) (?:dia|hoje)\b|\bafazeres? diarios?\b/;
+export function lerDia(texto) {
+  const t = norm(texto);
+  const fala = DIA_RE.test(t), estrela = /\bestrel\w*\b/.test(t);
+  const comKanban = /\b(kanban|tarefas?|cards?)\b/.test(t);
+  if (!fala && !estrela) return null;
+  const tirar = /\b(tir\w*|remov\w*|desmarc\w*|sai\w*|exclu\w*)\b/.test(t);
+  const por = /\b(poe|pon\w*|coloc\w*|bot\w*|adicion\w*|marc\w*|mand\w*|jog\w*|inclu\w*|add|estrel\w*|cri\w*|lev\w*|pass\w*)\b/.test(t);
+  let acao;
+  if (/^(?:me\s+)?(?:abr\w*)\b/.test(t)) acao = 'abrir';
+  else if (tirar) acao = 'tirar';
+  else if (por && !/^(?:quais|qual|o que|oque|que|mostr\w*|ve|ver|lista\w*)\b/.test(t)) acao = 'por';
+  else acao = 'ver';
+  const itens = ['ver', 'abrir'].includes(acao) ? [] : itensDoDia(texto);
+  if (!fala && (!['por', 'tirar'].includes(acao) || !itens.length)) return null;
+  return { acao, itens, soSeAchar: !fala && !comKanban };
+}
+
+export function itensDoDia(texto) {
+  let s = ' ' + String(texto || '').replace(/["“”]/g, ' ').replace(/[.!?]+\s*$/, '') + ' ';
+  s = s.replace(/^\s*(?:falcon|pet)[,\s]+/i, ' ');
+  s = s.replace(/\s(?:por favor|pra mim|para mim|a[ií])\b/gi, ' ');
+  s = s.replace(/\s(?:n[oa]s?|d[oa]s?|pr[oa]s?|para os?|aos?|em|nos meus|dos meus|pros meus)?\s*(?:meus\s+)?afazeres?\s+(?:do|de|pra|para)\s+(?:dia|hoje)\b/gi, ' ');
+  s = s.replace(/\s(?:com|a|da|na|de)?\s*(?:a\s+)?estrel\w*(?:\s+(?:d[oa]|em|n[oa]))?\s/gi, ' ');
+  s = s.replace(/\s(?:n[oa]|d[oa])\s+kanban\b/gi, ' ');
+  s = s.replace(/^\s*(?:(?:eu\s+)?(?:quero|preciso|queria)\s+(?:que\s+(?:tu|voc[eê])\s+)?)?(?:me\s+)?(?:p[oõ]e|ponha|coloc\w*|bot\w*|adicion\w*|marc\w*|desmarc\w*|mand\w*|jog\w*|inclu\w*|add|cri\w*|lev\w*|pass\w*|tir\w*|remov\w*|exclu\w*)\s+/i, ' ');
+  s = s.replace(/^\s*(?:o|a|os|as|um|uma)?\s*(?:cards?|cart[aã]o|tarefas?|itens?|item)\s+(?:de\s+|do\s+|da\s+)?/i, ' ');
+  return s.split(/\s*,\s*|\s+e\s+/i)
+    .map(x => x.replace(/^[\s:;\-–]+/, '').replace(/^\s*(?:o|a|os|as)\s+/i, '').trim())
+    .filter(x => x && x.length <= 200 && norm(x).length > 0);
+}

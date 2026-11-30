@@ -49,7 +49,7 @@ const CAMPOS = {
   desempenho: ['geral', 'atividade', 'treino', 'recorde', 'sono', 'reflexao_ver', 'reflexao_anotar', 'objetivos_ver', 'objetivo_criar', 'objetivo_mudar', 'objetivo_apagar'],
   desafio: ['ver', 'ranking', 'entrar', 'codigo', 'sair', 'checkin', 'criar', 'regras', 'corrida_ajuda', 'print', 'prenda', 'mural', 'sugerir_prenda', 'proposta', 'nao_consegui', 'doente', 'convidar', 'grupo', 'relatorio', 'nova_rodada', 'alunos'],
   ideal: ['ver', 'marcar', 'desmarcar', 'atividade', 'constancia'],
-  kanban: ['ver', 'criar', 'mover', 'apagar', 'tempo', 'abrir'],
+  kanban: ['ver', 'criar', 'mover', 'apagar', 'tempo', 'abrir', 'dia_ver', 'dia_por', 'dia_tirar'],
   renda: ['abrir', 'listar', 'criar', 'cliente', 'ver_clientes', 'permuta'],
   lista_organizar: ['limpar_feitos', 'renomear', 'apagar', 'criar_grupo', 'somar', 'prioridade_marcar', 'prioridade_tirar', 'prioridades_ver'],
   nota: ['orgulho', 'melhorar', 'apagar', 'preencher'],
@@ -183,6 +183,13 @@ function corrigirRota(out, texto) {
     out.campo = /\b(cri|adicion|nov|mont)\w*/.test(t) ? 'criar' : /\b(quais|lista|quantas)\b/.test(t) ? 'listar' : 'abrir';
   }
   // "kanban" é sempre o Kanban (tarefas do dia em Ferramentas)
+  // "afazeres do dia" é a modalidade ⭐ do Kanban (cards com estrelinha)
+  if (/\bafazeres? (?:do|de|pra|para) (?:dia|hoje)\b/.test(t)) {
+    out.acao = 'kanban';
+    out.campo = /\b(tir|remov|desmarc|sai)\w*/.test(t) ? 'dia_tirar' : /\b(quais|qual|o que|mostr)\w*/.test(t) ? 'dia_ver'
+      : /\b(poe|pon|coloc|bot|adicion|marc|mand|jog|inclu|cri)\w*/.test(t) ? 'dia_por' : 'dia_ver';
+    if (!out.itens?.length && out.titulo) out.itens = [out.titulo];
+  }
   if (/\bkanban\b/.test(t) && out.acao !== 'kanban') {
     out.acao = 'kanban';
     out.campo = /\b(quanto tempo|levei|demorei)\b/.test(t) ? 'tempo' : /\b(apag|exclu|remov|delet)\w*/.test(t) ? 'apagar'
@@ -414,7 +421,7 @@ desempenho = desempenho e objetivos. campo = "geral" (% feito) | "atividade" (qu
 lista_adicionar = pôr itens numa lista. itens (um produto por posição; separa ditado sem vírgula, junta repetido, "ele" no lugar de "e" é "e"); lista (padrão "mercado"). "acabou o X" = adicionar X.
 lista_marcar = comprou/riscou itens. itens.
 lista_organizar = mexer na lista em si. campo = "limpar_feitos" | "renomear" (texto = nome novo) | "apagar" | "criar_grupo" (texto = nome do grupo) | "somar" (somar o preço dos itens que faltam / quanto vai gastar) | "prioridade_marcar" / "prioridade_tirar" (itens = o item) | "prioridades_ver"; lista = a lista citada. As Prioridades têm duas listas: nas prioridades, lista = "atividade" (o que a pessoa vai fazer com o tempo) ou "comprar" (Realizar e Comprar); vazio se ela não disse.
-kanban = Kanban das tarefas do dia (Ferramentas). Modalidades = Trabalho, Faculdade, Casa, Pessoal (ou as que a pessoa criou); colunas = "a fazer", "fazendo", "feito". campo = "ver" (o que tem) | "criar" (pôr tarefa) | "mover" (passar pra outra coluna; "comecei X" = fazendo, "terminei X" = feito) | "apagar" | "tempo" (quanto tempo levou nas tarefas, na semana) | "abrir" (abrir a tela); itens = as tarefas (uma por posição); texto = a modalidade citada ("casa", "faculdade"); lista = a coluna citada. Só quando fala em kanban, tarefa do kanban ou coluna fazendo/a fazer.
+kanban = Kanban das tarefas do dia (Ferramentas). Modalidades = Trabalho, Faculdade, Casa, Pessoal (ou as que a pessoa criou); colunas = "a fazer", "fazendo", "feito". campo = "ver" (o que tem) | "criar" (pôr tarefa) | "mover" (passar pra outra coluna; "comecei X" = fazendo, "terminei X" = feito) | "apagar" | "tempo" (quanto tempo levou nas tarefas, na semana) | "abrir" (abrir a tela); itens = as tarefas (uma por posição); texto = a modalidade citada ("casa", "faculdade"); lista = a coluna citada. Só quando fala em kanban, tarefa do kanban ou coluna fazendo/a fazer. "⭐ Afazeres do dia" = as tarefas marcadas com estrelinha de todas as modalidades: campo = "dia_ver" (quais são os afazeres do dia) | "dia_por" (pôr tarefa nos afazeres do dia / marcar com estrela) | "dia_tirar" (tirar dos afazeres do dia / tirar a estrela); itens = as tarefas.
 renda = Fontes de renda (Ferramentas): cards de cada negócio (ex.: "Altas Vendas", "Realeza Holística"), que podem ter outros cards dentro ("Mentoria", "Agência de marketing") e listas de clientes. campo = "abrir" | "listar" (quais são) | "criar" (card novo; texto = nome do card; lista = dentro de qual card, se disser) | "cliente" (cliente novo; texto = nome do cliente; lista = o card onde entra) | "ver_clientes" (lista = o card) | "permuta" (aluna da mentoria que paga em serviço, ex.: massagem: texto = nome da aluna, titulo = "feita" (fez, inclusive se repôs/recuperou) | "ver" (quanto falta, se está atrasada) | "relatorio" (gerar o relatório/prestação de contas da aluna ou de um cliente: andamento, fases, resultados e bônus; texto = nome), quando = "hoje" ou "ontem"). Só quando fala em fonte de renda, card de renda ou cliente de um negócio.
 Nomes das telas: "Objetivos" = as listas (mercado etc.); "Metas" = metas de constância do desempenho (objetivo_*).
 ideal = "Organizando meu ideal" (6 áreas da vida). campo = "ver" | "marcar" | "desmarcar" | "atividade" (levar pro Home) | "constancia" (numero = vezes, quando = "semana" ou "mês"); itens = os itens citados (SEMPRE em itens, não em texto); texto = a área se disser.
