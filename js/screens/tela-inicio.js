@@ -146,7 +146,7 @@ export async function renderHome(app) {
         <div class="reminders-icon">🛠️</div>
         <div class="reminders-text">
           <div class="reminders-title">Ferramentas</div>
-          <div class="reminders-sub">Agenda Online, Fontes de renda extra, Rifa e Aprenda outra língua</div>
+          <div class="reminders-sub">Agenda Online, Fontes de Renda, Rifa e Aprenda outra língua</div>
         </div>
       </button>
 
