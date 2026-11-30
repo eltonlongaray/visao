@@ -81,7 +81,7 @@ function _html() {
     <div class="finp-mes">${_nomeMes(mes)}</div>
     <button type="button" class="finp-seta" data-finp-mes="1" aria-label="Próximo mês" ${mes >= _mesAtual() ? 'disabled' : ''}>›</button>
   </div>`;
-  if (!fontes.length) return `${nav}<div class="fin-vazio">Ainda não tem nada lançado.<br>As vendas da <b>Agenda Online</b> e os pagamentos da <b>Mentoria</b> (Fontes de renda extra) aparecem aqui sozinhos, cada um no seu card.</div>`;
+  if (!fontes.length) return `${nav}<div class="fin-vazio">Ainda não tem nada lançado.<br>As vendas da <b>Agenda Online</b> e os pagamentos da <b>Mentoria</b> (Fontes de Renda) aparecem aqui sozinhos, cada um no seu card.</div>`;
   return `${nav}
     <div class="finp-total"><small>Recebido no mês</small><b>${_reais(total)}</b>
       ${fontes.length > 1 ? `<div class="finp-barra">${fontes.filter(f => !f.erro && f.total > 0).map(f => `<i style="width:${(f.total / (total || 1) * 100).toFixed(1)}%;background:${f.cor}" title="${_esc(f.nome)}"></i>`).join('')}</div>` : ''}

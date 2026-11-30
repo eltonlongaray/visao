@@ -178,7 +178,7 @@ function telaHub() {
       </button>
       <button class="fr-hubcard" data-hub-renda-extra type="button">
         <span class="fr-hub-ic">💸</span>
-        <span class="fr-hub-tx"><b>Fontes de renda extra</b><small>Mentoria: inscritas, alunas e formulários</small></span>
+        <span class="fr-hub-tx"><b>Fontes de Renda</b><small>Mentoria: inscritas, alunas e formulários</small></span>
       </button>
       <button class="fr-hubcard" data-hub-financeiro type="button">
         <span class="fr-hub-ic">💰</span>
