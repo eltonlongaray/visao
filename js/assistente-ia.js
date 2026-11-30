@@ -7303,9 +7303,12 @@ async function tentarPermuta(text) {
   if (p.acao === 'falta') return `Não precisa marcar falta: cada ${serv} é um pagamento e o atraso eu conto sozinho pelas semanas. ${linha(r)}`;
   const d = new Date(); if (p.dia === 'ontem') d.setDate(d.getDate() - 1);
   const z = n => String(n).padStart(2, '0'), dia = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
-  const novo = { ...l.permuta, itens: [...(l.permuta.itens || []), { d: dia, t: 'feita', em: new Date().toISOString() }] };
+  // 30/11: "a Larissa fez massagem na minha mãe" → conta pra outra pessoa (paga, mas não mexe no atraso)
+  const quem = (r.pessoas || []).find(q => { const n = PRD.norm(q); return n.length >= 2 && new RegExp(`\\b${n}\\b`).test(t); }) || '';
+  const item = { d: dia, t: 'feita', em: new Date().toISOString() }; if (quem) item.p = quem;
+  const novo = { ...l.permuta, itens: [...(l.permuta.itens || []), item] };
   const ja = (l.permuta.itens || []).filter(i => i.d === dia).length;
-  cardConfirmarLista(`🔁 Marcar ${ja ? 'mais uma' : 'a'} ${serv} de <b>${nome}</b> ${p.dia} (${_brlPerm(r.unit)}) na permuta?${r.atrasadas ? `<br><small>Ela tem ${r.atrasadas} atrasada${r.atrasadas === 1 ? '' : 's'}: essa quita uma.</small>` : ''}`, async () => {
+  cardConfirmarLista(`🔁 Marcar ${ja ? 'mais uma' : 'a'} ${serv} de <b>${nome}</b>${quem ? ` pra <b>${_esc(quem)}</b>` : ''} ${p.dia} (${_brlPerm(r.unit)}) na permuta?${quem ? '<br><small>Paga a mentoria, mas não tira o atraso das tuas.</small>' : r.atrasadas ? `<br><small>Ela tem ${r.atrasadas} atrasada${r.atrasadas === 1 ? '' : 's'}: essa quita uma.</small>` : ''}`, async () => {
     await M.salvarLead(l.id, { permuta: novo });
     return `Marcado. ${linha(M.resumoPermuta(novo))}`;
   }, null, null);

@@ -66,10 +66,18 @@ export function carregarModelo(slug) {
 // O atraso é automático: semanas desde o início × por semana − feitas. Duas na mesma semana quitam uma atrasada.
 // mentoria_leads.permuta (jsonb): { total, unit, servico, inicio: 'AAAA-MM-DD', porSemana, anteriores, itens: [{ d: 'AAAA-MM-DD', t: 'feita', em: ISO de quando foi registrada }] }
 // SQL: sql/mentoria-permuta.sql
+// Outras pessoas atendidas pela mesma permuta (configuradas no Editar)
+export const pessoasPermuta = (p) => (Array.isArray(p?.pessoas) ? p.pessoas : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 5);
 export function resumoPermuta(p, hoje = new Date()) {
   if (!p || !(Number(p.total) > 0) || !(Number(p.unit) > 0)) return null;
   const total = Number(p.total), unit = Number(p.unit), itens = Array.isArray(p.itens) ? p.itens : [];
-  const feitas = (Number(p.anteriores) || 0) + itens.filter(i => i.t === 'feita' || i.t === 'repos').length;
+  const conta = itens.filter(i => i.t === 'feita' || i.t === 'repos');
+  // 30/11: a pessoa pode atender mais gente pela mesma permuta (ex.: a mãe do Élton).
+  // Todas pagam (baixam o saldo), mas o atraso conta só as do dono (item sem 'p').
+  const outras = conta.filter(i => i.p).length;
+  const porPessoa = {};
+  conta.filter(i => i.p).forEach(i => { porPessoa[i.p] = (porPessoa[i.p] || 0) + 1; });
+  const feitas = (Number(p.anteriores) || 0) + conta.length, minhas = feitas - outras;
   const precisa = Math.ceil(total / unit);
   const pago = Math.min(total, feitas * unit), falta = Math.max(0, total - pago);
   let esperadas = null, atrasadas = 0, adiantadas = 0;
@@ -77,9 +85,9 @@ export function resumoPermuta(p, hoje = new Date()) {
   if (m) {
     const ini = new Date(+m[1], +m[2] - 1, +m[3]), h = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
     const dias = Math.round((h - ini) / 864e5);
-    esperadas = dias < 0 ? 0 : Math.min(precisa, (Math.floor(dias / 7) + 1) * (Number(p.porSemana) || 1));
-    atrasadas = Math.max(0, esperadas - feitas); adiantadas = Math.max(0, feitas - esperadas);
+    esperadas = dias < 0 ? 0 : Math.min(Math.max(0, precisa - outras), (Math.floor(dias / 7) + 1) * (Number(p.porSemana) || 1));
+    atrasadas = Math.max(0, esperadas - minhas); adiantadas = Math.max(0, minhas - esperadas);
   }
-  return { total, unit, servico: p.servico || 'Massagem', feitas, precisa, pago, falta, esperadas, atrasadas, adiantadas,
+  return { total, unit, servico: p.servico || 'Massagem', feitas, minhas, outras, porPessoa, pessoas: pessoasPermuta(p), precisa, pago, falta, esperadas, atrasadas, adiantadas,
     restam: Math.ceil(falta / unit), pct: Math.round(pago / total * 100), quitada: falta <= 0 };
 }
