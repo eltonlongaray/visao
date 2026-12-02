@@ -11,7 +11,7 @@ import { openTimePicker } from './seletor-horario.js';
 import { forceRender } from './roteador.js';
 import { getTriagens, ligarFichaCliente, excluirFicha } from './ficha.js';
 import { respostasEmOrdem } from './triagem-ordem.js';
-import { mensagensPerfilHtml, wireMensagensPerfil } from './mensagens-prontas.js';
+import { mensagensPerfilHtml, wireMensagensPerfil, textoTriagemDepois } from './mensagens-prontas.js';
 import { depoimentosPerfilHtml, wireDepoimentosPerfil } from './depoimentos-ui.js';
 import { abrirCupons, gerarCupomCliente, abrirPresente, listarCuponsAtivos, enviarCupomZap } from './cupons-ui.js';
 import { abrirIdentidade } from './identidade-ui.js';
@@ -149,9 +149,7 @@ function _triagemTexto(c) {
   const oi = `Oi${nome ? ' ' + nome : ''}!`;
   const depois = _TRIAGEM_DEPOIS[_cfg?.slug];
   if (depois && (c.ags || []).some(a => a.status === 'confirmado'))
-    return `${oi} Que bom que tu agendou 💜
-Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essas perguntinhas rápidas por gentileza (leva menos de 2 min):
-${location.origin}${depois}`;
+    return textoTriagemDepois(c, location.origin + depois);   // mesmo texto das mensagens prontas
   return `${oi} 💜 Antes de agendar, responde essa triagem rapidinha (2 min) pra eu entender teu caso e te indicar o cuidado certo. No final tu já escolhe teu horário:
 ${_linkTriagemZap()}`;
 }

@@ -340,6 +340,14 @@ async function _fichaDoClienteOuNova(cfg, c, modelo = null) {
   return f;
 }
 
+// (02/12) Pras mensagens prontas: a cliente já respondeu a ficha? e o link dela (cria o convite só quando pede)
+export const fichaRespondida = (cfg, c) => !!_situacao(c).resp;
+export async function linkFichaDoCliente(cfg, c) {
+  if (_demo) return `${location.origin}/ficha/${cfg.slug}?demo=1`;
+  const f = await _fichaDoClienteOuNova(cfg, c);
+  return _linkCliente(cfg, f, _queixasDoCliente(cfg, c));
+}
+
 export function wirePerfilFicha(ov, cfg, c, { clientes, redesenhar } = {}) {
   if (!fichaAtiva(cfg)) return;
   // redesenha só o pedaço da ficha dentro do perfil (o popup continua aberto)

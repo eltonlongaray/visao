@@ -8,6 +8,7 @@
 import { getSlotsOcupados, estaOcupado } from './agenda.js';
 import { showToast } from './aviso-tela.js';
 import { promoAtiva as promoDaAgenda, precoAtual, dataCurta } from './promo.js';
+import { fichaAtiva, fichaRespondida, linkFichaDoCliente } from './ficha-ui.js';
 
 // Promoção por profissional (some sozinha depois de "ate"). Mesmo texto aprovado da triagem/agenda.
 const PROMO = {
@@ -94,6 +95,40 @@ async function horariosLivres(cfg, cli, n = 2, durCli = 0) {
   return out;
 }
 
+// === BLOCO 3B: MENSAGENS DE DEPOIS QUE AGENDOU (triagem e ficha) ===
+// (02/12) Texto aprovado pelo Elton: "Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto…"
+const _DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+function proximoAgendamento(c) {
+  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  return (c.ags || []).filter(a => a.status === 'confirmado' && a.data >= hoje)
+    .sort((a, b) => (a.data + a.hora < b.data + b.hora ? -1 : 1))[0] || null;
+}
+// "Tua sessão para celulite tá marcada pra sexta, 18/12, às 15h30."
+function linhaSessao(a) {
+  if (!a) return '';
+  const nome = nomeCurto(String(a.servico || '').split(' + ')[0]);
+  const oque = !nome ? 'sessão' : /^sess[aã]o/i.test(nome) ? nome.charAt(0).toLowerCase() + nome.slice(1) : `sessão de ${nome}`;
+  const [y, m, d] = String(a.data).split('-').map(Number);
+  const dia = _DIAS[new Date(y, m - 1, d).getDay()];
+  const [hh, mm] = String(a.hora || '').split(':');
+  return `
+Tua ${oque} tá marcada pra ${dia}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}, às ${Number(hh)}h${mm && mm !== '00' ? mm : ''}.`;
+}
+export function textoTriagemDepois(c, link) {
+  const n = primeiro(c.nome);
+  return `Oi${n ? ' ' + n : ''}! Tudo bem? 💜${linhaSessao(proximoAgendamento(c))}
+Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essas perguntinhas rápidas por gentileza (leva menos de 2 min):
+${link}
+Qualquer dúvida, é só me chamar!`;
+}
+export function textoFicha(c, link) {
+  const n = primeiro(c.nome);
+  return `Oi${n ? ' ' + n : ''}! Tudo bem? 💜${linhaSessao(proximoAgendamento(c))}
+Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essa fichinha por gentileza (leva uns 5 minutos):
+${link}
+O que tu não souber, pode pular que a gente completa junto no dia.`;
+}
+
 // === BLOCO 4: DADOS DA CLIENTE (triagem) ===
 function dadosCliente(cfg, c) {
   const t = (c.triagens || [])[0];
@@ -139,10 +174,10 @@ ${promo}${pagaDepois}
 Tenho ${h2}. Qual fica melhor pra ti?` });
   // (28/11) triagem completa pra quem agendou direto pela página de ofertas (Alê manda depois do agendamento)
   const triLink = { V83: '/triagem/V83?modelo=completa&depois=1' }[cfg?.slug];
-  if (triLink && (c.ags || []).some(a => a.status === 'confirmado')) out.push({ id: 'triagem', rot: '📝 Enviar triagem', txt:
-`${oi} Que bom que tu agendou 💜
-Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essas perguntinhas rápidas por gentileza (leva menos de 2 min):
-${location.origin}${triLink}` });
+  const agendou = (c.ags || []).some(a => a.status === 'confirmado');
+  if (triLink && agendou) out.push({ id: 'triagem', rot: '📝 Enviar triagem', txt: textoTriagemDepois(c, location.origin + triLink) });
+  // (02/12) ficha pra quem agendou e ainda não respondeu: o link é da cliente (cria o convite quando escolhe essa)
+  if (agendou && fichaAtiva(cfg) && !fichaRespondida(cfg, c)) out.push({ id: 'ficha', rot: '📋 Enviar ficha', txt: '', link: true });
   out.push({ id: 'comparando', rot: '🔍 Tá comparando / avaliando', txt:
 `${oi} Tu tá certíssima em comparar 💜
 Pra tu ver se funciona de verdade: no atendimento eu acompanho tua evolução, então tu vê o resultado em números.
@@ -193,7 +228,16 @@ export function wireMensagensPerfil(ov, cfg, c) {
           <button type="button" class="ag-cli-wa-ed" id="agp-msg-cop">Copiar</button>
         </div>
         <div class="ag-msg-obs">Dá pra editar o texto antes de enviar.</div>` : '<div class="ag-msg-obs">Escolhe a situação e a mensagem já vem pronta.</div>'}`;
-    box.querySelectorAll('[data-msg]').forEach(b => b.onclick = () => { sel = b.dataset.msg; desenhar(); });
+    box.querySelectorAll('[data-msg]').forEach(b => b.onclick = async () => {
+      sel = b.dataset.msg;
+      const x = ms.find(y => y.id === sel);
+      if (x?.link && !x.txt) {   // ficha: busca/cria o link da cliente antes de mostrar
+        box.querySelector('.ag-msg-obs, #agp-msg-txt')?.insertAdjacentHTML('beforebegin', '<div class="ag-msg-obs" id="agp-msg-carr">Gerando o link da ficha…</div>');
+        try { x.txt = textoFicha(c, await linkFichaDoCliente(cfg, c)); }
+        catch (e) { showToast('Não deu pra gerar o link: ' + e.message, 'error'); sel = null; }
+      }
+      desenhar();
+    });
     const txt = () => box.querySelector('#agp-msg-txt')?.value || '';
     box.querySelector('#agp-msg-env')?.addEventListener('click', () => {
       const url = _zapLink(c.contato, txt()); if (url) window.open(url, '_blank', 'noopener');
