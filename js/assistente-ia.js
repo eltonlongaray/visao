@@ -65,7 +65,7 @@ import { currentTheme, applyTheme } from './tema.js';
 import * as PCT from './pet-contas.js?v=20261008a';
 import * as PAJ from './pet-ajustes.js?v=20261103a';
 import * as PKB from './pet-kanban.js?v=20261129a';
-import * as PRD from './pet-renda.js?v=20261127f';
+import * as PRD from './pet-renda.js?v=20261202a';
 import { anotarNoDiario } from './pet-diario.js?v=20261007a';
 
 // O que o Pet grava avisa a tela aberta (o Ritual recarrega a semana).
@@ -3855,7 +3855,7 @@ async function prepararCheckin() {
   if (_checkinRodou || !String(getLang()).startsWith('pt')) return;
   _checkinRodou = true;
   try {
-    _CK = await import('./pet-checkin.js?v=20261021a');
+    _CK = await import('./pet-checkin.js?v=20261202a');
     const agora = Date.now();
     const ontem = new Date(agora - 86400000);
     const [prof, dias] = await Promise.all([
@@ -3908,7 +3908,8 @@ async function _notaAindaFalta(p) {
     if (temNota) p.dados = { ...p.dados, semNota: false };
     if (temSono) p.dados = { ...p.dados, semSono: false };
     if (dia?.wakeTime) p.dados = { ...p.dados, semAcordar: false };
-    return !!(p.dados.semNota || p.dados.semSono || p.dados.semAcordar);
+    if ((dia?.hydrationMl || 0) > 0) p.dados = { ...p.dados, semAgua: false };
+    return !!(p.dados.semNota || p.dados.semSono || p.dados.semAcordar || p.dados.semAgua);
   } catch { return true; }
 }
 
@@ -4607,7 +4608,19 @@ function perguntarExtra(d) {
 // Falou do sono primeiro: ainda pergunta o orgulho/melhorar antes do card
 function fecharNota(d) {
   if (d.semNota && !d.textoFeito) return perguntarOrgulho(d);
+  if (d.semAgua && !d.aguaFeito) return perguntarAgua(d);
   return mostrarCardNota(d);
+}
+
+// (02/12, Élton) Água do dia: a nota pedia orgulho/sono mas esquecia a água
+async function perguntarAgua(d) {
+  d.aguaFeito = true;
+  const dia = await getDay(d.diaId).catch(() => null);
+  d.metaAgua = dia?.hydrationGoal || 2000;
+  const bebeu = d.hoje ? 'tu bebeu hoje' : `tu bebeu ${qualDia(d)}`;
+  return perguntar('nota_agua', `💧 E de água, quanto ${bebeu}? Pode ser em copos, garrafas ou litros, tipo <em>"6 copos"</em> ou <em>"1,5 litro"</em>.`,
+    [BT('meta', `🎯 Bati a meta (${d.metaAgua} ml)`), BT('1000', '1 litro'), BT('1500', '1,5 litro'), PULAR], d,
+    `Quanto de água ${bebeu}?`);
 }
 
 const dataCurta = (id) => { const dt = dataDoId(id); return `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`; };
@@ -4620,6 +4633,7 @@ function mostrarCardNota(d) {
   if (d.dormiu) linhas.push(`🌙 <strong>Dormiu:</strong> ${d.dormiu}`);
   if (d.cochiloMin != null) linhas.push(`☀️ <strong>Cochilo de dia:</strong> ${PNT.fmtMin(d.cochiloMin)}`);
   if (d.madrugadaMin != null) linhas.push(`🌌 <strong>Acordado de madrugada:</strong> ${PNT.fmtMin(d.madrugadaMin)}`);
+  if (d.aguaMl != null) linhas.push(`💧 <strong>Água:</strong> ${d.aguaMl} ml${d.metaAgua ? ` (meta ${d.metaAgua} ml)` : ''}`);
   if (!linhas.length) return encerrarConversa('Tranquilo, não anotei nada. Quando quiser, é só me falar 👍');
   return perguntar('nota_confirmar', `📝 Nota de ${qualDia(d)} (${dataCurta(d.diaId)}):<br>${linhas.join('<br>')}<br><br>Salvo assim?`,
     [BT('salvar', '✅ Salvar'), BT('refazer', '✏️ Refazer'), BT('cancelar', '❌ Cancelar')], d, 'Salvo a nota assim?');
@@ -4640,6 +4654,7 @@ async function salvarNotaOntem(d) {
   }
   if (d.dormiu) patch.sleepTime = d.dormiu;
   if (d.acordou) patch.wakeTime = d.acordou;
+  if (d.aguaMl != null) patch.hydrationMl = d.aguaMl;
   await setDayMeta(d.diaId, patch);
 }
 
@@ -4650,7 +4665,7 @@ Object.assign(PASSOS, {
       if (_CK?.ADIA?.[d.tipo]) adiarTipos([d.tipo], _CK.ADIA[d.tipo]);
       return encerrarConversa('Combinado, deixo pra depois 👍');
     }
-    if (sn === true) return d.semNota ? perguntarOrgulho(d) : perguntarSono(d);
+    if (sn === true) return d.semNota ? perguntarOrgulho(d) : (!d.semSono && !d.semAcordar && d.semAgua) ? perguntarAgua(d) : perguntarSono(d);
     // Já respondeu direto ("me orgulho de…" / "dormi 23h")
     if (texto && !ehPedido(texto)) {
       const sono = PNT.lerSono(texto);
@@ -4721,10 +4736,26 @@ Object.assign(PASSOS, {
     return undefined;
   },
 
+  async nota_agua({ id, texto }, d) {
+    if (id === 'pular') return mostrarCardNota(d);
+    if (id === 'meta') { d.aguaMl = d.metaAgua; return mostrarCardNota(d); }
+    if (id && /^\d+$/.test(id)) { d.aguaMl = Number(id); return mostrarCardNota(d); }
+    if (!texto.trim() || ehPedido(texto)) return undefined;
+    const t = PC.norm(texto);
+    if (/\b(bati|batí|cheguei na|atingi)\b.*\bmeta\b/.test(t)) { d.aguaMl = d.metaAgua; return mostrarCardNota(d); }
+    if (PC.simNao(texto) === false || /\b(nada|nenhuma|zero|nao bebi|nem lembro|nao sei)\b/.test(t)) return mostrarCardNota(d);
+    let ml = PR.mlDaFrase(texto);
+    // só o número: até 10 = litros ("2" / "1,5"), acima = ml ("1500")
+    if (ml == null) { const m = t.match(/^\D*(\d+(?:[.,]\d+)?)\D*$/); if (m) { const n = Number(m[1].replace(',', '.')); ml = n <= 10 ? Math.round(n * 1000) : Math.round(n); } }
+    if (ml == null || ml <= 0 || ml > 8000) return undefined;
+    d.aguaMl = ml;
+    return mostrarCardNota(d);
+  },
+
   async nota_confirmar({ id, texto }, d) {
     const sn = id ? (id === 'salvar') : PC.simNao(texto);
     if (id === 'refazer' || (!id && /\b(refaz\w*|corrig\w*|muda\w*|errado)\b/.test(PC.norm(texto)))) {
-      for (const k of ['prideFail', 'improve', 'dormiu', 'cochiloMin', 'madrugadaMin', 'textoFeito', 'acordou', 'acordouFeito']) delete d[k];
+      for (const k of ['prideFail', 'improve', 'dormiu', 'cochiloMin', 'madrugadaMin', 'textoFeito', 'acordou', 'acordouFeito', 'aguaMl', 'aguaFeito']) delete d[k];
       return d.semNota ? perguntarOrgulho(d) : perguntarSono(d);
     }
     if (id === 'cancelar' || sn === false) return encerrarConversa('Beleza, não salvei nada 👍');
@@ -7210,7 +7241,7 @@ async function tentarRenda(text) {
   let fontes;
   // "adiciona X na Y" sem a palavra cliente passa por aqui muitas vezes (listas): usa a cópia de 1 min
   try { fontes = p.fraco && _rendaCache.f && Date.now() - _rendaCache.t < 60000 ? _rendaCache.f : await R.lerFontes(); _rendaCache = { t: Date.now(), f: fontes }; }
-  catch (e) { return p.fraco ? undefined : `Não consegui abrir tuas Fontes de renda agora 😕 ${_esc(e.message || '')}`; }
+  catch (e) { return p.fraco ? undefined : `Não consegui abrir teus Negócios agora 😕 ${_esc(e.message || '')}`; }
   // Achar card pelo nome: no modo fraco, só nome igual ou que começa igual
   const achar = (nome, tipo = null) => {
     if (!nome) return null;
@@ -7220,10 +7251,10 @@ async function tentarRenda(text) {
   };
   const arvore = (pai = null, nivel = 0) => R.filhas(fontes, pai).map(f =>
     `${'&nbsp;&nbsp;&nbsp;&nbsp;'.repeat(nivel)}${_esc(f.icone)} <b>${_esc(f.nome)}</b> <small>(${R.tipoDe(f.tipo).nome})</small>` + (f.tipo === 'grupo' ? '<br>' + arvore(f.id, nivel + 1) : '')).join('<br>');
-  const abrir = [{ label: '💸 Abrir Fontes de renda', action: () => { _abrirRendaTela(); return null; } }];
+  const abrir = [{ label: '💼 Abrir Negócios', action: () => { _abrirRendaTela(); return null; } }];
 
-  if (p.acao === 'abrir') { _abrirRendaTela(); return 'Abrindo tuas Fontes de renda 💸'; }
-  if (p.acao === 'listar') return `💸 Tuas fontes de renda:<br>${arvore()}<br><small>Pra abrir: "abre as fontes de renda".</small>`;
+  if (p.acao === 'abrir') { _abrirRendaTela(); return 'Abrindo teus Negócios 💼'; }
+  if (p.acao === 'listar') return `💼 Teus negócios:<br>${arvore()}<br><small>Pra abrir: "abre os negócios".</small>`;
 
   if (p.acao === 'ver_clientes') {
     const f = achar(p.alvo, 'clientes');
@@ -7238,13 +7269,13 @@ async function tentarRenda(text) {
     let pai = null;
     if (p.dentro) {
       pai = achar(p.dentro);
-      if (!pai) return `Não achei <b>${_esc(p.dentro)}</b> nas tuas Fontes de renda. As tuas:<br>${arvore()}`;
+      if (!pai) return `Não achei <b>${_esc(p.dentro)}</b> nos teus Negócios. Os teus:<br>${arvore()}`;
       if (pai.tipo !== 'grupo') return `<b>${_esc(pai.nome)}</b> é um card de ${R.tipoDe(pai.tipo).nome.toLowerCase()}, não abre outros cards dentro. Dá pra mudar isso tocando no ⋯ dele, se estiver vazio.`;
     }
     const ja = fontes.find(f => (f.pai_id || null) === (pai?.id || null) && R.norm(f.nome) === R.norm(p.nome));
     if (ja) return `Já tens o card <b>${_esc(ja.nome)}</b> aí. 👍`;
     const tipo = p.tipo || (/mentoria/i.test(p.nome) ? 'mentoria' : 'clientes');
-    cardConfirmarLista(`💸 Criar o card <b>${_esc(p.nome)}</b>${pai ? ` dentro de <b>${_esc(pai.nome)}</b>` : ' nas Fontes de renda'}, do tipo <b>${R.tipoDe(tipo).icone} ${R.tipoDe(tipo).nome}</b>?<br><small>${R.tipoDe(tipo).dica}. Pra outro tipo, fala "...de clientes", "...com divisões" ou "...de mentoria".</small>`, async () => {
+    cardConfirmarLista(`💸 Criar o card <b>${_esc(p.nome)}</b>${pai ? ` dentro de <b>${_esc(pai.nome)}</b>` : ' nos Negócios'}, do tipo <b>${R.tipoDe(tipo).icone} ${R.tipoDe(tipo).nome}</b>?<br><small>${R.tipoDe(tipo).dica}. Pra outro tipo, fala "...de clientes", "...com divisões" ou "...de mentoria".</small>`, async () => {
       await R.criarFonte({ nome: p.nome, icone: R.tipoDe(tipo).icone === '📂' ? '💼' : R.tipoDe(tipo).icone, tipo, pai_id: pai?.id || null }, fontes);
       return `Card <b>${_esc(p.nome)}</b> criado. 💸`;
     }, _rendaDepois, async () => addChoices('Quer ver?', abrir));

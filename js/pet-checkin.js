@@ -120,17 +120,23 @@ function notaVazia(d) {
   return !(String(n.prideFail || '').trim() || String(n.improve || '').trim() || n.daySleepMinutes || n.nightAwakeMinutes || n.daySleepHours || n.nightAwakeHours);
 }
 const usaNota = (dias, dia, id) => (dia?.tasks || []).length || (dias || []).some(d => d.id !== id && !notaVazia(d));
+// (02/12, Élton) Água sem anotar naquele dia. Só pergunta pra quem já anotou água
+// alguma vez nos últimos 60 dias (quem não usa a água não é cobrado).
+const usaAgua = (dias, id) => (dias || []).some(d => d.id !== id && (d.hydrationMl || 0) > 0);
+const aguaVazia = (dias, dia, id) => usaAgua(dias, id) && !((dia?.hydrationMl || 0) > 0);
 
 function regraNota({ dias, ontemId }) {
   const ontem = (dias || []).find(d => d.id === ontemId);
   if (!usaNota(dias, ontem, ontemId)) return null;
   const semNota = notaVazia(ontem), semSono = !ontem?.sleepTime, semAcordar = !ontem?.wakeTime;
-  if (!semNota && !semSono && !semAcordar) return null;
-  const falta = [semAcordar && 'a hora que tu acordou', semSono && 'a hora que tu foi dormir'].filter(Boolean).join(' e ');
+  const semAgua = aguaVazia(dias, ontem, ontemId);
+  if (!semNota && !semSono && !semAcordar && !semAgua) return null;
+  const itens = [semAcordar && 'a hora que tu acordou', semSono && 'a hora que tu foi dormir', semAgua && 'a água que tu bebeu'].filter(Boolean);
+  const falta = itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}` : (itens[0] || '');
   return {
     tipo: 'nota',
     conversa: true,
-    dados: { semNota, semSono, semAcordar, diaId: ontemId, hoje: false },
+    dados: { semNota, semSono, semAcordar, semAgua, diaId: ontemId, hoje: false },
     texto: semNota
       ? `Tua nota de ontem ficou em branco${falta ? ` (e ${falta} também)` : ''}. Bora preencher comigo? É rapidinho, uma pergunta por vez.`
       : `Ontem ficou faltando ${falta}. Bora anotar?`,
@@ -148,7 +154,7 @@ function regraNotaHoje({ dias, hojeId, agora }) {
   return {
     tipo: 'nota_hoje',
     conversa: true,
-    dados: { semNota: true, semSono: false, semAcordar: !hoje?.wakeTime, diaId: hojeId, hoje: true },
+    dados: { semNota: true, semSono: false, semAcordar: !hoje?.wakeTime, semAgua: aguaVazia(dias, hoje, hojeId), diaId: hojeId, hoje: true },
     texto: 'Bora fechar o dia? 🌙 Tua nota de hoje ainda tá em branco. Te faço umas perguntas rápidas, uma por vez.',
     botoes: [],
   };

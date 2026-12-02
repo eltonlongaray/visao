@@ -23,6 +23,17 @@ export const CORES = [
   { k: 'ciano',    fundo: '#0e7490', letra: '#ffffff', nome: 'Ciano' },     // 5,4:1
   { k: 'amarelo',  fundo: '#facc15', letra: '#111111', nome: 'Amarelo' },   // 12,3:1
 ];
+// (02/12, Élton) Mais cores: as mesmas 30 da criação de atividades. A cor da letra
+// sai sozinha (preto ou branco, o que der mais contraste com o fundo).
+import { CORES_ATIVIDADE } from './atividade-editor.js';
+const _lum = (hex) => {
+  const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+};
+const _letra = (hex) => ((_lum(hex) + 0.05) / 0.05 >= 1.05 / (_lum(hex) + 0.05) ? '#111111' : '#ffffff');
+for (const hex of CORES_ATIVIDADE) {
+  if (!CORES.some(c => c.fundo.toLowerCase() === hex.toLowerCase())) CORES.push({ k: hex, fundo: hex, letra: _letra(hex), nome: hex });
+}
 export const cor = (k) => CORES.find(c => c.k === k) || CORES[0];
 
 // Prontas pra pessoa decidir o que fazer com elas (editar, apagar, somar outras)

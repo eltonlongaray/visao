@@ -171,14 +171,10 @@ function telaHub() {
       <button class="fr-x" data-fechar aria-label="Fechar">✕</button>
     </div>
     <div class="fr-hub">
-      <button class="fr-hubcard" data-hub-agenda type="button">
-        <span class="fr-hub-ic">📅</span>
-        <span class="fr-hub-tx"><b>Agenda Online</b><small>Seu link de agendamento + seus clientes</small></span>
-        <span class="fr-hub-tag">PRO</span>
-      </button>
+      <!-- (02/12, Élton) A Agenda Online mora dentro de Negócios; Fontes de Renda virou Negócios -->
       <button class="fr-hubcard" data-hub-renda-extra type="button">
-        <span class="fr-hub-ic">💸</span>
-        <span class="fr-hub-tx"><b>Fontes de Renda</b><small>Mentoria: inscritas, alunas e formulários</small></span>
+        <span class="fr-hub-ic">💼</span>
+        <span class="fr-hub-tx"><b>Negócios</b><small>Agenda Online, mentoria e tudo o que você vende</small></span>
       </button>
       <button class="fr-hubcard" data-hub-financeiro type="button">
         <span class="fr-hub-ic">💰</span>

@@ -75,11 +75,16 @@ function desenharCards(ov, paiId) {
   corpo.innerHTML = `
     <div class="ag-header">
       <button class="fr-voltar" data-voltar type="button" aria-label="Voltar">${SVG_VOLTAR}</button>
-      <div class="ag-title">${pai ? `${_esc(pai.icone)} ${_esc(pai.nome)}` : '💸 Fontes de renda'}</div>
+      <div class="ag-title">${pai ? `${_esc(pai.icone)} ${_esc(pai.nome)}` : '💼 Negócios'}</div>
     </div>
     <div class="ag-scroll">
-      <div class="rf-intro">${pai ? `Os cards de ${_esc(pai.nome)}.` : 'Tudo o que você ganha, separado por negócio. Monte do seu jeito.'}</div>
+      <div class="rf-intro">${pai ? `Os cards de ${_esc(pai.nome)}.` : 'Tudo o que você vende, separado por negócio. Monte do seu jeito.'}</div>
       <div class="mt-hub">
+        ${pai ? '' : `<button class="fr-hubcard" data-agenda-online type="button">
+          <span class="fr-hub-ic">📅</span>
+          <span class="fr-hub-tx"><b>Agenda Online</b><small>Seu link de agendamento, horários, serviços e clientes</small></span>
+          <span class="fr-hub-tag">PRO</span>
+        </button>`}
         ${cards.map(f => `
         <div class="rd-card-wrap">
           <button class="fr-hubcard rd-card" data-abrir="${f.id}" type="button">
@@ -88,10 +93,11 @@ function desenharCards(ov, paiId) {
           </button>
           <button class="rd-mais" data-editar="${f.id}" type="button" aria-label="Editar ${_esc(f.nome)}">⋯</button>
         </div>`).join('')}
-        <button class="rd-novo" data-novo type="button">＋ ${pai ? `Novo card em ${_esc(pai.nome)}` : 'Nova fonte de renda'}</button>
+        <button class="rd-novo" data-novo type="button">＋ ${pai ? `Novo card em ${_esc(pai.nome)}` : 'Novo negócio'}</button>
       </div>
     </div>`;
   corpo.querySelector('[data-voltar]').onclick = () => history.back();
+  corpo.querySelector('[data-agenda-online]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda());
   corpo.querySelector('[data-novo]').onclick = () => editarFonte(null, paiId);
   corpo.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => editarFonte(b.dataset.editar));
   corpo.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirFonte(b.dataset.abrir));
