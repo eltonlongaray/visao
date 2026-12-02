@@ -7598,6 +7598,8 @@ body.sem-rolagem { overflow: hidden; }
 /* ⭐ prioridade: estrela no item; no card Prioridades mostra de onde veio */
 .fr-estrela { flex: 0 0 30px; height: 30px; border-radius: 50%; background: none; border: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 0; }
 .fr-estrela.on { color: #f5c518; }
+.fr-kanban { flex: 0 0 34px; height: 34px; border-radius: 50%; background: none; border: none; color: var(--muted); cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; }
+.fr-kanban:active { color: var(--accent); transform: scale(.92); }
 .fr-item.prio:not(.feito) { background: rgba(245,197,24,.06); }
 .fr-onde { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; text-decoration: none; }
 /* Prioridades em duas listas (26/10): título de cada lista + ações embaixo do item */

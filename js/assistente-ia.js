@@ -7449,10 +7449,8 @@ async function tentarListaProKanban(text) {
   try { mods = await K.lerModalidades(); } catch (e) { return `Não consegui abrir teu Kanban agora 😕 ${_esc(e.message || '')}`; }
   const existe = mods.find(m => K.mesmoNome(m.nome, nome));
   const lista = itens.slice(0, 12).map(x => `• ${_esc(x.item.texto)}`).join('<br>') + (itens.length > 12 ? `<br>… e mais ${itens.length - 12}` : '');
-  cardConfirmarLista(`📌 Mandar ${itens.length === 1 ? '1 item' : itens.length + ' itens'} de <b>${_esc(onde)}</b> pro <u>A fazer</u> do Kanban, na modalidade <b>${_esc(existe ? existe.nome : nome)}</b>${existe ? '' : ' <small>🆕 nova</small>'}?<br><br>${lista}<br><br><small>Eles saem da lista e viram cards. Pra outro nome, fala "...pro Kanban na modalidade X".</small>`, async () => {
+  cardConfirmarLista(`📌 Mandar ${itens.length === 1 ? '1 item' : itens.length + ' itens'} de <b>${_esc(onde)}</b> pro <u>A fazer</u> do Kanban, na modalidade <b>${_esc(existe ? existe.nome : nome)}</b>${existe ? '' : ' <small>🆕 nova</small>'}?<br><br>${lista}<br><br><small>Eles continuam na lista e viram cards no Kanban. Pra outro nome, fala "...pro Kanban na modalidade X".</small>`, async () => {
     const r = await K.enviarPraModalidade(nome, itens.map(x => x.item.texto));
-    for (const x of itens) await apagarItem(x.item.id);
-    _arvore = null;
     return `Pronto! ${r.n === 1 ? '1 card foi' : r.n + ' cards foram'} pro Kanban em <b>${_esc(r.mod.nome)}</b>. 📌`;
   }, _kanbanDepois, async () => addChoices('Quer ver?', [{ label: '📌 Abrir o Kanban', action: () => { _abrirKanbanTela(); return null; } }]));
   return null;
