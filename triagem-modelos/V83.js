@@ -18,7 +18,8 @@ window.TRIAGEM = {
   cores: { principal: "#8B6FA0", clara: "#EEE7F3", fundo: "#F8F5FA", tinta: "#4E3B5A" },
   // Preço de Black: o da agenda vale até o prazo; depois sobe pro "depois"
   precos: {
-    prazo: "30/11",
+    prazo: "31/12",
+    nome: "Black December",   // (02/12) promoção do mês: mesmos preços da Black, vale pra quem agenda até 31/12
     semDepois: true,   // (25/11) só "Preço da Black: R$ X" — o preço de depois confundia ("só posso agendar até 30/11?")
     // preço de Black (até o prazo) — se não tiver aqui, vale o preço da agenda
     black: { "Esculpe Detox": 597, "Deusa Grega": 197 },
@@ -30,7 +31,7 @@ window.TRIAGEM = {
 
   // (25/11) caixa em destaque acima do "Escolher meu horário" (só durante a Black)
   avisoAgendar: [
-    "📅 Pode agendar agora pra dezembro: o preço da Black vale pra quem marca até 30/11, mesmo que a sessão seja depois.",
+    "📅 Preço de Black December pra quem agenda até 31/12.",
     "💳 Tu não paga nada agora. Paga só no dia, depois do atendimento.",
   ],
 
@@ -75,9 +76,9 @@ window.TRIAGEM = {
   // (28/11) 1ª TELA = VITRINE: a cliente já marca o que quer (preço na hora) → nome e WhatsApp → agenda.
   // "Me ajuda a escolher" leva pra triagem ENXUTA (perguntasRapidas). A completa: ?modelo=completa
   ofertas: {
-    eyebrow: "Espaço Viver · Porto Alegre",
+    eyebrow: "Black December · até 31/12",
     titulo: "Celulite, estrias e medidas 💜",
-    texto: "Tu só paga depois do atendimento.",
+    texto: "Preço de Black December pra quem agenda até 31/12. Tu só paga depois do atendimento.",
     itens: [
       { grupo: "sessao", nome: "Sessão para celulite", rot: "Sessão para celulite", sub: "45 min",
         desc: "45 min focados na celulite, com blends de óleos essenciais e cremes naturais. Bom pra começar e sentir o resultado." },

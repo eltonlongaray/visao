@@ -26,7 +26,7 @@ let M, SERV = [], CHAVE, st, TESTE = false, PROMO = null;
   const s = document.createElement('script');
   const MOD = new URLSearchParams(location.search).get('modelo');
   const VAR = MOD === 'completa' ? '-completa' : MOD === 'nova' ? '-nova' : '';   // -completa = original guardada · -nova = versão em teste
-  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=48`;
+  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=49`;
   s.onload = iniciar;
   s.onerror = () => { app.innerHTML = '<p class="lead">Triagem não encontrada.</p>'; };
   document.head.appendChild(s);
@@ -224,7 +224,7 @@ function precoTotal(s) {
   const n = Number(s.sessoes) || 0;
   const v = blackAtiva() ? (_porNome(M.precos?.black, s.nome) ?? s.preco) : (_porNome(M.precos?.depois, s.nome) ?? s.preco);
   if (v == null) return 'valor no atendimento';
-  return `<b>${reais(v)}</b>${n > 1 ? ` (${reais(Math.round(v / n))} cada)` : ''}${blackAtiva() && M.precos?.semDepois ? ' · preço da Black' : ''}`;
+  return `<b>${reais(v)}</b>${n > 1 ? ` (${reais(Math.round(v / n))} cada)` : ''}${blackAtiva() && M.precos?.semDepois ? ` · preço da ${esc(M.precos.nome || 'Black')}` : ''}`;
 }
 
 function intro() {
@@ -442,7 +442,7 @@ function precoTxt(s) {
   const atual = blackAtiva() ? black : (depois ?? s.preco);
   if (atual == null && depois == null) return `valor com a ${esc(M.profissional.nome)}`;
   // precos.semDepois (25/11, Alê): mostra só o preço da Black, sem o "a partir de 01/12" (parecia que só dava pra agendar até o prazo)
-  if (black != null && depois != null && depois !== black && blackAtiva() && M.precos?.semDepois) return `<b>${reais(black)}</b> (preço da Black)`;
+  if (black != null && depois != null && depois !== black && blackAtiva() && M.precos?.semDepois) return `<b>${reais(black)}</b> (preço da ${esc(M.precos.nome || 'Black')})`;
   // precos.legenda (modelo): texto próprio da regra da Black, com {black} {depois} {prazo} {depoisDe}
   if (black != null && depois != null && blackAtiva() && M.precos.legenda)
     return esc(M.precos.legenda).replace('{black}', `<b>${reais(black)}</b>`).replace('{depois}', reais(depois)).replace('{prazo}', esc(M.precos.prazo)).replace('{depoisDe}', proxDia());
@@ -463,7 +463,7 @@ function pacoteTxt(s) {
 function precoCurto(s) {
   const depois = _porNome(M.precos?.depois, s.nome);
   const black = _porNome(M.precos?.black, s.nome) ?? s.preco;
-  if (blackAtiva() && black != null && depois != null && depois !== black && M.precos?.semDepois) return `<b>${reais(black)}</b> (preço da Black)`;
+  if (blackAtiva() && black != null && depois != null && depois !== black && M.precos?.semDepois) return `<b>${reais(black)}</b> (preço da ${esc(M.precos.nome || 'Black')})`;
   if (blackAtiva() && black != null && depois != null && depois !== black) return `<b>${reais(black)}</b> (${reais(depois)} a partir de ${proxDia()})`;
   const v = blackAtiva() ? black : (depois ?? s.preco);
   return v != null ? `<b>${reais(v)}</b>` : `valor no atendimento`;
