@@ -81,7 +81,7 @@ function _waLink(zap) {
 // Agrupa os atendimentos por cliente (chave = WhatsApp, ou nome se não tiver).
 // (26/11) Mesmo número escrito de jeitos diferentes = mesma cliente: sem 55 e sem o 9 da frente
 // (51 99999-0000 = 5551999990000 = 51 9999-0000). Sem número, junta pelo nome.
-const _numChave = d => { d = String(d || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return d.length === 11 ? d.slice(0, 2) + d.slice(3) : d; };
+const _numChave = d => { d = String(d || '').replace(/\D/g, '').replace(/^0+/, '').replace(/^55(?=\d{10,11}$)/, ''); return d.length === 11 ? d.slice(0, 2) + d.slice(3) : d; };
 const _nomeChave = n => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
 function _clientes() {
   const map = new Map();
@@ -294,7 +294,7 @@ function _clientesHtml() {
     <div class="ag-cli-lista" id="ag-cli-lista">
       ${cs.map(c => `<button class="ag-cli-row" data-cli-open="${_esc(c.key)}" data-nome="${_esc((c.nome || '').toLowerCase())}" type="button">
         <div class="ag-cli-row-info"><b>${_esc(c.nome)}</b>
-          <small>${(() => { const e = _etapa(c); return e.txt ? `${e.ic} ${e.txt} · ` : ''; })()}${c.ags.length} atend.${c.contato ? '' : ' · <span class="ag-sem-zap">sem WhatsApp</span>'}${statusFichaClienteHtml(_cfg, c)}</small></div>
+          <small>${(() => { const e = _etapa(c); return e.txt ? `${e.ic} ${e.txt} · ` : ''; })()}${c.ags.length} atend.${c.contato ? '' : ' · <span class="ag-sem-zap">sem WhatsApp</span>'}${_TRIAGEM_ZAP[_cfg?.slug] ? ((c.triagens || []).length ? ' · 📝 triagem ✅' : ' · 📝 sem triagem') : ''}${statusFichaClienteHtml(_cfg, c)}</small></div>
         <span class="ag-cli-row-ch">›</span>
       </button>`).join('')}
       <div class="ag-cli-vazio-busca" id="ag-cli-nada" hidden>Nenhum cliente com esse nome.</div>
