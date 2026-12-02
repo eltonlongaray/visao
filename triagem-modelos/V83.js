@@ -75,9 +75,9 @@ window.TRIAGEM = {
   // (28/11) 1ª TELA = VITRINE: a cliente já marca o que quer (preço na hora) → nome e WhatsApp → agenda.
   // "Me ajuda a escolher" leva pra triagem ENXUTA (perguntasRapidas). A completa: ?modelo=completa
   ofertas: {
-    eyebrow: "Black Friday · até 30/11",
+    eyebrow: "Espaço Viver · Porto Alegre",
     titulo: "Celulite, estrias e medidas 💜",
-    texto: "Preço de Black pra quem agenda até 30/11. Tu só paga depois do atendimento, e pode marcar pra dezembro.",
+    texto: "Tu só paga depois do atendimento.",
     itens: [
       { grupo: "sessao", nome: "Sessão para celulite", rot: "Sessão para celulite", sub: "45 min",
         desc: "45 min focados na celulite, com blends de óleos essenciais e cremes naturais. Bom pra começar e sentir o resultado." },
