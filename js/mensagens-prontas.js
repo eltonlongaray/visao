@@ -103,16 +103,31 @@ function proximoAgendamento(c) {
   return (c.ags || []).filter(a => a.status === 'confirmado' && a.data >= hoje)
     .sort((a, b) => (a.data + a.hora < b.data + b.hora ? -1 : 1))[0] || null;
 }
-// "Tua sessão para celulite tá marcada pra sexta, 18/12, às 15h30."
-function linhaSessao(a) {
-  if (!a) return '';
+// { oque: "sessão para celulite", quando: "sexta, 18/12, às 15h30" }
+function partesSessao(a) {
   const nome = nomeCurto(String(a.servico || '').split(' + ')[0]);
   const oque = !nome ? 'sessão' : /^sess[aã]o/i.test(nome) ? nome.charAt(0).toLowerCase() + nome.slice(1) : `sessão de ${nome}`;
   const [y, m, d] = String(a.data).split('-').map(Number);
   const dia = _DIAS[new Date(y, m - 1, d).getDay()];
   const [hh, mm] = String(a.hora || '').split(':');
+  return { oque, quando: `${dia}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}, às ${Number(hh)}h${mm && mm !== '00' ? mm : ''}` };
+}
+// "Tua sessão para celulite tá marcada pra sexta, 18/12, às 15h30."
+function linhaSessao(a) {
+  if (!a) return '';
+  const s = partesSessao(a);
   return `
-Tua ${oque} tá marcada pra ${dia}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}, às ${Number(hh)}h${mm && mm !== '00' ? mm : ''}.`;
+Tua ${s.oque} tá marcada pra ${s.quando}.`;
+}
+// (02/12) Mensagem 2: mandou o link e ela não respondeu. Sem link (já foi na anterior).
+export function textoNaoRespondeu(c, tipo) {
+  const n = primeiro(c.nome), a = proximoAgendamento(c);
+  const oque = tipo === 'ficha' ? 'a fichinha que te mandei' : 'as perguntinhas que te mandei';
+  const tempo = tipo === 'ficha' ? 'uns 5 minutos' : 'menos de 2 min';
+  return `Oi${n ? ' ' + n : ''}! Tudo bem? 💜
+Vi aqui que tu ainda não respondeu ${oque}. Muita correria por aí? 😊
+É importante tu responder pra eu preparar o ambiente e tu ter a melhor experiência possível${a ? ` na tua ${(s => s.oque + ' de ' + s.quando)(partesSessao(a))}` : ' no teu atendimento'}.
+É rapidinho, ${tempo}, no link da mensagem anterior. Qualquer dúvida, é só me chamar!`;
 }
 export function textoTriagemDepois(c, link) {
   const n = primeiro(c.nome);
@@ -175,9 +190,14 @@ Tenho ${h2}. Qual fica melhor pra ti?` });
   // (28/11) triagem completa pra quem agendou direto pela página de ofertas (Alê manda depois do agendamento)
   const triLink = { V83: '/triagem/V83?modelo=completa&depois=1' }[cfg?.slug];
   const agendou = (c.ags || []).some(a => a.status === 'confirmado');
+  const semTriagem = !(c.triagens || []).length;
   if (triLink && agendou) out.push({ id: 'triagem', rot: '📝 Enviar triagem', txt: textoTriagemDepois(c, location.origin + triLink) });
+  if (triLink && agendou && semTriagem) out.push({ id: 'tri2', rot: '⏰ Não respondeu a triagem', txt: textoNaoRespondeu(c, 'triagem') });
   // (02/12) ficha pra quem agendou e ainda não respondeu: o link é da cliente (cria o convite quando escolhe essa)
-  if (agendou && fichaAtiva(cfg) && !fichaRespondida(cfg, c)) out.push({ id: 'ficha', rot: '📋 Enviar ficha', txt: '', link: true });
+  if (agendou && fichaAtiva(cfg) && !fichaRespondida(cfg, c)) {
+    out.push({ id: 'ficha', rot: '📋 Enviar ficha', txt: '', link: true });
+    out.push({ id: 'ficha2', rot: '⏰ Não respondeu a ficha', txt: textoNaoRespondeu(c, 'ficha') });
+  }
   out.push({ id: 'comparando', rot: '🔍 Tá comparando / avaliando', txt:
 `${oi} Tu tá certíssima em comparar 💜
 Pra tu ver se funciona de verdade: no atendimento eu acompanho tua evolução, então tu vê o resultado em números.
