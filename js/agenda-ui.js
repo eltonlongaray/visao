@@ -73,7 +73,7 @@ const WA_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentCol
 
 // Link do WhatsApp (Brasil): tira não-dígitos e garante o 55.
 function _waLink(zap) {
-  let d = String(zap || '').replace(/\D/g, '');
+  let d = String(zap || '').replace(/\D/g, '').replace(/^0+/, '');   // "051 9…" (0 do DDD) também
   if (!d) return null;
   if (!d.startsWith('55') && d.length <= 11) d = '55' + d;
   return `https://wa.me/${d}`;
@@ -134,14 +134,35 @@ function _etapa(c) {
 }
 
 // Triagem no perfil: indicação, o que vai agendar, 💡 interesse e as respostas
+// (02/12) Controle da triagem no perfil: sempre aparece pra quem tem triagem (respondeu ✅ / ainda não ⏳ + botão de enviar)
+const _TRIAGEM_DEPOIS = { V83: '/triagem/V83?modelo=completa&depois=1' };   // triagem de quem JÁ agendou
+function _triagemPendenteHtml(c) {
+  if (!_TRIAGEM_ZAP[_cfg?.slug]) return '';
+  return `<div class="ag-tri" style="margin:10px 0 4px">
+    <div style="font-size:13.5px;margin-bottom:6px">📝 <b>Triagem de interesses:</b> ⏳ ainda não respondeu</div>
+    ${c.contato ? `<button class="ag-cli-wa-ed" id="agp-tri-enviar" type="button">📤 Enviar triagem pelo WhatsApp</button>`
+      : '<div style="font-size:12.5px;color:var(--muted)">Sem WhatsApp: edita o contato pra poder enviar.</div>'}
+  </div>`;
+}
+function _triagemTexto(c) {
+  const nome = String(c.nome || '').trim().split(/\s+/)[0];
+  const oi = `Oi${nome ? ' ' + nome : ''}!`;
+  const depois = _TRIAGEM_DEPOIS[_cfg?.slug];
+  if (depois && (c.ags || []).some(a => a.status === 'confirmado'))
+    return `${oi} Que bom que tu agendou 💜
+Pra eu preparar tua sessão do teu jeito, responde essas perguntinhas rápidas (2 min):
+${location.origin}${depois}`;
+  return `${oi} 💜 Antes de agendar, responde essa triagem rapidinha (2 min) pra eu entender teu caso e te indicar o cuidado certo. No final tu já escolhe teu horário:
+${_linkTriagemZap()}`;
+}
 function _triagemPerfilHtml(c) {
   const t = (c.triagens || [])[0];
-  if (!t) return '';
+  if (!t) return _triagemPendenteHtml(c);
   const r = t.respostas || {};
   const quando = (t.respondida_em || t.created_at || '').slice(0, 10);
   const linhas = respostasEmOrdem(r);   // (27/11) na ordem das perguntas
   return `<div class="ag-tri">
-    <button class="ag-cli-hist-btn" id="agp-tri-btn" type="button">📝 Triagem${quando ? ` · ${_fmtData(quando)}` : ''} <span class="ag-cli-hist-seta" id="agp-tri-seta">▾</span></button>
+    <button class="ag-cli-hist-btn" id="agp-tri-btn" type="button">📝 Triagem de interesses · ✅ respondida${quando ? ` ${_fmtData(quando)}` : ''} <span class="ag-cli-hist-seta" id="agp-tri-seta">▾</span></button>
     <div id="agp-tri" hidden style="padding:6px 2px 10px;font-size:13.5px;line-height:1.5">
       ${r.indicacao ? `<div>✨ <b>Indicação:</b> ${_esc(r.indicacao)}</div>` : ''}
       ${(r.plano || []).length ? `<div>📅 <b>Quer agendar:</b> ${_esc(r.plano.join(' + '))}</div>` : ''}
@@ -206,7 +227,7 @@ function _juntarCliente(c) {
     <div class="ag-cli-busca" style="margin-top:10px"><span class="ag-cli-lupa">🔍</span><input id="agj-busca" placeholder="Buscar cliente…" autocomplete="off"></div>
     <div class="ag-cli-lista" id="agj-lista" style="max-height:50vh;overflow:auto">
       ${outros.map(x => `<button class="ag-cli-row" data-juntar="${_esc(x.key)}" data-nome="${_esc((x.nome || '').toLowerCase())}" type="button">
-        <div class="ag-cli-row-info"><b>${_esc(x.nome)}</b><small>${x.contato ? _esc(x.contato) : 'sem WhatsApp'} · ${x.ags.length} atend.${(x.triagens || []).length ? ' · 📝 triagem' : ''}</small></div><span class="ag-cli-row-ch">›</span></button>`).join('')}
+        <div class="ag-cli-row-info"><b>${_esc(x.nome)}</b><small>${x.contato ? _esc(x.contato) : 'sem WhatsApp'} · ${x.ags.length} atend.${(x.triagens || []).length ? ' · 📝 triagem ✅' : _TRIAGEM_ZAP[_cfg?.slug] ? ' · 📝 sem triagem' : ''}</small></div><span class="ag-cli-row-ch">›</span></button>`).join('')}
     </div>
     <div class="ag-fbtns"><button class="btn-secondary" id="agj-fechar" type="button">Fechar</button></div>
   </div></div>`;
@@ -332,6 +353,10 @@ function _popupCliente(c) {
     close(); const novo = _clientes().find(x => x.key === c.key); if (novo) _popupCliente(novo);
   } });
   wireMensagensPerfil(ov, _cfg, c);
+  ov.querySelector('#agp-tri-enviar')?.addEventListener('click', () => {
+    const wa = _waLink(c.contato); if (!wa) return;
+    window.open(wa + '?text=' + encodeURIComponent(_triagemTexto(c)), '_blank');
+  });
   ov.querySelector('#agp-tri-btn')?.addEventListener('click', () => {
     const h = ov.querySelector('#agp-tri'); const s = ov.querySelector('#agp-tri-seta');
     const abrir = h.hidden; h.hidden = !abrir; if (s) s.textContent = abrir ? '▴' : '▾';
