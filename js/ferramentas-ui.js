@@ -661,9 +661,10 @@ function _reordenarLocal(secaoId, ids) {
 }
 
 // ── 📌 Enviar pro Kanban (Élton, 26/11) ──
-// Grupo inteiro, uma categoria ou um item só. Só vai o que está pendente; o que
-// foi sai da lista (vira card no "A fazer"). Antes, a janelinha pergunta o nome
-// da modalidade, já preenchido com o nome do grupo.
+// Grupo inteiro, uma categoria ou um item só. Só vai o que está pendente e vira
+// card no "A fazer". (02/12, Élton) O item CONTINUA na lista (antes sumia); se já
+// tem card aberto igual na modalidade, não duplica. Antes, a janelinha pergunta o
+// nome da modalidade, já preenchido com o nome do grupo.
 let _segurou = false;
 function ligarSegurarItem() {
   let timer = null, x0 = 0, y0 = 0;
@@ -709,9 +710,10 @@ async function enviarProKanban({ secaoId = null, itemId = null } = {}) {
   if (!nome) return;
   try {
     const r = await K.enviarPraModalidade(nome, itens.map(i => i.texto));
-    for (const it of itens) { _removerItemLocal(it.id); await apagarItem(it.id); }
     desenhar();
-    showToast(`📌 ${r.n === 1 ? '1 card foi' : r.n + ' cards foram'} pro Kanban em ${r.mod.nome}${r.criada ? ' (modalidade nova)' : ''}`, 'success');
+    const rep = r.repetidos ? ` (${r.repetidos === 1 ? '1 já estava lá' : r.repetidos + ' já estavam lá'})` : '';
+    showToast(r.n ? `📌 ${r.n === 1 ? '1 card foi' : r.n + ' cards foram'} pro Kanban em ${r.mod.nome}${r.criada ? ' (modalidade nova)' : ''}${rep}. Lá ele te pergunta o que você vai fazer e como.`
+      : `📌 Já estava no Kanban em ${r.mod.nome}`, 'success');
   } catch (err) { showToast(err.message, 'error'); await _recarregar(); }
 }
 

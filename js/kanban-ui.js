@@ -199,12 +199,21 @@ function _cardHtml(t, sel) {
       ${t.fazendo_em ? `<div>▶️ Foi pra Fazendo em ${esc(K.quando(t.fazendo_em))}</div>` : ''}
       ${t.feito_em ? `<div>✅ Concluído em ${esc(K.quando(t.feito_em))}${K.levou(t) ? ` · levou ${esc(K.levou(t))}` : ''}</div>` : ''}
       <div class="kb-det-mover">${K.COLUNAS.filter(x => x.k !== t.coluna).map(x => `<button type="button" data-mover="${x.k}">→ ${x.nome}</button>`).join('')}</div>
+      <div class="kb-plano-ed">
+        <div class="kb-plano-rot">🧭 O que você vai fazer e como?</div>
+        <textarea class="kb-plano-txt" rows="3" maxlength="1000" placeholder="Ex.: vou criar um cofre no banco pra juntar R$ 3 mil e toda vez que receber vou guardar R$ 50">${esc(t.plano || '')}</textarea>
+        <button type="button" class="kb-plano-ok" data-plano-salvar>Salvar o plano</button>
+      </div>
       <div class="kb-det-bts"><button type="button" data-editar>✏️ Editar</button><button type="button" data-apagar>🗑️ Apagar</button></div>
     </div>` : '';
+  // (02/12) Plano no card: mostra o que a pessoa vai fazer; se veio das listas e ainda
+  // não tem plano, o card pergunta (some quando ela responde ou quando conclui)
+  const plano = t.plano ? `<div class="kb-plano">🧭 ${esc(t.plano)}</div>`
+    : (t.origem === 'lista' && t.coluna !== 'feito' && !aberto ? '<div class="kb-plano kb-plano-perg">❓ O que você vai fazer e como? <u>Toca pra responder</u></div>' : '');
   return `<div class="kb-card ${aberto ? 'aberto' : ''}" data-card="${t.id}" style="background:${c.fundo};color:${c.letra}">
     <button type="button" class="kb-estrela ${t.estrela ? 'on' : ''}" data-estrela aria-pressed="${!!t.estrela}" aria-label="${t.estrela ? 'Tirar dos Afazeres do dia' : 'Pôr nos Afazeres do dia'}" style="color:${corEstrela}">${t.estrela ? '★' : '☆'}</button>
     ${sel.virtual ? `<div class="kb-card-mod">${esc(m.nome)}</div>` : ''}
-    <div class="kb-card-tit">${esc(t.titulo)}</div>
+    <div class="kb-card-tit">${esc(t.titulo)}</div>${plano}
     <div class="kb-card-sub">${esc(K.linhaCurta(t))}</div>${det}
   </div>`;
 }
@@ -350,6 +359,15 @@ function _detalheWire(el, t) {
     try { await K.apagarTarefa(t.id); _tarefas = _tarefas.filter(x => x.id !== t.id); _aberto = null; desenhar(); }
     catch (er) { showToast(er.message, 'error'); }
   });
+  // 🧭 plano: escrever no detalhe aberto (o toque no campo não fecha nem arrasta o card)
+  const plTxt = el.querySelector('.kb-plano-txt');
+  if (plTxt) ['pointerdown', 'pointerup', 'click'].forEach(ev => plTxt.addEventListener(ev, x => x.stopPropagation()));
+  el.querySelector('[data-plano-salvar]')?.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const v = plTxt.value.trim() || null;
+    try { await K.mudarTarefa(t.id, { plano: v }); t.plano = v; showToast(v ? '🧭 Plano salvo' : 'Plano apagado', 'success'); _aberto = null; desenhar(); }
+    catch (er) { showToast(er.message, 'error'); }
+  });
   el.querySelectorAll('.kb-det button').forEach(b => b.addEventListener('pointerdown', x => x.stopPropagation()));
 }
 
@@ -408,9 +426,11 @@ function _comecarDrag(el, t, x, y) {
   document.body.appendChild(fantasma);
   const vaga = document.createElement('div');
   vaga.className = 'kb-vaga'; vaga.style.height = Math.min(r.height, 64) + 'px';
-  el.replaceWith(vaga);
+  // (02/12) NÃO remove o card do DOM: o toque continua "preso" nele (eventos do dedo
+  // vão pra ele). Removido, o celular cancelava o arraste e virava rolagem.
+  el.before(vaga); el.classList.add('kb-origem'); el.style.display = 'none';
   tr.classList.add('arrastando');
-  _drag = { t, fantasma, vaga, tr, dx: x - r.left, dy: y - r.top, x, y, raf: 0 };
+  _drag = { t, el, fantasma, vaga, tr, dx: x - r.left, dy: y - r.top, x, y, raf: 0 };
   document.addEventListener('touchmove', _bloqueiaToque, { passive: false });
   window.addEventListener('pointermove', _moverDrag);
   window.addEventListener('pointerup', _soltarDrag);
@@ -448,11 +468,11 @@ function _posicionar() {
   lista.querySelector('.kb-vazio')?.remove();
   if (alvo.dataset.col === 'feito') {
     // Feito é por data: entra no topo (o mais novo)
-    const primeiro = lista.querySelector('.kb-dia, .kb-card');
+    const primeiro = lista.querySelector('.kb-dia, .kb-card:not(.kb-origem)');
     if (d.vaga.parentElement !== lista || d.vaga !== lista.firstElementChild) lista.insertBefore(d.vaga, primeiro);
     return;
   }
-  const cards = [...lista.querySelectorAll('.kb-card')];
+  const cards = [...lista.querySelectorAll('.kb-card:not(.kb-origem)')];
   const depois = cards.find(c => { const r = c.getBoundingClientRect(); return d.y < r.top + r.height / 2; });
   if (depois) { if (d.vaga.nextElementSibling !== depois) lista.insertBefore(d.vaga, depois); }
   else if (d.vaga !== lista.lastElementChild) lista.appendChild(d.vaga);
@@ -474,8 +494,9 @@ async function _soltarDrag() {
   let ordem = d.t.ordem;
   if (col !== 'feito') {
     const viz = (el) => _tarefas.find(x => x.id === el?.dataset?.card);
-    let a = d.vaga.previousElementSibling; while (a && !a.classList.contains('kb-card')) a = a.previousElementSibling;
-    let b = d.vaga.nextElementSibling; while (b && !b.classList.contains('kb-card')) b = b.nextElementSibling;
+    const ehVizinho = (n) => n.classList.contains('kb-card') && !n.classList.contains('kb-origem');
+    let a = d.vaga.previousElementSibling; while (a && !ehVizinho(a)) a = a.previousElementSibling;
+    let b = d.vaga.nextElementSibling; while (b && !ehVizinho(b)) b = b.nextElementSibling;
     const pa = viz(a), pb = viz(b);
     ordem = pa && pb ? (_ord(pa) + _ord(pb)) / 2 : pa ? _ord(pa) + 1 : pb ? _ord(pb) - 1 : 0;
   } else ordem = _ord(d.t);

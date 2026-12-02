@@ -93,10 +93,11 @@ export async function lerTarefas(modId = null) {
 
 // Entra em cima da coluna (ordem menor que a de todas)
 // estrela = já nasce nos ⭐ Afazeres do dia (irmas = as da modalidade; irmasDia = as do dia)
-export async function criarTarefa({ modalidade_id, titulo, coluna = 'afazer', estrela = false }, irmas = [], irmasDia = []) {
+export async function criarTarefa({ modalidade_id, titulo, coluna = 'afazer', estrela = false, origem = null }, irmas = [], irmasDia = []) {
   const ordem = irmas.length ? Math.min(...irmas.map(x => x.ordem)) - 1 : 0;
   const agora = _agora();
   const linha = { modalidade_id, titulo: String(titulo).trim().slice(0, 300), coluna, ordem };
+  if (origem) linha.origem = origem;   // 'lista' = veio das listas de objetivos (o card pergunta o plano)
   if (estrela) { linha.estrela = true; linha.ordem_dia = irmasDia.length ? Math.min(...irmasDia.map(x => x.ordem_dia || 0)) - 1 : 0; }
   if (coluna === 'fazendo') linha.fazendo_em = agora;
   if (coluna === 'feito') linha.feito_em = agora;
@@ -194,14 +195,19 @@ export async function enviarPraModalidade(nome, titulos) {
     mod = await criarModalidade(nome, corK, (mods.length ? Math.max(...mods.map(m => m.ordem)) : 0) + 1);
     criada = true;
   }
-  const irmas = (await lerTarefas(mod.id)).filter(t => t.coluna === 'afazer');
-  let n = 0;
+  const todas = await lerTarefas(mod.id);
+  const irmas = todas.filter(t => t.coluna === 'afazer');
+  // (02/12) o item continua na lista: se ele já tem card aberto (A fazer/Fazendo) nessa
+  // modalidade, não cria outro igual
+  const abertas = todas.filter(t => t.coluna !== 'feito');
+  let n = 0, repetidos = 0;
   // de trás pra frente: o 1º da lista fica no topo da coluna
   for (const t of [...titulos].reverse()) {
     if (!String(t || '').trim()) continue;
-    irmas.push(await criarTarefa({ modalidade_id: mod.id, titulo: t, coluna: 'afazer' }, irmas)); n++;
+    if (abertas.some(x => mesmoNome(x.titulo, t))) { repetidos++; continue; }
+    irmas.push(await criarTarefa({ modalidade_id: mod.id, titulo: t, coluna: 'afazer', origem: 'lista' }, irmas)); n++;
   }
-  return { mod, criada, n };
+  return { mod, criada, n, repetidos };
 }
 
 
