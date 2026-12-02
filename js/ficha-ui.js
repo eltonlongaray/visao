@@ -27,7 +27,7 @@ const _linkGeral = cfg => `${location.origin}/ficha/${cfg.slug}`;
 // q = queixas que já vêm marcadas na ficha única (dor, corpo, pele, relax)
 const _linkCliente = (cfg, f, q = []) => `${location.origin}/ficha/${cfg.slug}/${f.codigo}${f.modelo === 'geral' && q.length ? '?q=' + q.join(',') : ''}`;
 function _waLink(zap, msg) {
-  let d = String(zap || '').replace(/\D/g, '');
+  let d = String(zap || '').replace(/\D/g, '').replace(/^0+/, '');   // "051 9…" (0 do DDD) também
   if (!d) return null;
   if (!d.startsWith('55') && d.length <= 11) d = '55' + d;
   return `https://wa.me/${d}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
