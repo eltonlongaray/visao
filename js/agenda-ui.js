@@ -150,7 +150,7 @@ function _triagemTexto(c) {
   const depois = _TRIAGEM_DEPOIS[_cfg?.slug];
   if (depois && (c.ags || []).some(a => a.status === 'confirmado'))
     return `${oi} Que bom que tu agendou 💜
-Pra eu te esperar já sabendo o que tu precisa, responde essas perguntinhas rápidas (2 min):
+Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essas perguntinhas rápidas por gentileza (leva menos de 2 min):
 ${location.origin}${depois}`;
   return `${oi} 💜 Antes de agendar, responde essa triagem rapidinha (2 min) pra eu entender teu caso e te indicar o cuidado certo. No final tu já escolhe teu horário:
 ${_linkTriagemZap()}`;
