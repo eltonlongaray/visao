@@ -287,7 +287,7 @@ export async function oferecerFichaAposAgendar(cfg, { nome, contato, servico } =
       const w = window.open('', '_blank');
       try {
         const f = await _fichaDoClienteOuNova(cfg, c, modelo);
-        const msg = `Oi ${_primeiro(nome)}! Pra eu preparar a sua sessão do seu jeito, responde essa fichinha (leva uns 5 minutos): ${_linkCliente(cfg, f, _queixasDosServicos(cfg, String(servico || '').split(' + ')))}`;
+        const msg = `Oi ${_primeiro(nome)}! Pra eu te esperar já sabendo o que você precisa, responde essa fichinha (leva uns 5 minutos): ${_linkCliente(cfg, f, _queixasDosServicos(cfg, String(servico || '').split(' + ')))}`;
         const url = _waLink(contato, msg);
         if (w) w.location.href = url; else location.href = url;
         close();
@@ -361,7 +361,7 @@ export function wirePerfilFicha(ov, cfg, c, { clientes, redesenhar } = {}) {
     const w = window.open('', '_blank');
     try {
       const f = await _fichaDoClienteOuNova(cfg, c, btn.dataset.fiEnviar);
-      const msg = `Oi ${_primeiro(c.nome)}! Pra eu preparar a sua sessão do seu jeito, responde essa fichinha (leva uns 5 minutos): ${_linkCliente(cfg, f, _queixasDoCliente(cfg, c))}`;
+      const msg = `Oi ${_primeiro(c.nome)}! Pra eu te esperar já sabendo o que você precisa, responde essa fichinha (leva uns 5 minutos): ${_linkCliente(cfg, f, _queixasDoCliente(cfg, c))}`;
       const url = _waLink(c.contato, msg);
       if (w) w.location.href = url; else location.href = url;
     } catch (err) { try { w?.close(); } catch {} showToast('Erro: ' + err.message, 'error'); }

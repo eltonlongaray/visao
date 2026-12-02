@@ -141,7 +141,7 @@ Tenho ${h2}. Qual fica melhor pra ti?` });
   const triLink = { V83: '/triagem/V83?modelo=completa&depois=1' }[cfg?.slug];
   if (triLink && (c.ags || []).some(a => a.status === 'confirmado')) out.push({ id: 'triagem', rot: '📝 Enviar triagem', txt:
 `${oi} Que bom que tu agendou 💜
-Pra eu preparar tua sessão do teu jeito, responde essas perguntinhas rápidas (2 min):
+Pra eu te esperar já sabendo o que tu precisa, responde essas perguntinhas rápidas (2 min):
 ${location.origin}${triLink}` });
   out.push({ id: 'comparando', rot: '🔍 Tá comparando / avaliando', txt:
 `${oi} Tu tá certíssima em comparar 💜

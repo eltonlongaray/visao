@@ -234,7 +234,7 @@ function intro() {
   funil(0, 'Abriu a triagem');
   // (30/11) ?depois=1: quem JÁ agendou responde pra profissional preparar a sessão
   const depois = new URLSearchParams(location.search).has('depois');
-  const textoIntro = depois ? ['Que bom que tu agendou! Responde umas perguntinhas rápidas (2 min) pra eu preparar tua sessão do teu jeito.', 'Tuas respostas chegam direto pra mim.'] : [].concat(M.intro.texto);
+  const textoIntro = depois ? ['Que bom que tu agendou! Responde umas perguntinhas rápidas (2 min) pra eu te esperar já sabendo o que tu precisa.', 'Tuas respostas chegam direto pra mim.'] : [].concat(M.intro.texto);
   app.innerHTML = `<section class="tela">
     <p class="eyebrow">${esc(M.intro.eyebrow || '')}</p>
     <h1>${M.intro.titulo}</h1>
@@ -391,7 +391,7 @@ function contato() {
     // (28/11) triagem respondida DEPOIS de agendar (?depois=1): só agradece
     if (new URLSearchParams(location.search).has('depois')) {
       app.innerHTML = `<section class="tela"><h1>Obrigada${nome ? ', ' + esc(nome.split(' ')[0]) : ''}! ${esc(M.coracao || '💜')}</h1>
-        <p class="lead">Tuas respostas chegaram pra mim. Com elas eu preparo tua sessão do teu jeito.</p>
+        <p class="lead">Tuas respostas chegaram pra mim. Com elas eu já te espero sabendo o que tu precisa.</p>
         <p class="lead">Até lá! Qualquer dúvida, me chama no WhatsApp.</p></section>`;
       return;
     }
