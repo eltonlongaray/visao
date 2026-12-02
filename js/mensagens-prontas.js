@@ -137,7 +137,20 @@ ${link}
 Qualquer dúvida, é só me chamar!`;
 }
 export function textoFicha(c, link) {
-  const n = primeiro(c.nome);
+  const n = primeiro(c.nome), a = proximoAgendamento(c);
+  // (02/12) já respondeu a triagem: agradece e pede só a ficha (texto aprovado pelo Elton)
+  if ((c.triagens || []).length) {
+    const s = a ? partesSessao(a) : null;
+    const comAvaliacao = /avalia/i.test(a?.servico || '');
+    const ganho = comAvaliacao ? `já dá pra fazer tua primeira sessão no mesmo dia da avaliação${s ? ', ' + s.quando : ''}`
+      : `a gente aproveita melhor tua ${s ? s.oque + ' de ' + s.quando : 'sessão'}`;
+    return `Oi${n ? ' ' + n : ''}! Tudo bem? 💜
+Vi que tu já respondeu as perguntinhas, muito obrigada pela tua prontidão! Isso me ajuda a te receber já sabendo das tuas preferências.
+Agora falta só deixar tua ficha pronta. Assim a gente não perde tempo quando tu chegar e ${ganho}.
+Leva uns 5 minutos:
+${link}
+O que tu não souber, pode pular que a gente completa junto no dia.`;
+  }
   return `Oi${n ? ' ' + n : ''}! Tudo bem? 💜${linhaSessao(proximoAgendamento(c))}
 Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essa fichinha por gentileza (leva uns 5 minutos):
 ${link}
@@ -191,7 +204,7 @@ Tenho ${h2}. Qual fica melhor pra ti?` });
   const triLink = { V83: '/triagem/V83?modelo=completa&depois=1' }[cfg?.slug];
   const agendou = (c.ags || []).some(a => a.status === 'confirmado');
   const semTriagem = !(c.triagens || []).length;
-  if (triLink && agendou) out.push({ id: 'triagem', rot: '📝 Enviar triagem', txt: textoTriagemDepois(c, location.origin + triLink) });
+  if (triLink && agendou && semTriagem) out.push({ id: 'triagem', rot: '📝 Enviar triagem', txt: textoTriagemDepois(c, location.origin + triLink) });
   if (triLink && agendou && semTriagem) out.push({ id: 'tri2', rot: '⏰ Não respondeu a triagem', txt: textoNaoRespondeu(c, 'triagem') });
   // (02/12) ficha pra quem agendou e ainda não respondeu: o link é da cliente (cria o convite quando escolhe essa)
   if (agendou && fichaAtiva(cfg) && !fichaRespondida(cfg, c)) {

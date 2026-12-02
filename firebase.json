@@ -65,6 +65,14 @@
         "destination": "/rifa.html"
       },
       {
+        "source": "/ficha/V83/**",
+        "destination": "/ficha-V83.html"
+      },
+      {
+        "source": "/ficha/V83",
+        "destination": "/ficha-V83.html"
+      },
+      {
         "source": "/ficha/**",
         "destination": "/ficha.html"
       },
