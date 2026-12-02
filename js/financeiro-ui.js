@@ -13,7 +13,7 @@ import { showToast } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
 import { supabase } from './config-supabase.js';
 import { perguntasEmOrdem } from './triagem-ordem.js';
-import { carregarXLSX, compartilharPlanilha } from './planilha-compartilhar.js?v=20261127a';
+import { carregarXLSX, compartilharPlanilha } from './planilha-compartilhar.js?v=20261202a';
 
 // === BLOCO 1: ESTADO E AJUDANTES ===
 let _vendas = [], _fin = { custos: {}, produtos: [] }, _camps = [], _erroSql = false;

@@ -13,7 +13,7 @@ import { getAgendaConfig } from './agenda.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
 import { abrirRelatorio } from './mentoria-relatorio.js?v=14';
-import { carregarXLSX, compartilharPlanilha } from './planilha-compartilhar.js?v=20261127a';
+import { carregarXLSX, compartilharPlanilha, preCarregarXLSX } from './planilha-compartilhar.js?v=20261202a';
 
 const SVG_VOLTAR = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg>';
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -415,6 +415,7 @@ function _modalWhatsApp(l) {
 // BLOCO 7: 📊 O QUE ELAS RESPONDERAM (pra achar a dor real e a grande tese)
 // ═══════════════════════════════════════════════════════════════
 function _respostas() {
+  preCarregarXLSX();   // (02/12) a planilha sai rápido no toque do botão
   if (!_M) return '<div class="ag-vazio">Sem formulários configurados.</div>';
   const pular = new Set(['nome', 'whatsapp', 'instagram', 'cidade', '_contato']);
   return ['pesquisa', 'selecao'].map(form => {
