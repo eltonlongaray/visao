@@ -112,49 +112,44 @@ function partesSessao(a) {
   const [hh, mm] = String(a.hora || '').split(':');
   return { oque, quando: `${dia}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}, às ${Number(hh)}h${mm && mm !== '00' ? mm : ''}` };
 }
-// "Tua sessão para celulite tá marcada pra sexta, 18/12, às 15h30."
+// "Tua sessão para celulite tá marcada pra sexta, 18/12, às 15h30."  (02/12: parágrafos separados pra facilitar a leitura)
 function linhaSessao(a) {
   if (!a) return '';
   const s = partesSessao(a);
-  return `
-Tua ${s.oque} tá marcada pra ${s.quando}.`;
+  return `\n\nTua ${s.oque} tá marcada pra ${s.quando}.`;
 }
 // (02/12) Mensagem 2: mandou o link e ela não respondeu. Sem link (já foi na anterior).
 export function textoNaoRespondeu(c, tipo) {
   const n = primeiro(c.nome), a = proximoAgendamento(c);
   const oque = tipo === 'ficha' ? 'a fichinha que te mandei' : 'as perguntinhas que te mandei';
   const tempo = tipo === 'ficha' ? 'uns 5 minutos' : 'menos de 2 min';
-  return `Oi${n ? ' ' + n : ''}! Tudo bem? 💜
-Vi aqui que tu ainda não respondeu ${oque}. Muita correria por aí? 😊
-É importante tu responder pra eu preparar o ambiente e tu ter a melhor experiência possível${a ? ` na tua ${(s => s.oque + ' de ' + s.quando)(partesSessao(a))}` : ' no teu atendimento'}.
-É rapidinho, ${tempo}, no link da mensagem anterior. Qualquer dúvida, é só me chamar!`;
+  return [`Oi${n ? ' ' + n : ''}! Tudo bem? 💜`,
+    `Vi aqui que tu ainda não respondeu ${oque}. Muita correria por aí? 😊`,
+    `É importante tu responder pra eu preparar o ambiente e tu ter a melhor experiência possível${a ? ` na tua ${(s => s.oque + ' de ' + s.quando)(partesSessao(a))}` : ' no teu atendimento'}.`,
+    `É rapidinho, ${tempo}, no link da mensagem anterior. Qualquer dúvida, é só me chamar!`].join('\n\n');
 }
 export function textoTriagemDepois(c, link) {
   const n = primeiro(c.nome);
-  return `Oi${n ? ' ' + n : ''}! Tudo bem? 💜${linhaSessao(proximoAgendamento(c))}
-Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essas perguntinhas rápidas por gentileza (leva menos de 2 min):
-${link}
-Qualquer dúvida, é só me chamar!`;
+  return [`Oi${n ? ' ' + n : ''}! Tudo bem? 💜${linhaSessao(proximoAgendamento(c))}`,
+    `Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essas perguntinhas rápidas por gentileza (leva menos de 2 min):\n${link}`,
+    'Qualquer dúvida, é só me chamar!'].join('\n\n');
 }
 export function textoFicha(c, link) {
   const n = primeiro(c.nome), a = proximoAgendamento(c);
+  const fim = 'O que tu não souber, pode pular que a gente completa junto no dia.';
   // (02/12) já respondeu a triagem: agradece e pede só a ficha (texto aprovado pelo Elton)
   if ((c.triagens || []).length) {
     const s = a ? partesSessao(a) : null;
     const comAvaliacao = /avalia/i.test(a?.servico || '');
     const ganho = comAvaliacao ? `já dá pra fazer tua primeira sessão no mesmo dia da avaliação${s ? ', ' + s.quando : ''}`
       : `a gente aproveita melhor tua ${s ? s.oque + ' de ' + s.quando : 'sessão'}`;
-    return `Oi${n ? ' ' + n : ''}! Tudo bem? 💜
-Vi que tu já respondeu as perguntinhas, muito obrigada pela tua prontidão! Isso me ajuda a te receber já sabendo das tuas preferências.
-Agora falta só deixar tua ficha pronta. Assim a gente não perde tempo quando tu chegar e ${ganho}.
-Leva uns 5 minutos:
-${link}
-O que tu não souber, pode pular que a gente completa junto no dia.`;
+    return [`Oi${n ? ' ' + n : ''}! Tudo bem? 💜`,
+      'Vi que tu já respondeu as perguntinhas, muito obrigada pela tua prontidão! Isso me ajuda a te receber já sabendo das tuas preferências.',
+      `Agora falta só deixar tua ficha pronta. Assim a gente não perde tempo quando tu chegar e ${ganho}.`,
+      `Leva uns 5 minutos:\n${link}`, fim].join('\n\n');
   }
-  return `Oi${n ? ' ' + n : ''}! Tudo bem? 💜${linhaSessao(proximoAgendamento(c))}
-Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essa fichinha por gentileza (leva uns 5 minutos):
-${link}
-O que tu não souber, pode pular que a gente completa junto no dia.`;
+  return [`Oi${n ? ' ' + n : ''}! Tudo bem? 💜${linhaSessao(a)}`,
+    `Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essa fichinha por gentileza (leva uns 5 minutos):\n${link}`, fim].join('\n\n');
 }
 
 // === BLOCO 4: DADOS DA CLIENTE (triagem) ===
