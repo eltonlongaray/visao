@@ -329,6 +329,8 @@ function telaGrupos() {
 
 // ── linha de item (checkbox + texto + apagar) ──
 // opc.semValor tira a caixinha de R$; opc.extra vai embaixo do texto (botões)
+// Flechinha de encaminhar (a mesma do chat): manda o item pro Kanban (Élton, 30/11)
+const IC_ENVIAR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5.5 20.5 12 13 18.5V14C7.5 14 5 16 3.5 19c.5-6 3.5-9.5 9.5-9.5z"/></svg>';
 function linhaItem(i, onde = '', opc = {}) {
   const prio = i.prioridade != null;
   const { base, valor } = separarValor(i.texto);
@@ -338,6 +340,7 @@ function linhaItem(i, onde = '', opc = {}) {
       <button class="fr-check" data-marcar="${i.id}" aria-label="Marcar">${i.feito ? '✓' : ''}</button>
       <span class="fr-texto" data-editar="${i.id}">${esc(base)}${onde ? `<small class="fr-onde">${esc(onde)}</small>` : ''}${opc.extra ? `<span class="fr-prio-acoes">${opc.extra}</span>` : ''}</span>
       ${!opc.semValor && (valor || !i.feito) ? `<button class="fr-valor${valor ? ' tem' : ''}" data-valor="${i.id}" aria-label="${valor ? 'Mudar o valor' : 'Adicionar valor'}">${valor ? reais(valor) : '+ R$'}</button>` : ''}
+      ${!opc.semKanban && !i.feito ? `<button class="fr-kanban" data-kanban-item="${i.id}" aria-label="Enviar pro Kanban">${IC_ENVIAR}</button>` : ''}
       <button class="fr-estrela${prio ? ' on' : ''}" data-estrela="${i.id}" aria-label="${prio ? 'Tirar das prioridades' : 'Marcar como prioridade'}">${prio ? '★' : '☆'}</button>
       <button class="fr-item-x" data-apagar="${i.id}" aria-label="Apagar">✕</button>
     </div>`;
@@ -418,7 +421,7 @@ function telaItens() {
         : '<div class="fr-vazio-grupo">Crie uma categoria pra começar (ex.: Cozinha, Mercado).</div>'}
 
       <button class="fr-pro-kanban" data-pro-kanban>📌 Enviar pro Kanban</button>
-      <div class="fr-dica-kanban">Ou segure um item pra mandar só ele.</div>
+      <div class="fr-dica-kanban">Ou toca na flechinha de um item pra mandar só ele.</div>
 
       <div class="fr-rodape">
         ${g.custom ? `<button class="fr-renomear" data-renomear>✏️ Renomear grupo</button>` : ''}
@@ -467,7 +470,6 @@ export function ligarFerramentas() {
     if (campo && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); campo.form?.requestSubmit(); }
   });
   ligarArrastar();
-  ligarSegurarItem();
 
   // O Ideal mandou itens pras Prioridades: abre a tela delas (Élton, 26/10)
   document.addEventListener('falcon:ir-prioridades', async () => {
@@ -549,7 +551,6 @@ export function ligarFerramentas() {
     if (vl) { await editarValor(vl.dataset.valor); return; }
 
     const ed = e.target.closest('[data-editar]');
-    if (ed && _segurou) { _segurou = false; return; }   // segurou pra mandar pro Kanban
     if (ed) { await editarInline(ed.dataset.editar); return; }
 
     const edS = e.target.closest('[data-editar-secao]');
@@ -559,6 +560,8 @@ export function ligarFerramentas() {
     if (apS) { await apagarSecaoUI(apS.dataset.apagarSecao); return; }
 
     if (e.target.closest('[data-pro-kanban]')) { await enviarProKanban(); return; }
+    const kbI = e.target.closest('[data-kanban-item]');
+    if (kbI) { await enviarProKanban({ itemId: kbI.dataset.kanbanItem }); return; }
     const kbS = e.target.closest('[data-kanban-secao]');
     if (kbS) { await enviarProKanban({ secaoId: kbS.dataset.kanbanSecao }); return; }
 
@@ -647,7 +650,8 @@ function ligarArrastar() {
 // Mesma ordem na memória (o próximo repintar não desfaz o arrasto)
 function _reordenarLocal(secaoId, ids) {
   if (secaoId.startsWith('__prio')) { ids.forEach((id, i) => { const it = _item(id); if (it) it.prioridade = i; }); return; }
-  const g = grupos.find(x => x.nome === grupoAberto);
+  // Item solto (flechinha): acha o grupo dele, serve também na tela de ⭐ Prioridades
+  const g = itemId ? grupos.find(x => [...x.soltos, ...x.secoes.flatMap(sc => sc.itens)].some(i => i.id === itemId)) : grupos.find(x => x.nome === grupoAberto);
   if (!g) return;
   const sec = secaoId ? g.secoes.find(s => s.id === secaoId) : null;
   const arr = sec ? sec.itens : g.soltos;
@@ -657,32 +661,13 @@ function _reordenarLocal(secaoId, ids) {
 }
 
 // ── 📌 Enviar pro Kanban (Élton, 26/11) ──
-// Grupo inteiro, uma categoria ou um item só. Só vai o que está pendente e vira
-// card no "A fazer". (02/12, Élton) O item CONTINUA na lista (antes sumia); se já
-// tem card aberto igual na modalidade, não duplica. Antes, a janelinha pergunta o
-// nome da modalidade, já preenchido com o nome do grupo.
-let _segurou = false;
-function ligarSegurarItem() {
-  let timer = null, x0 = 0, y0 = 0;
-  const parar = () => { clearTimeout(timer); timer = null; };
-  document.addEventListener('pointerdown', (e) => {
-    const tx = e.target.closest?.('#ferramentas-ov .fr-texto[data-editar]');
-    if (!tx || !grupoAberto) return;
-    x0 = e.clientX; y0 = e.clientY; _segurou = false; parar();
-    timer = setTimeout(() => {
-      timer = null; _segurou = true;
-      if (navigator.vibrate) try { navigator.vibrate(15); } catch { /* sem vibrar */ }
-      enviarProKanban({ itemId: tx.dataset.editar });
-    }, 600);
-  });
-  document.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) parar(); });
-  document.addEventListener('pointerup', parar);
-  document.addEventListener('pointercancel', parar);
-  document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('#ferramentas-ov .fr-texto')) e.preventDefault(); });
-}
-
+// Grupo inteiro, uma categoria ou um item só (flechinha ao lado da ☆, Élton 30/11;
+// segurar o item não manda mais). Só vai o que está pendente e vira card no
+// "A fazer". (02/12, Élton) O item CONTINUA na lista; se já tem card aberto igual
+// na modalidade, não duplica. Antes, a janelinha pergunta o nome da modalidade.
 async function enviarProKanban({ secaoId = null, itemId = null } = {}) {
-  const g = grupos.find(x => x.nome === grupoAberto);
+  // Item solto (flechinha): acha o grupo dele, serve também na tela de ⭐ Prioridades
+  const g = itemId ? grupos.find(x => [...x.soltos, ...x.secoes.flatMap(sc => sc.itens)].some(i => i.id === itemId)) : grupos.find(x => x.nome === grupoAberto);
   if (!g) return;
   const sec = secaoId ? g.secoes.find(s => s.id === secaoId) : null;
   let itens;
