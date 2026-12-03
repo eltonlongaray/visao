@@ -259,6 +259,9 @@ export async function lerAuto(c) {
       if (!error && data?.ok) {
         out.cli = (data.origens || []).find(o => o.origem === origem) || { triagens: 0, agendaram: 0, atendidas: 0 };
         out.funil = (data.funil || []).filter(f => f.origem === origem).sort((x, y) => x.ordem - y.ordem);
+        // (03/12) quem agenda direto pela página (sem triagem) só aparece no funil ("Agendou"): conta também
+        const agFunil = Math.max(0, ...out.funil.filter(f => f.ordem === 90).map(f => Number(f.pessoas) || 0));
+        if (agFunil > (out.cli.agendaram || 0)) out.cli = { ...out.cli, agendaram: agFunil };
       }
     } catch { /* sem SQL */ }
   }
