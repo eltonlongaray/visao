@@ -53,7 +53,7 @@ export function perfilFinanceiroHtml(c, { servicos = [] } = {}) {
   const prox = (c.ags || []).filter(a => a.status === 'confirmado' && a.data >= hoje).sort((a, b) => (a.data + a.hora < b.data + b.hora ? -1 : 1))[0];
   const tot = somar(vs);
   const inter = interesseDe(c, servicos);
-  return `<div class="fin-box">
+  return `<div class="pf-sec"><div class="pf-sec-tit">💰 Atendimento e pagamentos</div><div class="pf-sec-sub">Próximo horário, quanto ela já pagou e o lucro.</div></div><div class="fin-box">
     ${pacs.length ? pacs.map(p => `<div class="fin-trat">
       <div class="fin-trat-t">💆 ${_esc(p.venda.item)}</div>
       <div class="fin-barra"><i style="width:${Math.round(p.feitas / p.total * 100)}%"></i></div>
@@ -66,7 +66,8 @@ export function perfilFinanceiroHtml(c, { servicos = [] } = {}) {
       <div><small>💡 Interesse</small><b>${inter.itens.length ? (inter.valor ? reais(inter.valor) : inter.itens.length + ' item' + (inter.itens.length > 1 ? 's' : '')) : '—'}</b></div>
     </div>
     ${inter.itens.length ? `<div class="fin-inter">💡 Interessada em: ${inter.itens.map(i => `${_esc(i.nome)}${i.preco != null ? ` · ${reais(i.preco)}` : ''}`).join(' · ')}</div>` : ''}
-    <div class="fin-compras-h"><span>🛍️ Compras</span><button class="fin-add" id="fin-add" type="button">＋ Registrar venda</button></div>
+    <div class="pf-sec"><div class="pf-sec-tit">🛍️ Compras</div><div class="pf-sec-sub">Pacotes, sessões avulsas e produtos que ela comprou.</div></div>
+    <button class="fin-add-grande" id="fin-add" type="button">＋ Registrar venda</button>
     ${vs.length ? vs.map(v => `<button class="fin-compra" data-venda="${_esc(v.id)}" type="button">
       <span class="fin-c-info"><b>${_esc(v.item)}</b><small>${_fmtData(v.data)}${v.tipo === 'pacote' ? ` · pacote ${v.sessoes} sessões` : v.tipo === 'produto' ? ' · produto' : ''}${v.forma ? ` · ${_formaTxt(v.forma)}` : ''}</small></span>
       <span class="fin-c-val">${v.forma === 'cortesia' ? '🎁 Cortesia' : reais(v.valor)} ✏️</span>

@@ -91,7 +91,7 @@ export function sessoesPerfilHtml(c, ctx = {}) {
   const cs = sessaoDe(ctx.profissao);
   if (!cs.plano) {   // massoterapia: lista simples, como sempre
     return `<div class="fi-sess">
-      <div class="fi-sess-tit">🩺 Sessões${lista.length ? ` <small>${lista.length}</small>` : ''}</div>
+      <div class="pf-sec"><div class="pf-sec-tit">🩺 Ficha de acompanhamento${lista.length ? ` <small>${lista.length}</small>` : ''}</div><div class="pf-sec-sub">Cada sessão registrada, com o que foi feito.</div></div>
       ${_erroSql ? '<div class="fi-aviso">Falta rodar o SQL das sessões (sql/ficha-sessoes.sql).</div>' : ''}
       <button class="fi-btn" id="fi-sess-nova" type="button">➕ Registrar sessão de hoje</button>
       ${lista.slice().reverse().map(s => { const r = _resumoSess(s); return `<button class="fi-fase" data-fi-sess="${_esc(s.id)}" type="button">Sessão ${lista.indexOf(s) + 1} · ${_dataBr(s.data)}${r ? `<br><small>${r}</small>` : ''}</button>`; }).join('')}
@@ -99,7 +99,7 @@ export function sessoesPerfilHtml(c, ctx = {}) {
   }
   const grupos = _grupos(lista);
   return `<div class="fi-sess">
-    <div class="fi-sess-tit">🩺 Tratamentos${grupos.length ? ` <small>${grupos.length}</small>` : ''}</div>
+    <div class="pf-sec"><div class="pf-sec-tit">🩺 Ficha de acompanhamento${grupos.length ? ` <small>${grupos.length} tratamento${grupos.length > 1 ? 's' : ''}</small>` : ''}</div><div class="pf-sec-sub">Cada tratamento com as sessões, medidas e fotos.</div></div>
     ${_erroSql ? '<div class="fi-aviso">Falta rodar o SQL das sessões (sql/ficha-sessoes.sql).</div>' : ''}
     ${grupos.map(g => {
       const t = g.trat, plano = _planoDe(ctx, c, t.id), medeCorpo = (t.acomp || []).includes('corpo') || !t.acomp;

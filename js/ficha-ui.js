@@ -306,6 +306,7 @@ export function perfilFichaHtml(cfg, c) {
   const mods = _modelosDoCliente(cfg, c);
   const respEst = _situacao(c, 'estetica').resp || _situacao(c).resp;
   return `<div class="fi-perfil">
+    <div class="pf-sec"><div class="pf-sec-tit">📋 Ficha de cadastro</div><div class="pf-sec-sub">Saúde e histórico: ela responde antes do primeiro atendimento.</div></div>
     ${mods.map(m => _fichaModeloHtml(c, m, mods.length > 1)).join('')}
     ${sessoesPerfilHtml(c, _ctxSessao(cfg, respEst))}
   </div>`;
@@ -321,7 +322,7 @@ function _fichaModeloHtml(c, modelo, varias) {
       ? `<button class="fi-perfil-ver${st.falta.length ? ' falta' : ''}${st.saude ? ' saude' : ''}" data-fi-ver="${_esc(resp.id)}" type="button"><span>📋 Ver ficha${resps.length > 1 ? ` · fase ${resps.length}` : ''}</span><small>respondida em ${_dataBr(resp.respondida_em)} · ${st.falta.length ? '⚠️ ' + _txtFalta(st) : '✅ completa'}</small></button>
         ${_fraseFalta(c, st)}
         ${resps.length > 1 ? `<div class="fi-fases">${resps.slice(0, -1).reverse().map(f => `<button class="fi-fase" data-fi-ver="${_esc(f.id)}" type="button">Fase ${resps.indexOf(f) + 1} · ${_dataBr(f.respondida_em)} ›</button>`).join('')}</div>` : ''}`
-      : `<div class="fi-perfil-vazia">📋 Ficha ainda não respondida</div>`}
+      : `<div class="pf-status pend">⏳ Ainda não respondida</div>`}
     <div class="fi-perfil-acoes">
       ${!resp && c.contato ? `<button class="fi-btn" data-fi-enviar="${modelo}" type="button">📤 Enviar ficha pelo WhatsApp</button>` : ''}
       ${!resp ? `<button class="fi-btn" data-fi-junto="${modelo}" type="button">✍️ ${st.rasc ? 'Continuar junto agora' : 'Preencher junto agora'}</button>` : ''}
