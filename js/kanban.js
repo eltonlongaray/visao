@@ -23,6 +23,17 @@ export const CORES = [
   { k: 'ciano',    fundo: '#0e7490', letra: '#ffffff', nome: 'Ciano' },     // 5,4:1
   { k: 'amarelo',  fundo: '#facc15', letra: '#111111', nome: 'Amarelo' },   // 12,3:1
 ];
+// (02/12, Élton) Mais cores: as mesmas 30 da criação de atividades. A cor da letra
+// sai sozinha (preto ou branco, o que der mais contraste com o fundo).
+import { CORES_ATIVIDADE } from './atividade-editor.js';
+const _lum = (hex) => {
+  const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+};
+const _letra = (hex) => ((_lum(hex) + 0.05) / 0.05 >= 1.05 / (_lum(hex) + 0.05) ? '#111111' : '#ffffff');
+for (const hex of CORES_ATIVIDADE) {
+  if (!CORES.some(c => c.fundo.toLowerCase() === hex.toLowerCase())) CORES.push({ k: hex, fundo: hex, letra: _letra(hex), nome: hex });
+}
 export const cor = (k) => CORES.find(c => c.k === k) || CORES[0];
 
 // Prontas pra pessoa decidir o que fazer com elas (editar, apagar, somar outras)
@@ -93,10 +104,11 @@ export async function lerTarefas(modId = null) {
 
 // Entra em cima da coluna (ordem menor que a de todas)
 // estrela = já nasce nos ⭐ Afazeres do dia (irmas = as da modalidade; irmasDia = as do dia)
-export async function criarTarefa({ modalidade_id, titulo, coluna = 'afazer', estrela = false }, irmas = [], irmasDia = []) {
+export async function criarTarefa({ modalidade_id, titulo, coluna = 'afazer', estrela = false, origem = null }, irmas = [], irmasDia = []) {
   const ordem = irmas.length ? Math.min(...irmas.map(x => x.ordem)) - 1 : 0;
   const agora = _agora();
   const linha = { modalidade_id, titulo: String(titulo).trim().slice(0, 300), coluna, ordem };
+  if (origem) linha.origem = origem;   // 'lista' = veio das listas de objetivos (o card pergunta o plano)
   if (estrela) { linha.estrela = true; linha.ordem_dia = irmasDia.length ? Math.min(...irmasDia.map(x => x.ordem_dia || 0)) - 1 : 0; }
   if (coluna === 'fazendo') linha.fazendo_em = agora;
   if (coluna === 'feito') linha.feito_em = agora;
@@ -194,14 +206,19 @@ export async function enviarPraModalidade(nome, titulos) {
     mod = await criarModalidade(nome, corK, (mods.length ? Math.max(...mods.map(m => m.ordem)) : 0) + 1);
     criada = true;
   }
-  const irmas = (await lerTarefas(mod.id)).filter(t => t.coluna === 'afazer');
-  let n = 0;
+  const todas = await lerTarefas(mod.id);
+  const irmas = todas.filter(t => t.coluna === 'afazer');
+  // (02/12) o item continua na lista: se ele já tem card aberto (A fazer/Fazendo) nessa
+  // modalidade, não cria outro igual
+  const abertas = todas.filter(t => t.coluna !== 'feito');
+  let n = 0, repetidos = 0;
   // de trás pra frente: o 1º da lista fica no topo da coluna
   for (const t of [...titulos].reverse()) {
     if (!String(t || '').trim()) continue;
-    irmas.push(await criarTarefa({ modalidade_id: mod.id, titulo: t, coluna: 'afazer' }, irmas)); n++;
+    if (abertas.some(x => mesmoNome(x.titulo, t))) { repetidos++; continue; }
+    irmas.push(await criarTarefa({ modalidade_id: mod.id, titulo: t, coluna: 'afazer', origem: 'lista' }, irmas)); n++;
   }
-  return { mod, criada, n };
+  return { mod, criada, n, repetidos };
 }
 
 

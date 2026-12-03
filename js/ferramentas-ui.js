@@ -171,14 +171,10 @@ function telaHub() {
       <button class="fr-x" data-fechar aria-label="Fechar">✕</button>
     </div>
     <div class="fr-hub">
-      <button class="fr-hubcard" data-hub-agenda type="button">
-        <span class="fr-hub-ic">📅</span>
-        <span class="fr-hub-tx"><b>Agenda Online</b><small>Seu link de agendamento + seus clientes</small></span>
-        <span class="fr-hub-tag">PRO</span>
-      </button>
+      <!-- (02/12, Élton) A Agenda Online mora dentro de Negócios; Fontes de Renda virou Negócios -->
       <button class="fr-hubcard" data-hub-renda-extra type="button">
-        <span class="fr-hub-ic">💸</span>
-        <span class="fr-hub-tx"><b>Fontes de Renda</b><small>Mentoria: inscritas, alunas e formulários</small></span>
+        <span class="fr-hub-ic">💼</span>
+        <span class="fr-hub-tx"><b>Negócios</b><small>Agenda Online, mentoria e tudo o que você vende</small></span>
       </button>
       <button class="fr-hubcard" data-hub-financeiro type="button">
         <span class="fr-hub-ic">💰</span>
@@ -665,11 +661,13 @@ function _reordenarLocal(secaoId, ids) {
 }
 
 // ── 📌 Enviar pro Kanban (Élton, 26/11) ──
-// Grupo inteiro, uma categoria ou um item só (flechinha ao lado da ☆). Só vai o
-// que está pendente e nada sai da lista: vira card no "A fazer" (Élton, 30/11). Antes, a janelinha pergunta o nome
-// da modalidade, já preenchido com o nome do grupo.
+// Grupo inteiro, uma categoria ou um item só (flechinha ao lado da ☆, Élton 30/11;
+// segurar o item não manda mais). Só vai o que está pendente e vira card no
+// "A fazer". (02/12, Élton) O item CONTINUA na lista; se já tem card aberto igual
+// na modalidade, não duplica. Antes, a janelinha pergunta o nome da modalidade.
 async function enviarProKanban({ secaoId = null, itemId = null } = {}) {
-  const g = grupos.find(x => x.nome === grupoAberto);
+  // Item solto (flechinha): acha o grupo dele, serve também na tela de ⭐ Prioridades
+  const g = itemId ? grupos.find(x => [...x.soltos, ...x.secoes.flatMap(sc => sc.itens)].some(i => i.id === itemId)) : grupos.find(x => x.nome === grupoAberto);
   if (!g) return;
   const sec = secaoId ? g.secoes.find(s => s.id === secaoId) : null;
   let itens;
@@ -693,9 +691,10 @@ async function enviarProKanban({ secaoId = null, itemId = null } = {}) {
   if (!nome) return;
   try {
     const r = await K.enviarPraModalidade(nome, itens.map(i => i.texto));
-    // 30/11 (Élton): o objetivo continua no lugar; o Kanban ganha uma cópia no "A fazer"
-
-    showToast(`📌 ${r.n === 1 ? '1 card foi' : r.n + ' cards foram'} pro Kanban em ${r.mod.nome}${r.criada ? ' (modalidade nova)' : ''}`, 'success');
+    desenhar();
+    const rep = r.repetidos ? ` (${r.repetidos === 1 ? '1 já estava lá' : r.repetidos + ' já estavam lá'})` : '';
+    showToast(r.n ? `📌 ${r.n === 1 ? '1 card foi' : r.n + ' cards foram'} pro Kanban em ${r.mod.nome}${r.criada ? ' (modalidade nova)' : ''}${rep}. Lá ele te pergunta o que você vai fazer e como.`
+      : `📌 Já estava no Kanban em ${r.mod.nome}`, 'success');
   } catch (err) { showToast(err.message, 'error'); await _recarregar(); }
 }
 

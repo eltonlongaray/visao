@@ -26,7 +26,7 @@ let M, SERV = [], CHAVE, st, TESTE = false, PROMO = null;
   const s = document.createElement('script');
   const MOD = new URLSearchParams(location.search).get('modelo');
   const VAR = MOD === 'completa' ? '-completa' : MOD === 'nova' ? '-nova' : '';   // -completa = original guardada · -nova = versão em teste
-  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=47`;
+  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=49`;
   s.onload = iniciar;
   s.onerror = () => { app.innerHTML = '<p class="lead">Triagem não encontrada.</p>'; };
   document.head.appendChild(s);
@@ -224,7 +224,7 @@ function precoTotal(s) {
   const n = Number(s.sessoes) || 0;
   const v = blackAtiva() ? (_porNome(M.precos?.black, s.nome) ?? s.preco) : (_porNome(M.precos?.depois, s.nome) ?? s.preco);
   if (v == null) return 'valor no atendimento';
-  return `<b>${reais(v)}</b>${n > 1 ? ` (${reais(Math.round(v / n))} cada)` : ''}${blackAtiva() && M.precos?.semDepois ? ' · preço da Black' : ''}`;
+  return `<b>${reais(v)}</b>${n > 1 ? ` (${reais(Math.round(v / n))} cada)` : ''}${blackAtiva() && M.precos?.semDepois ? ` · preço da ${esc(M.precos.nome || 'Black')}` : ''}`;
 }
 
 function intro() {
@@ -234,7 +234,7 @@ function intro() {
   funil(0, 'Abriu a triagem');
   // (30/11) ?depois=1: quem JÁ agendou responde pra profissional preparar a sessão
   const depois = new URLSearchParams(location.search).has('depois');
-  const textoIntro = depois ? ['Que bom que tu agendou! Responde umas perguntinhas rápidas (2 min) pra eu preparar tua sessão do teu jeito.', 'Tuas respostas chegam direto pra mim.'] : [].concat(M.intro.texto);
+  const textoIntro = depois ? ['Que bom que tu agendou! Responde umas perguntinhas rápidas (2 min) pra eu te receber já sabendo o que tu precisa e deixar tudo pronto.', 'Tuas respostas chegam direto pra mim.'] : [].concat(M.intro.texto);
   app.innerHTML = `<section class="tela">
     <p class="eyebrow">${esc(M.intro.eyebrow || '')}</p>
     <h1>${M.intro.titulo}</h1>
@@ -391,7 +391,7 @@ function contato() {
     // (28/11) triagem respondida DEPOIS de agendar (?depois=1): só agradece
     if (new URLSearchParams(location.search).has('depois')) {
       app.innerHTML = `<section class="tela"><h1>Obrigada${nome ? ', ' + esc(nome.split(' ')[0]) : ''}! ${esc(M.coracao || '💜')}</h1>
-        <p class="lead">Tuas respostas chegaram pra mim. Com elas eu preparo tua sessão do teu jeito.</p>
+        <p class="lead">Tuas respostas chegaram pra mim. Com elas eu te recebo já sabendo o que tu precisa e deixo tudo pronto.</p>
         <p class="lead">Até lá! Qualquer dúvida, me chama no WhatsApp.</p></section>`;
       return;
     }
@@ -442,7 +442,7 @@ function precoTxt(s) {
   const atual = blackAtiva() ? black : (depois ?? s.preco);
   if (atual == null && depois == null) return `valor com a ${esc(M.profissional.nome)}`;
   // precos.semDepois (25/11, Alê): mostra só o preço da Black, sem o "a partir de 01/12" (parecia que só dava pra agendar até o prazo)
-  if (black != null && depois != null && depois !== black && blackAtiva() && M.precos?.semDepois) return `<b>${reais(black)}</b> (preço da Black)`;
+  if (black != null && depois != null && depois !== black && blackAtiva() && M.precos?.semDepois) return `<b>${reais(black)}</b> (preço da ${esc(M.precos.nome || 'Black')})`;
   // precos.legenda (modelo): texto próprio da regra da Black, com {black} {depois} {prazo} {depoisDe}
   if (black != null && depois != null && blackAtiva() && M.precos.legenda)
     return esc(M.precos.legenda).replace('{black}', `<b>${reais(black)}</b>`).replace('{depois}', reais(depois)).replace('{prazo}', esc(M.precos.prazo)).replace('{depoisDe}', proxDia());
@@ -463,7 +463,7 @@ function pacoteTxt(s) {
 function precoCurto(s) {
   const depois = _porNome(M.precos?.depois, s.nome);
   const black = _porNome(M.precos?.black, s.nome) ?? s.preco;
-  if (blackAtiva() && black != null && depois != null && depois !== black && M.precos?.semDepois) return `<b>${reais(black)}</b> (preço da Black)`;
+  if (blackAtiva() && black != null && depois != null && depois !== black && M.precos?.semDepois) return `<b>${reais(black)}</b> (preço da ${esc(M.precos.nome || 'Black')})`;
   if (blackAtiva() && black != null && depois != null && depois !== black) return `<b>${reais(black)}</b> (${reais(depois)} a partir de ${proxDia()})`;
   const v = blackAtiva() ? black : (depois ?? s.preco);
   return v != null ? `<b>${reais(v)}</b>` : `valor no atendimento`;

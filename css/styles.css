@@ -9804,3 +9804,12 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 
 /* Botões do Responder no Instagram no padrão Ritual (sem degradê nem brilho) */
 .dm-nova, .dm-copiar { background: var(--card) !important; color: var(--text) !important; box-shadow: none !important; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent) !important; border-left: 4px solid var(--accent) !important; font-weight: 700; }
+
+/* Kanban: 🧭 plano no card (o que vai fazer e como) — 02/12/2026 */
+.kb-plano { margin: 6px 0 2px; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.14); font-size: 12.5px; line-height: 1.35; white-space: pre-wrap; }
+.kb-plano-perg { border: 1px dashed currentColor; background: rgba(255,255,255,.12); font-weight: 600; }
+.kb-plano-perg u { font-weight: 400; opacity: .85; }
+.kb-plano-ed { margin: 8px 0 6px; }
+.kb-plano-rot { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+.kb-plano-txt { width: 100%; box-sizing: border-box; border-radius: 8px; border: 1px solid rgba(0,0,0,.25); padding: 8px; font: inherit; font-size: 13px; color: #111; background: rgba(255,255,255,.92); resize: vertical; }
+.kb-plano-ok { margin-top: 6px; padding: 7px 12px; border-radius: 999px; border: 1px solid currentColor; background: rgba(0,0,0,.12); color: inherit; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }

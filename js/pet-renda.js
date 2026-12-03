@@ -10,7 +10,8 @@
 export const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 
-const FONTE = /\bfontes?\s+de\s+renda\b/;
+// (02/12) Fontes de renda virou Negócios: entende os dois jeitos
+const FONTE = /\bfontes?\s+de\s+renda\b|\b(?:os|meus|minhas|teus|tuas|seus|nossos)\s+negocios\b|^negocios$/;
 const limpa = (s) => String(s || '').replace(/^\s*(?:chamad[oa]\s+|com\s+o\s+nome\s+(?:de\s+)?|de\s+nome\s+)/i, '')
   .replace(/^["“']|["”'.!?]+$/g, '').trim();
 
@@ -36,7 +37,7 @@ export function lerRenda(texto) {
   if (vc) return { acao: 'ver_clientes', alvo: limpa(vc[1]) };
 
   // Criar fonte/card
-  const cf = orig.match(/\b(?:cri[ae]r?|adiciona[r]?|faz(?:er)?|monta[r]?|bota[r]?|coloca[r]?)\s+(?:uma?\s+|o\s+|a\s+)?(?:nov[oa]\s+)?(?:fontes?\s+de\s+renda|card)\s+(?:nov[oa]\s+)?(.+)$/i);
+  const cf = orig.match(/\b(?:cri[ae]r?|adiciona[r]?|faz(?:er)?|monta[r]?|bota[r]?|coloca[r]?)\s+(?:uma?\s+|o\s+|a\s+)?(?:nov[oa]\s+)?(?:fontes?\s+de\s+renda|neg[oó]cio|card)\s+(?:nov[oa]\s+)?(.+)$/i);
   if (cf) {
     let resto = cf[1], dentro = null;
     const d = resto.match(/\s+(?:dentro\s+(?:d[aoe]s?\s+|de\s+)?|em\s+|n[ao]\s+)(?:card\s+|fonte\s+(?:de\s+renda\s+)?)?(.+)$/i);

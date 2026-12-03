@@ -8,10 +8,11 @@
 import { getSlotsOcupados, estaOcupado } from './agenda.js';
 import { showToast } from './aviso-tela.js';
 import { promoAtiva as promoDaAgenda, precoAtual, dataCurta } from './promo.js';
+import { fichaAtiva, fichaRespondida, linkFichaDoCliente } from './ficha-ui.js';
 
 // Promoção por profissional (some sozinha depois de "ate"). Mesmo texto aprovado da triagem/agenda.
 const PROMO = {
-  V83: { ate: '2026-11-30', nome: 'preço da Black', prazo: '30/11' },
+  V83: { ate: '2026-12-31', nome: 'preço da Black December', prazo: '31/12', quando: '' },   // quando: frase extra sobre a data da sessão (vazia = não fala)
 };
 // Preço de promoção por serviço (início do nome), quando difere do preço da agenda
 const PRECO_PROMO = {
@@ -94,6 +95,63 @@ async function horariosLivres(cfg, cli, n = 2, durCli = 0) {
   return out;
 }
 
+// === BLOCO 3B: MENSAGENS DE DEPOIS QUE AGENDOU (triagem e ficha) ===
+// (02/12) Texto aprovado pelo Elton: "Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto…"
+const _DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+function proximoAgendamento(c) {
+  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  return (c.ags || []).filter(a => a.status === 'confirmado' && a.data >= hoje)
+    .sort((a, b) => (a.data + a.hora < b.data + b.hora ? -1 : 1))[0] || null;
+}
+// { oque: "sessão para celulite", quando: "sexta, 18/12, às 15h30" }
+function partesSessao(a) {
+  const nome = nomeCurto(String(a.servico || '').split(' + ')[0]);
+  const oque = !nome ? 'sessão' : /^sess[aã]o/i.test(nome) ? nome.charAt(0).toLowerCase() + nome.slice(1) : `sessão de ${nome}`;
+  const [y, m, d] = String(a.data).split('-').map(Number);
+  const dia = _DIAS[new Date(y, m - 1, d).getDay()];
+  const [hh, mm] = String(a.hora || '').split(':');
+  return { oque, quando: `${dia}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}, às ${Number(hh)}h${mm && mm !== '00' ? mm : ''}` };
+}
+// "Tua sessão para celulite tá marcada pra sexta, 18/12, às 15h30."  (02/12: parágrafos separados pra facilitar a leitura)
+function linhaSessao(a) {
+  if (!a) return '';
+  const s = partesSessao(a);
+  return `\n\nTua ${s.oque} tá marcada pra ${s.quando}.`;
+}
+// (02/12) Mensagem 2: mandou o link e ela não respondeu. Sem link (já foi na anterior).
+export function textoNaoRespondeu(c, tipo) {
+  const n = primeiro(c.nome), a = proximoAgendamento(c);
+  const oque = tipo === 'ficha' ? 'a fichinha que te mandei' : 'as perguntinhas que te mandei';
+  const tempo = tipo === 'ficha' ? 'uns 5 minutos' : 'menos de 2 min';
+  return [`Oi${n ? ' ' + n : ''}! Tudo bem? 💜`,
+    `Vi aqui que tu ainda não respondeu ${oque}. Muita correria por aí? 😊`,
+    `É importante tu responder pra eu preparar o ambiente e tu ter a melhor experiência possível${a ? ` na tua ${(s => s.oque + ' de ' + s.quando)(partesSessao(a))}` : ' no teu atendimento'}.`,
+    `É rapidinho, ${tempo}, no link da mensagem anterior. Qualquer dúvida, é só me chamar!`].join('\n\n');
+}
+export function textoTriagemDepois(c, link) {
+  const n = primeiro(c.nome);
+  return [`Oi${n ? ' ' + n : ''}! Tudo bem? 💜${linhaSessao(proximoAgendamento(c))}`,
+    `Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essas perguntinhas rápidas por gentileza (leva menos de 2 min):\n${link}`,
+    'Qualquer dúvida, é só me chamar!'].join('\n\n');
+}
+export function textoFicha(c, link) {
+  const n = primeiro(c.nome), a = proximoAgendamento(c);
+  const fim = 'O que tu não souber, pode pular que a gente completa junto no dia.';
+  // (02/12) já respondeu a triagem: agradece e pede só a ficha (texto aprovado pelo Elton)
+  if ((c.triagens || []).length) {
+    const s = a ? partesSessao(a) : null;
+    const comAvaliacao = /avalia/i.test(a?.servico || '');
+    const ganho = comAvaliacao ? `já dá pra fazer tua primeira sessão no mesmo dia da avaliação${s ? ', ' + s.quando : ''}`
+      : `a gente aproveita melhor tua ${s ? s.oque + ' de ' + s.quando : 'sessão'}`;
+    return [`Oi${n ? ' ' + n : ''}! Tudo bem? 💜`,
+      'Vi que tu já respondeu as perguntinhas, muito obrigada pela tua prontidão! Isso me ajuda a te receber já sabendo das tuas preferências.',
+      `Agora falta só deixar tua ficha pronta. Assim a gente não perde tempo quando tu chegar e ${ganho}.`,
+      `Leva uns 5 minutos:\n${link}`, fim].join('\n\n');
+  }
+  return [`Oi${n ? ' ' + n : ''}! Tudo bem? 💜${linhaSessao(a)}`,
+    `Pra eu te receber já sabendo o que tu precisa e deixar tudo pronto, responde essa fichinha por gentileza (leva uns 5 minutos):\n${link}`, fim].join('\n\n');
+}
+
 // === BLOCO 4: DADOS DA CLIENTE (triagem) ===
 function dadosCliente(cfg, c) {
   const t = (c.triagens || [])[0];
@@ -129,7 +187,7 @@ function modelos(cfg, c, hs) {
   // (27/11) pacote diz que são N sessões, e o preço é do tratamento todo
   const serv = !d.servico ? 'o cuidado certo pra ti' : d.sessoes ? `o ${d.servico}, um tratamento de ${d.sessoes} sessões` : `a ${d.servico}`;
   const precoServ = d.preco && d.servico ? ` (${d.preco}${d.sessoes ? ` pelas ${d.sessoes} sessões` : ''})` : '';
-  const promo = p ? `Ainda dá pra garantir o ${p.nome}${precoServ} marcando até ${p.prazo}, mesmo que a primeira sessão seja em dezembro. ` : '';
+  const promo = p ? `Ainda dá pra garantir o ${p.nome}${precoServ} marcando até ${p.prazo}${p.quando ? ', ' + p.quando : ''}. ` : '';
   const pagaDepois = 'E tu só paga no dia, depois do atendimento.';
   const out = [];
   if (d.temTriagem) out.push({ id: 'primeiro', rot: '👋 Primeiro contato', txt:
@@ -139,14 +197,19 @@ ${promo}${pagaDepois}
 Tenho ${h2}. Qual fica melhor pra ti?` });
   // (28/11) triagem completa pra quem agendou direto pela página de ofertas (Alê manda depois do agendamento)
   const triLink = { V83: '/triagem/V83?modelo=completa&depois=1' }[cfg?.slug];
-  if (triLink && (c.ags || []).some(a => a.status === 'confirmado')) out.push({ id: 'triagem', rot: '📝 Enviar triagem', txt:
-`${oi} Que bom que tu agendou 💜
-Pra eu preparar tua sessão do teu jeito, responde essas perguntinhas rápidas (2 min):
-${location.origin}${triLink}` });
+  const agendou = (c.ags || []).some(a => a.status === 'confirmado');
+  const semTriagem = !(c.triagens || []).length;
+  if (triLink && agendou && semTriagem) out.push({ id: 'triagem', rot: '📝 Enviar triagem', txt: textoTriagemDepois(c, location.origin + triLink) });
+  if (triLink && agendou && semTriagem) out.push({ id: 'tri2', rot: '⏰ Não respondeu a triagem', txt: textoNaoRespondeu(c, 'triagem') });
+  // (02/12) ficha pra quem agendou e ainda não respondeu: o link é da cliente (cria o convite quando escolhe essa)
+  if (agendou && fichaAtiva(cfg) && !fichaRespondida(cfg, c)) {
+    out.push({ id: 'ficha', rot: '📋 Enviar ficha', txt: '', link: true });
+    out.push({ id: 'ficha2', rot: '⏰ Não respondeu a ficha', txt: textoNaoRespondeu(c, 'ficha') });
+  }
   out.push({ id: 'comparando', rot: '🔍 Tá comparando / avaliando', txt:
 `${oi} Tu tá certíssima em comparar 💜
 Pra tu ver se funciona de verdade: no atendimento eu acompanho tua evolução, então tu vê o resultado em números.
-E tu não arrisca nada: só paga depois do atendimento.${p ? ` Marcando até ${p.prazo} sai pelo ${p.nome}${precoServ}, mesmo que a primeira sessão seja em dezembro.` : ''}
+E tu não arrisca nada: só paga depois do atendimento.${p ? ` Marcando até ${p.prazo} sai pelo ${p.nome}${precoServ}${p.quando ? ', ' + p.quando : ''}.` : ''}
 Quer que eu reserve ${h2} pra ti?` });
   out.push({ id: 'caro', rot: '💰 Achou caro', txt:
 `Entendo${d.nome ? ', ' + d.nome : ''}! 💜 Pra começar sem pesar no bolso, tu pode fazer uma sessão avulsa e sentir o resultado antes de decidir o tratamento.
@@ -159,7 +222,7 @@ Se quiser, eu seguro ${h2} pra ti. Se não der, é só me avisar.` });
   out.push({ id: 'horario', rot: '🕐 Horário não bate', txt:
 `Sem problema${d.nome ? ', ' + d.nome : ''}! 💜 Me diz qual dia e turno ficam melhor pra ti (manhã, tarde ou noite) que eu vejo um encaixe na minha agenda.` });
   out.push({ id: 'sem-resposta', rot: '🔔 Não respondeu (2 dias)', txt: p
-    ? `${d.nome ? d.nome + ', s' : 'S'}ó pra tu não perder: o ${p.nome} vale pra quem marcar até ${p.prazo}, e a primeira sessão pode ser em dezembro. Quer que eu reserve ${hs[0] || 'um horário'} pra ti? Pagamento só no dia 💜`
+    ? `${d.nome ? d.nome + ', s' : 'S'}ó pra tu não perder: o ${p.nome} vale pra quem marcar até ${p.prazo}. Quer que eu reserve ${hs[0] || 'um horário'} pra ti? Pagamento só no dia 💜`
     : `${oi} Passando pra saber se tu conseguiu ver minha mensagem 💜 Ainda tenho ${hs[0] || 'horário'} livre. Quer que eu reserve pra ti?` });
   if (d.casa || d.catalogo) out.push({ id: 'casa', rot: '🌿 Produtos pra casa', txt:
 `${oi} Tu marcou na triagem que quer continuar o cuidado em casa${d.casa ? ` (${d.casa})` : ''}. Separei os produtos que combinam contigo 💜
@@ -193,7 +256,16 @@ export function wireMensagensPerfil(ov, cfg, c) {
           <button type="button" class="ag-cli-wa-ed" id="agp-msg-cop">Copiar</button>
         </div>
         <div class="ag-msg-obs">Dá pra editar o texto antes de enviar.</div>` : '<div class="ag-msg-obs">Escolhe a situação e a mensagem já vem pronta.</div>'}`;
-    box.querySelectorAll('[data-msg]').forEach(b => b.onclick = () => { sel = b.dataset.msg; desenhar(); });
+    box.querySelectorAll('[data-msg]').forEach(b => b.onclick = async () => {
+      sel = b.dataset.msg;
+      const x = ms.find(y => y.id === sel);
+      if (x?.link && !x.txt) {   // ficha: busca/cria o link da cliente antes de mostrar
+        box.querySelector('.ag-msg-obs, #agp-msg-txt')?.insertAdjacentHTML('beforebegin', '<div class="ag-msg-obs" id="agp-msg-carr">Gerando o link da ficha…</div>');
+        try { x.txt = textoFicha(c, await linkFichaDoCliente(cfg, c)); }
+        catch (e) { showToast('Não deu pra gerar o link: ' + e.message, 'error'); sel = null; }
+      }
+      desenhar();
+    });
     const txt = () => box.querySelector('#agp-msg-txt')?.value || '';
     box.querySelector('#agp-msg-env')?.addEventListener('click', () => {
       const url = _zapLink(c.contato, txt()); if (url) window.open(url, '_blank', 'noopener');

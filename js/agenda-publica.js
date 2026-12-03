@@ -82,7 +82,7 @@ const WA_SVG_PUB = '<svg viewBox="0 0 24 24" width="18" height="18" fill="curren
 
 // (25/11) Aviso no topo da agenda por profissional, com data pra sumir sozinho (ate = último dia que aparece)
 const _AVISO_TOPO = {
-  V83: { ate: '2026-11-30', txt: '💳 Não paga nada agora: o pagamento é no dia, depois do atendimento. Agendando até 30/11, tu garante o preço da Black, mesmo marcando a sessão para dezembro.' },
+  V83: { ate: '2026-12-31', txt: '💳 Não paga nada agora: o pagamento é no dia, depois do atendimento. Preço de Black December pra quem agenda até 31/12.' },
 };
 function _avisoTopo(slug) {
   const a = _AVISO_TOPO[slug]; if (!a) return '';

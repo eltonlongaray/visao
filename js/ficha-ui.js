@@ -27,7 +27,7 @@ const _linkGeral = cfg => `${location.origin}/ficha/${cfg.slug}`;
 // q = queixas que já vêm marcadas na ficha única (dor, corpo, pele, relax)
 const _linkCliente = (cfg, f, q = []) => `${location.origin}/ficha/${cfg.slug}/${f.codigo}${f.modelo === 'geral' && q.length ? '?q=' + q.join(',') : ''}`;
 function _waLink(zap, msg) {
-  let d = String(zap || '').replace(/\D/g, '');
+  let d = String(zap || '').replace(/\D/g, '').replace(/^0+/, '');   // "051 9…" (0 do DDD) também
   if (!d) return null;
   if (!d.startsWith('55') && d.length <= 11) d = '55' + d;
   return `https://wa.me/${d}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
@@ -287,7 +287,7 @@ export async function oferecerFichaAposAgendar(cfg, { nome, contato, servico } =
       const w = window.open('', '_blank');
       try {
         const f = await _fichaDoClienteOuNova(cfg, c, modelo);
-        const msg = `Oi ${_primeiro(nome)}! Pra eu preparar a sua sessão do seu jeito, responde essa fichinha (leva uns 5 minutos): ${_linkCliente(cfg, f, _queixasDosServicos(cfg, String(servico || '').split(' + ')))}`;
+        const msg = `Oi ${_primeiro(nome)}! Pra eu te receber já sabendo o que você precisa e deixar tudo pronto, responde essa fichinha por gentileza (leva uns 5 minutos): ${_linkCliente(cfg, f, _queixasDosServicos(cfg, String(servico || '').split(' + ')))}`;
         const url = _waLink(contato, msg);
         if (w) w.location.href = url; else location.href = url;
         close();
@@ -340,6 +340,14 @@ async function _fichaDoClienteOuNova(cfg, c, modelo = null) {
   return f;
 }
 
+// (02/12) Pras mensagens prontas: a cliente já respondeu a ficha? e o link dela (cria o convite só quando pede)
+export const fichaRespondida = (cfg, c) => !!_situacao(c).resp;
+export async function linkFichaDoCliente(cfg, c) {
+  if (_demo) return `${location.origin}/ficha/${cfg.slug}?demo=1`;
+  const f = await _fichaDoClienteOuNova(cfg, c);
+  return _linkCliente(cfg, f, _queixasDoCliente(cfg, c));
+}
+
 export function wirePerfilFicha(ov, cfg, c, { clientes, redesenhar } = {}) {
   if (!fichaAtiva(cfg)) return;
   // redesenha só o pedaço da ficha dentro do perfil (o popup continua aberto)
@@ -361,7 +369,7 @@ export function wirePerfilFicha(ov, cfg, c, { clientes, redesenhar } = {}) {
     const w = window.open('', '_blank');
     try {
       const f = await _fichaDoClienteOuNova(cfg, c, btn.dataset.fiEnviar);
-      const msg = `Oi ${_primeiro(c.nome)}! Pra eu preparar a sua sessão do seu jeito, responde essa fichinha (leva uns 5 minutos): ${_linkCliente(cfg, f, _queixasDoCliente(cfg, c))}`;
+      const msg = `Oi ${_primeiro(c.nome)}! Pra eu te receber já sabendo o que você precisa e deixar tudo pronto, responde essa fichinha por gentileza (leva uns 5 minutos): ${_linkCliente(cfg, f, _queixasDoCliente(cfg, c))}`;
       const url = _waLink(c.contato, msg);
       if (w) w.location.href = url; else location.href = url;
     } catch (err) { try { w?.close(); } catch {} showToast('Erro: ' + err.message, 'error'); }
