@@ -64,7 +64,7 @@ async function _adicionar(c, file) {
 
 // === BLOCO 2: BLOCO NO PERFIL ===
 export function depoimentosPerfilHtml() {
-  return `<div class="dp-box" id="dp-box"><div class="dp-tit">💬 Depoimentos</div><div class="fi-vazio">Carregando…</div></div>`;
+  return `<div class="dp-box" id="dp-box"><div class="pf-sec"><div class="pf-sec-tit">💬 Depoimentos</div></div><div class="fi-vazio">Carregando…</div></div>`;
 }
 
 export async function wireDepoimentosPerfil(ov, c) {
@@ -72,7 +72,7 @@ export async function wireDepoimentosPerfil(ov, c) {
   await _carregar();
   const desenhar = async () => {
     const meus = _doCliente(c);
-    box.innerHTML = `<div class="dp-tit">💬 Depoimentos${meus.length ? ` <small>${meus.length}</small>` : ''}</div>
+    box.innerHTML = `<div class="pf-sec"><div class="pf-sec-tit">💬 Depoimentos${meus.length ? ` <small>${meus.length}</small>` : ''}</div></div>
       ${_erroSql ? '<div class="fi-aviso">Falta rodar o SQL dos depoimentos (sql/depoimentos.sql).</div>' : ''}
       ${meus.length ? `<div class="dp-grade">${meus.map(d => `<button class="dp-mini" type="button" data-dp="${_esc(d.id)}">
         ${d.tipo === 'video' ? '<span class="dp-play">▶</span>' : '<img alt="" data-cam="' + _esc(d.arquivo) + '">'}

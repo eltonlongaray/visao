@@ -138,8 +138,8 @@ function _etapa(c) {
 const _TRIAGEM_DEPOIS = { V83: '/triagem/V83?modelo=completa&depois=1' };   // triagem de quem JÁ agendou
 function _triagemPendenteHtml(c) {
   if (!_TRIAGEM_ZAP[_cfg?.slug]) return '';
-  return `<div class="ag-tri" style="margin:10px 0 4px">
-    <div style="font-size:13.5px;margin-bottom:6px">📝 <b>Triagem de interesses:</b> ⏳ ainda não respondeu</div>
+  return `<div class="pf-sec"><div class="pf-sec-tit">📝 Triagem de interesses</div><div class="pf-sec-sub">O que ela quer tratar e o que tem interesse em comprar.</div></div><div class="ag-tri" style="margin:4px 0 4px">
+    <div class="pf-status pend">⏳ Ainda não respondeu</div>
     ${c.contato ? `<button class="ag-cli-wa-ed" id="agp-tri-enviar" type="button">📤 Enviar triagem pelo WhatsApp</button>`
       : '<div style="font-size:12.5px;color:var(--muted)">Sem WhatsApp: edita o contato pra poder enviar.</div>'}
   </div>`;
@@ -159,8 +159,8 @@ function _triagemPerfilHtml(c) {
   const r = t.respostas || {};
   const quando = (t.respondida_em || t.created_at || '').slice(0, 10);
   const linhas = respostasEmOrdem(r);   // (27/11) na ordem das perguntas
-  return `<div class="ag-tri">
-    <button class="ag-cli-hist-btn" id="agp-tri-btn" type="button">📝 Triagem de interesses · ✅ respondida${quando ? ` ${_fmtData(quando)}` : ''} <span class="ag-cli-hist-seta" id="agp-tri-seta">▾</span></button>
+  return `<div class="pf-sec"><div class="pf-sec-tit">📝 Triagem de interesses</div><div class="pf-sec-sub">O que ela quer tratar e o que tem interesse em comprar.</div></div><div class="ag-tri">
+    <button class="ag-cli-hist-btn" id="agp-tri-btn" type="button">📝 Ver triagem · ✅ respondida${quando ? ` ${_fmtData(quando)}` : ''} <span class="ag-cli-hist-seta" id="agp-tri-seta">▾</span></button>
     <div id="agp-tri" hidden style="padding:6px 2px 10px;font-size:13.5px;line-height:1.5">
       ${r.indicacao ? `<div>✨ <b>Indicação:</b> ${_esc(r.indicacao)}</div>` : ''}
       ${(r.plano || []).length ? `<div>📅 <b>Quer agendar:</b> ${_esc(r.plano.join(' + '))}</div>` : ''}
@@ -314,7 +314,8 @@ function _popupCliente(c) {
   ov.innerHTML = `<div class="modal ag-fmodal"><div class="ag-fcorpo">
     <div class="ag-fhead">${_esc(c.nome)}</div>
     <div class="ag-cli-perfil-sub">${(() => { const e = _etapa(c); return e.txt ? `${e.ic} ${e.txt} · ` : ''; })()}${c.ags.length} atendimento${c.ags.length === 1 ? '' : 's'}${c.contato ? ` · ${_esc(c.contato)}` : ' · sem WhatsApp'}</div>
-    <div class="ag-cli-acoes" style="margin:14px 0 8px">
+    <div class="pf-sec"><div class="pf-sec-tit">⚙️ Ações do cliente</div></div>
+    <div class="ag-cli-acoes" style="margin:8px 0 8px">
       ${wa ? `<a class="ag-cli-wa" href="${wa}" target="_blank" rel="noopener">${WA_SVG} Chamar no WhatsApp</a>` : ''}
       <button class="ag-cli-wa-ed" id="agp-editar" type="button">✏️ Editar contato</button>
       <button class="ag-cli-wa-ed" id="agp-cupom" type="button">🎟️ Gerar cupom</button>
@@ -325,8 +326,9 @@ function _popupCliente(c) {
     ${perfilFichaHtml(_cfg, c)}
     ${depoimentosPerfilHtml()}
     ${_triagemPerfilHtml(c)}
+    <div class="pf-sec"><div class="pf-sec-tit">🗂️ Mensagens e histórico</div><div class="pf-sec-sub">Mensagens prontas pro WhatsApp e todos os atendimentos dela.</div></div>
     ${mensagensPerfilHtml(c)}
-    <button class="ag-cli-hist-btn" id="agp-hist-btn" type="button">📋 Histórico <span class="ag-cli-hist-seta" id="agp-hist-seta">▾</span></button>
+    <button class="ag-cli-hist-btn" id="agp-hist-btn" type="button">📋 Histórico de atendimentos <span class="ag-cli-hist-seta" id="agp-hist-seta">▾</span></button>
     <div class="ag-hist-lista" id="agp-hist" hidden>
       ${c.ags.map((a, i) => { const fim = _fimHora(a.hora, a.duracao_min); return `<div class="ag-cli-h${i > 0 ? ' div' : ''}">
         <span>${_fmtData(a.data)} · ${_esc(a.hora)}${fim ? `–${fim}` : ''}${a.servico ? ` · ${_esc(a.servico)}` : ''}${a.status === 'finalizado' ? ' · ✅' : a.status === 'faltou' ? ' · 🚫' : ''}</span>
