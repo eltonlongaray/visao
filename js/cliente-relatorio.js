@@ -114,6 +114,10 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
           <div class="rel-res">${res.map(x => `<div class="rel-res-it"><b>${_esc(String(x.valor ?? '').trim() || '—')}</b><small>${_esc(x.rot)}</small></div>`).join('')}</div>${auto.length ? `<div class="rel-auto">Atualizado sozinho${c._auto?.ads?.ate ? ` · Google até ${c._auto.ads.ate.split('-').reverse().slice(0, 2).join('/')}` : ''}${c._auto?.desde ? ` · desde ${c._auto.desde.split('-').reverse().slice(0, 2).join('/')}` : ''}</div>` : ''}` : ''}
         ${funil.length ? `<h3 class="rel-h">🔎 Onde as pessoas param na triagem</h3>
           <div class="rel-funil">${funil.map(f => `<div class="rel-funil-it"><span>${_esc(f.passo)}</span><i style="width:${Math.max(4, Math.round(f.pessoas / topo * 100))}%"></i><b>${f.pessoas}</b></div>`).join('')}</div>` : ''}
+        ${(c._auto?.termos || []).length ? `<div class="no-print"><h3 class="rel-h">🔍 O que pesquisaram no Google <small style="font-weight:400;opacity:.7">(só tu vê · não vai no PDF)</small></h3>
+          <div class="rel-p" style="margin-bottom:6px">Os ${Math.min(25, c._auto.termos.length)} termos com mais cliques. ✅ = virou conversão.</div>
+          <div class="rel-res" style="grid-template-columns:1fr">${c._auto.termos.slice(0, 25).map(t => `<div class="rel-res-it" style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
+            <small style="font-size:14px">${t.conv > 0 ? '✅ ' : ''}${_esc(t.termo)}</small><b style="font-size:13px;white-space:nowrap">${t.cli} clique${t.cli === 1 ? '' : 's'} · ${_brl(t.custo)}</b></div>`).join('')}</div></div>` : ''}
         ${r.lista('melhorias').length ? `<h3 class="rel-h">✅ Melhorias na campanha</h3><ul class="rel-ul">${lista('melhorias', '✅')}</ul>` : ''}
         ${r.lista('instagram').length ? `<h3 class="rel-h">📸 Melhorias no teu Instagram</h3><ul class="rel-ul">${lista('instagram', '✅')}</ul>` : ''}
         ${r.lista('desafios').length ? `<h3 class="rel-h">⚠️ Desafios e o que estamos fazendo</h3><ul class="rel-ul">${r.lista('desafios').map(x => `<li class="rel-fase"><span class="rel-ic">→</span><div>${_esc(x)}</div></li>`).join('')}</ul>` : ''}
@@ -236,6 +240,19 @@ export async function lerAuto(c) {
       if (!error && data?.length) out.ads = data.reduce((s, r) => ({ imp: s.imp + (r.impressoes || 0), cli: s.cli + (r.cliques || 0), custo: s.custo + Number(r.custo || 0), ate: r.data > s.ate ? r.data : s.ate }), { imp: 0, cli: 0, custo: 0, ate: '' });
     } catch { /* sem SQL */ }
   }
+  if (a.campanha) {   // (03/12) termos pesquisados (só a agência vê; não vai pro PDF)
+    try {
+      let q = supabase.from('anuncios_termos').select('termo,impressoes,cliques,custo,conversoes').ilike('campanha', `%${a.campanha}%`);
+      if (desde) q = q.gte('data', desde);
+      const { data, error } = await q;
+      if (!error && data?.length) {
+        const m = new Map();
+        for (const r of data) { const x = m.get(r.termo) || { termo: r.termo, imp: 0, cli: 0, custo: 0, conv: 0 };
+          x.imp += r.impressoes || 0; x.cli += r.cliques || 0; x.custo += Number(r.custo || 0); x.conv += Number(r.conversoes || 0); m.set(r.termo, x); }
+        out.termos = [...m.values()].sort((p, q2) => q2.cli - p.cli || q2.imp - p.imp);
+      }
+    } catch { /* sem SQL */ }
+  }
   if (a.slug) {
     try {
       const { data, error } = await supabase.rpc('campanha_agencia', { p_slug: a.slug, p_de: desde });
@@ -245,7 +262,7 @@ export async function lerAuto(c) {
       }
     } catch { /* sem SQL */ }
   }
-  return out.ads || out.cli ? out : null;
+  return out.ads || out.cli || out.termos ? out : null;
 }
 
 export function resultadosAuto(x) {
@@ -284,6 +301,20 @@ function main() {
     payload: JSON.stringify({ p_chave: "${chave}", p_linhas: linhas })
   });
   Logger.log(resp.getResponseCode() + " " + resp.getContentText());
+  // (03/12) o que as pessoas pesquisaram antes de clicar
+  var termos = [];
+  var rt = AdsApp.search("SELECT segments.date, campaign.name, search_term_view.search_term, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE segments.date DURING LAST_30_DAYS");
+  while (rt.hasNext()) {
+    var t = rt.next();
+    termos.push({ d: t.segments.date, c: t.campaign.name, t: t.searchTermView.searchTerm, i: Number(t.metrics.impressions || 0), k: Number(t.metrics.clicks || 0),
+      g: Number(t.metrics.costMicros || 0) / 1000000, v: Number(t.metrics.conversions || 0) });
+  }
+  var resp2 = UrlFetchApp.fetch("${SUPABASE_URL}/rest/v1/rpc/anuncio_termos_registrar", {
+    method: "post", contentType: "application/json", muteHttpExceptions: true,
+    headers: { apikey: "${SUPABASE_PUBLISHABLE_KEY}" },
+    payload: JSON.stringify({ p_chave: "${chave}", p_linhas: termos })
+  });
+  Logger.log("termos: " + resp2.getResponseCode() + " " + resp2.getContentText());
 }`;
 }
 export async function abrirLigarGoogle() {
