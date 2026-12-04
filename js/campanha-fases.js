@@ -36,7 +36,8 @@ function _deCada10(parte, todo) { return todo ? Math.round(parte / todo * 10) : 
 function _leitura(r) {
   if (!r.entraram && !r.g.custo) return 'O anúncio ficou parado nesse período: ninguém chegou por ele.';
   if (!r.entraram) return 'O anúncio gastou mas ninguém chegou na página ainda.';
-  if (r.marcaram) return `Cada horário marcado custou <b>${_brl(r.g.custo / r.marcaram)}</b> de anúncio.`;
+  if (r.marcaram && !r.g.custo) return `${_pl(r.marcaram, 'pessoa marcou', 'pessoas marcaram')} horário. O gasto do Google ainda não chegou pra fazer a conta.`;
+  if (r.marcaram && r.g.custo) return `Cada horário marcado custou <b>${_brl(r.g.custo / r.marcaram)}</b> de anúncio.`;
   if (!r.agenda) return `${_pl(r.entraram, 'pessoa entrou', 'pessoas entraram')} na página e ninguém abriu a agenda. As pessoas olham e saem: o que precisa melhorar é a página (oferta, preço, fotos, explicação).`;
   return `${_pl(r.agenda, 'pessoa abriu', 'pessoas abriram')} a agenda mas ninguém marcou. Pode ser que os horários livres não sirvam, ou bateu dúvida na hora de marcar.`;
 }
@@ -85,8 +86,8 @@ export async function desenharCampanha(box, slug, { origem = 'google', titulo = 
         <div class="cf-fase-t"><b>${_dm(f.data)}${f.ate !== f.data ? ` a ${f.ate === hoje ? 'hoje' : _dm(f.ate)}` : ''}</b><small>${_pl(_dias(f.data, f.ate), 'dia', 'dias')}</small>
           <button type="button" class="cf-x" data-apagar="${_esc(f.id)}" aria-label="Apagar">✕</button></div>
         <div class="cf-fase-o">${_esc(f.texto)}</div>
-        ${x ? `<div class="cf-fase-n">💰 ${_brl(x.g.custo)} · 👆 ${x.entraram} entraram · 📅 ${x.agenda} abriram a agenda · ✅ ${x.marcaram} marcaram</div>
-          <div class="cf-fase-l">${x.marcaram ? `Cada horário marcado custou ${_brl(x.g.custo / x.marcaram)}.` : x.entraram ? `De cada 10 que entraram, ${_deCada10(x.agenda, x.entraram)} abriram a agenda.` : 'Ninguém chegou pelo anúncio.'}${x.semContagem ? ' <small>(a página só começou a contar visitas em 26/11)</small>' : ''}</div>` : ''}
+        ${x ? `<div class="cf-fase-n">💰 ${!x.g.ate ? 'Google ainda não mandou o gasto' : _brl(x.g.custo) + (x.g.ate < f.ate ? ` (Google até ${_dm(x.g.ate)})` : '')} · 👆 ${x.entraram} entraram · 📅 ${x.agenda} abriram a agenda · ✅ ${x.marcaram} marcaram</div>
+          <div class="cf-fase-l">${x.marcaram && x.g.custo ? `${_pl(x.marcaram, 'horário marcado', 'horários marcados')}: cada um custou ${_brl(x.g.custo / x.marcaram)} de anúncio.` : x.entraram ? `De cada 10 que entraram, ${_deCada10(x.agenda, x.entraram)} abriram a agenda.` : 'Ninguém chegou pelo anúncio.'}${x.semContagem ? ' <small>(a página só começou a contar visitas em 26/11)</small>' : ''}</div>` : ''}
       </div>`).join('') : '<div class="fin-vazio">Nenhuma mudança anotada ainda.</div>'}
       <div class="cf-nova">
         <input type="date" class="cf-data" value="${hoje}">

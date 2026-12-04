@@ -132,7 +132,7 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
         <footer class="rel-rodape">Feito com 💛 no Falcon</footer>
       </article>`;
     const _cf = ov.querySelector('#rel-camp-fases');   // (04/12) campanha em palavras simples + o que mudou
-    if (_cf) import('./campanha-fases.js?v=20261204a').then(m => m.desenharCampanha(_cf, c.jornada.auto.slug, { origem: String(c.jornada.auto.origem || 'google').toLowerCase() })).catch(() => {});
+    if (_cf) import('./campanha-fases.js?v=20261204b').then(m => m.desenharCampanha(_cf, c.jornada.auto.slug, { origem: String(c.jornada.auto.origem || 'google').toLowerCase() })).catch(() => {});
     ov.querySelector('[data-voltar]').onclick = () => history.back();
     ov.querySelector('[data-pdf]').onclick = () => window.print();
     ov.querySelector('[data-dados]').onclick = () => aoEditarDados?.();
