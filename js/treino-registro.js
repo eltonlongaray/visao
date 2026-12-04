@@ -321,7 +321,8 @@ function _exerciciosDoTexto(t) {
 
 // `livre`: com um card aberto pra corrigir, o nome do exercício sozinho já vale
 export function lerTreinoFalado(texto, { livre = false } = {}) {
-  const t = ' ' + numeraliza(norm(texto).replace(/[,;.!?]/g, ' , ')) + ' ';
+  // "3×10" (o teclado do celular troca o x pelo ×): vira 3x10 (Élton, 03/12)
+  const t = ' ' + numeraliza(norm(String(texto || '').replace(/(\d)\s*[×✕✖*]\s*(\d)/g, '$1x$2')).replace(/[,;.!?]/g, ' , ')) + ' ';
   const exercicios = _exerciciosDoTexto(t);
   RE_SERIE.lastIndex = 0; RE_KG.lastIndex = 0;
   const temNumero = RE_SERIE.test(t) || RE_KG.test(t);

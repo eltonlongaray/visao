@@ -6714,9 +6714,19 @@ async function tentarCorrigirTreino(text) {
     // Só a variação ("esse exercício é de pé, e não deitado"): vale pro exercício do card
     // (o único, ou o último falado)
     const v = TRN.lerVariacao(text), pend = _treinoPendente;
+    // Fala curta com cara de exercício que não reconheci: com o card aberto não
+    // vai pra lista do Mercado (Élton, 03/12); pede o nome de outro jeito
+    const curta = t.split(/\s+/).length <= 8 && !/\b(lembra\w*|lembrete|compra\w*|lista|mercado|agenda\w*)\b/.test(t);
+    if (curta && !tira && !Object.keys(v).length && (TRN.musculosDoTexto(t).length || /\b(extensao|rosca|supino|remada|puxada|elevacao|desenvolvimento|agachamento|crucifixo|flexao|triceps|biceps)\b/.test(t)))
+      return `Não reconheci esse exercício 🤔 Me fala de outro jeito (ex.: <em>"tríceps francês 3x10 20 kg"</em>) que eu somo no card de cima.`;
     if (tira || !Object.keys(v).length || t.split(/\s+/).length > 14) return undefined;
-    if (!RE_TREINO_CORRIGE.test(t) && !/\b(exercicio|foi|e|eh|fiz|faco|era)\b/.test(t)) return undefined;
-    const alvo = pend.exercicios[pend.exercicios.length - 1];
+    // "Extensão de tríceps de pé" (Élton, 03/12): fala curta com o músculo/exercício também é correção
+    const falaExercicio = curta && (TRN.musculosDoTexto(t).length || /\b(extensao|rosca|supino|remada|puxada|elevacao|desenvolvimento|agachamento|crucifixo|flexao)\b/.test(t));
+    if (!falaExercicio && !RE_TREINO_CORRIGE.test(t) && !/\b(exercicio|foi|e|eh|fiz|faco|era)\b/.test(t)) return undefined;
+    // Posição nova: vale pro exercício do card que está em outra posição ("deitado" → de pé); senão o último
+    const _posDe = (x) => { const n = semAcento(TRN.fmtExercicio({ nome: x.nome })).toLowerCase(); return /deitad/.test(n) ? 'deitado' : /sentad/.test(n) ? 'sentado' : /(em|de) pe\b/.test(n) ? 'empe' : null; };
+    const outraPos = v.pos ? pend.exercicios.filter(x => !x.pos && _posDe(x) && _posDe(x) !== v.pos) : [];
+    const alvo = outraPos.length === 1 ? outraPos[0] : pend.exercicios[pend.exercicios.length - 1];
     if (!alvo) return undefined;
     return tentarTreinoFalado(text, null, null, { r: { modalidades: pend.modalidades || [], musculos: pend.musculos || [], series: {},
       exercicios: [{ m: alvo.m, nome: alvo.nome, ...(alvo.parte ? { parte: alvo.parte } : {}), ...v, s: alvo.s, r: alvo.r, kg: alvo.kg }].map(x => Object.fromEntries(Object.entries(x).filter(([, y]) => y != null))) }, corrige: true });
