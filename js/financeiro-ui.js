@@ -342,7 +342,7 @@ async function _funilTriagem(box, dias = 7, origem = '', form = '') {
   box.querySelectorAll('[data-form]').forEach(b => b.onclick = () => _funilTriagem(box, dias, '', b.dataset.form));
 }
 
-export async function abrirCampanhas({ clientes = [] } = {}) {
+export async function abrirCampanhas({ clientes = [], slug = '' } = {}) {
   await carregarFinanceiro().catch(() => {});
   const grupos = new Map();
   for (const c of clientes) for (const t of (c.triagens || [])) {
@@ -366,6 +366,8 @@ export async function abrirCampanhas({ clientes = [] } = {}) {
   ov.className = 'modal-overlay'; ov.id = 'camp-ov';
   ov.innerHTML = `<div class="modal ag-fmodal"><div class="ag-fcorpo">
     <div class="ag-fhead">📣 Campanhas</div>
+    ${slug ? '<div id="camp-simples"></div>' : ''}
+    <details class="camp-mais"${slug ? '' : ' open'}><summary>📝 Clientes que vieram pelo questionário (triagem)</summary>
     <div class="ag-cli-perfil-sub">De onde vieram as clientes (pelo link da triagem) e quanto voltou.</div>
     ${linhas.length ? linhas.map(l => `<div class="camp-card">
       <div class="camp-t">${_esc(l.camp?.nome || (l.g.codigo === 'direto' ? 'Sem anúncio (link direto / bio)' : l.g.codigo))}${l.g.origem ? ` <small>· ${_esc(l.g.origem)}</small>` : ''}</div>
@@ -384,14 +386,18 @@ export async function abrirCampanhas({ clientes = [] } = {}) {
         <button class="btn-secondary camp-inv-ok" data-camp="${_esc(l.g.codigo)}" type="button">Salvar</button></div>` : ''}
     </div>`).join('') : '<div class="fin-vazio">Quando alguém fizer a triagem pelo link de um anúncio, a campanha aparece aqui.</div>'}
     ${clientes.some(c => (c.triagens || []).length) ? '<button class="btn-planilha" id="camp-planilha" type="button">📗 Compartilhar planilha com as respostas da triagem</button>' : ''}
-    <div class="camp-card" id="camp-tri-funil"><div class="camp-t">🔎 Onde as pessoas param na triagem</div><div class="fin-sub">Carregando…</div></div>
+    </details>
+    <details class="camp-mais" id="camp-tri-det"><summary>🔎 Tela por tela do questionário <small>(só pra quem usa formulário com perguntas)</small></summary>
+    <div class="camp-card" id="camp-tri-funil"><div class="fin-sub">Carregando…</div></div></details>
     <div class="ag-fbtns"><button class="btn-primary" id="camp-ok" type="button">Fechar</button></div>
   </div></div>`;
   document.body.appendChild(ov);
   const close = trapModalBack(() => ov.remove());
   ov.addEventListener('click', e => { if (e.target === ov) close(); });
   ov.querySelector('#camp-ok').onclick = () => close();
-  _funilTriagem(ov.querySelector('#camp-tri-funil'));
+  if (slug) import('./campanha-fases.js?v=20261204a').then(m => m.desenharCampanha(ov.querySelector('#camp-simples'), slug)).catch(() => {});
+  const _det = ov.querySelector('#camp-tri-det');
+  _det.addEventListener('toggle', () => { if (_det.open && !_det.dataset.ok) { _det.dataset.ok = '1'; _funilTriagem(ov.querySelector('#camp-tri-funil')); } });
   ov.querySelector('#camp-planilha')?.addEventListener('click', e => _planilhaTriagem(clientes, e.currentTarget));
   ov.querySelectorAll('.camp-inv-ok').forEach(b => b.onclick = async () => {
     const inp = ov.querySelector(`.camp-inv-in[data-camp="${CSS.escape(b.dataset.camp)}"]`);
@@ -399,7 +405,7 @@ export async function abrirCampanhas({ clientes = [] } = {}) {
     try {
       await salvarCampanha({ codigo: b.dataset.camp, origem: inp.dataset.origem, investido: _num(inp.value),
         nome: _camps.find(k => k.codigo === b.dataset.camp)?.nome || null });
-      close(); showToast('✅ Investimento salvo', 'success'); abrirCampanhas({ clientes });
+      close(); showToast('✅ Investimento salvo', 'success'); abrirCampanhas({ clientes, slug });
     } catch (e) { showToast('Erro: ' + e.message, 'error'); b.disabled = false; }
   });
 }

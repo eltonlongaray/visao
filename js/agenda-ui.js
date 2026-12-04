@@ -917,7 +917,7 @@ ${_linkTriagemZap()}`;
     }, 320);
   });
   corpo.querySelector('#ag-fin')?.addEventListener('click', () => abrirFinanceiro({ clientes: _clientesVis(), servicos: _cfg.servicos || [] }));
-  corpo.querySelector('#ag-camp')?.addEventListener('click', () => abrirCampanhas({ clientes: _clientesVis() }));
+  corpo.querySelector('#ag-camp')?.addEventListener('click', () => abrirCampanhas({ clientes: _clientesVis(), slug: _cfg?.slug || '' }));
   corpo.querySelector('#ag-direct')?.addEventListener('click', () => abrirResponderInstagram(_cfg, {
     aoMudarClientes: async () => { await _recarregarClientes(); desenhar(); } }));
   corpo.querySelector('#ag-prod')?.addEventListener('click', () => abrirProdutos());

@@ -9009,6 +9009,24 @@ body.rota-publica .bottom-nav { display: none !important; }
 .camp-fchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .camp-fchip { background: var(--card-2, var(--card)); border: 1px solid var(--border); color: var(--text); border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .camp-fchip.sel { border-color: var(--accent); color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent); }
+.cf-passos { display: flex; flex-direction: column; gap: 6px; }
+.cf-passo { display: grid; grid-template-columns: 26px auto 1fr; gap: 8px; align-items: baseline; font-size: 14px; }
+.cf-passo b { font-size: 17px; font-weight: 800; min-width: 28px; }
+.cf-passo span:last-child { color: var(--muted); }
+.cf-taxa { font-size: 13.5px; }
+.cf-leitura { font-size: 14px; line-height: 1.45; background: var(--card-2, var(--card)); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.cf-fase { border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.cf-fase-t { display: flex; gap: 8px; align-items: baseline; }
+.cf-fase-t small { color: var(--muted); }
+.cf-x { margin-left: auto; background: none; border: 0; color: var(--muted); font-size: 14px; cursor: pointer; padding: 2px 6px; }
+.cf-fase-o { font-size: 13.5px; line-height: 1.4; }
+.cf-fase-n { font-size: 12.5px; color: var(--muted); }
+.cf-fase-l { font-size: 13px; font-weight: 600; }
+.cf-nova { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
+.cf-nova input, .cf-nova textarea { width: 100%; box-sizing: border-box; }
+.camp-mais { margin-bottom: 10px; }
+.camp-mais > summary { cursor: pointer; font-weight: 700; font-size: 13.5px; padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 12px; background: var(--card); margin-bottom: 8px; }
+.camp-mais > summary small { color: var(--muted); font-weight: 500; }
 .camp-fsep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
 .camp-flista { display: flex; flex-direction: column; gap: 8px; }
 .camp-fl-t { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }

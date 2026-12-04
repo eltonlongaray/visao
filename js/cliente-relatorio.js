@@ -112,8 +112,9 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
         </div>
         ${res.length ? `<h3 class="rel-h">📊 Resultados da campanha</h3>
           <div class="rel-res">${res.map(x => `<div class="rel-res-it"><b>${_esc(String(x.valor ?? '').trim() || '—')}</b><small>${_esc(x.rot)}</small></div>`).join('')}</div>${auto.length ? `<div class="rel-auto">Atualizado sozinho${c._auto?.ads?.ate ? ` · Google até ${c._auto.ads.ate.split('-').reverse().slice(0, 2).join('/')}` : ''}${c._auto?.desde ? ` · desde ${c._auto.desde.split('-').reverse().slice(0, 2).join('/')}` : ''}</div>` : ''}` : ''}
-        ${funil.length ? `<h3 class="rel-h">🔎 Onde as pessoas param na triagem</h3>
-          <div class="rel-funil">${funil.map(f => `<div class="rel-funil-it"><span>${_esc(f.passo)}</span><i style="width:${Math.max(4, Math.round(f.pessoas / topo * 100))}%"></i><b>${f.pessoas}</b></div>`).join('')}</div>` : ''}
+        ${c.jornada?.auto?.slug ? '<div id="rel-camp-fases" class="no-print" style="margin-top:14px"></div>' : ''}
+        ${funil.length ? `<details class="camp-mais no-print"><summary>🔎 Tela por tela do questionário <small>(só pra quem usa formulário com perguntas)</small></summary>
+          <div class="rel-funil">${funil.map(f => `<div class="rel-funil-it"><span>${_esc(f.passo)}</span><i style="width:${Math.max(4, Math.round(f.pessoas / topo * 100))}%"></i><b>${f.pessoas}</b></div>`).join('')}</div></details>` : ''}
         ${(c._auto?.termos || []).length ? `<div class="no-print"><h3 class="rel-h">🔍 O que pesquisaram no Google <small style="font-weight:400;opacity:.7">(só tu vê · não vai no PDF)</small></h3>
           <div class="rel-p" style="margin-bottom:6px">Os ${Math.min(25, c._auto.termos.length)} termos com mais cliques. ✅ = virou conversão.</div>
           <div class="rel-res" style="grid-template-columns:1fr">${c._auto.termos.slice(0, 25).map(t => `<div class="rel-res-it" style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
@@ -130,6 +131,8 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
           ${r.bFal.length ? `<div class="rel-bonus-tit">🔜 Ainda vai ser entregue <small>no mínimo, porque podem surgir mais coisas</small></div>${bonusHtml(r.bFal)}<div class="rel-pres rel-pres-tot"><div>Ainda vai ser entregue</div><span>${_brl(r.bonusFalta)}</span></div>` : ''}` : ''}
         <footer class="rel-rodape">Feito com 💛 no Falcon</footer>
       </article>`;
+    const _cf = ov.querySelector('#rel-camp-fases');   // (04/12) campanha em palavras simples + o que mudou
+    if (_cf) import('./campanha-fases.js?v=20261204a').then(m => m.desenharCampanha(_cf, c.jornada.auto.slug, { origem: String(c.jornada.auto.origem || 'google').toLowerCase() })).catch(() => {});
     ov.querySelector('[data-voltar]').onclick = () => history.back();
     ov.querySelector('[data-pdf]').onclick = () => window.print();
     ov.querySelector('[data-dados]').onclick = () => aoEditarDados?.();

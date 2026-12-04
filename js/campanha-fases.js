@@ -1,0 +1,114 @@
+// ═══════════════════════════════════════════════════════════════
+// CAMPANHA EM PALAVRAS SIMPLES + REGISTRO DO QUE MUDOU (04/12/2026)
+// Cada mudança anotada abre uma "fase"; mostra o que aconteceu em cada uma.
+// Dados: sql/campanha-mudancas.sql (campanha_resumo, campanha_mudancas_listar/salvar/apagar).
+// Usado no 📣 Campanhas da profissional e no relatório da agência.
+// ═══════════════════════════════════════════════════════════════
+import { supabase } from './config-supabase.js';
+import { showToast } from './aviso-tela.js';
+
+// === BLOCO 1: UTILITÁRIOS ===
+const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const _brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const _iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const _hoje = () => _iso(new Date());
+const _dm = iso => iso ? iso.split('-').reverse().slice(0, 2).join('/') : '';
+const _menos = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - n); return _iso(d); };
+const _dias = (de, ate) => Math.round((new Date(ate + 'T12:00:00') - new Date(de + 'T12:00:00')) / 864e5) + 1;
+const _pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const INICIO_CONTAGEM = '2026-11-26';   // a página começou a contar visitas aqui
+
+async function _resumo(slug, de, ate, origem) {
+  const { data, error } = await supabase.rpc('campanha_resumo', { p_slug: slug, p_de: de, p_ate: ate || null });
+  if (error || !data?.ok) throw error || new Error('sem acesso');
+  const pg = data.pagina || [];
+  const daCamp = pg.find(p => p.origem === origem) || { entraram: 0, abriram_agenda: 0, agendaram: 0 };
+  const fora = pg.filter(p => p.origem !== origem).reduce((s, p) => ({ entraram: s.entraram + p.entraram, agendaram: s.agendaram + p.agendaram }), { entraram: 0, agendaram: 0 });
+  const g = data.google || {};
+  const semContagem = de < INICIO_CONTAGEM;
+  return { de, ate, g: { imp: +g.impressoes || 0, cli: +g.cliques || 0, custo: +g.custo || 0, ate: g.ate },
+    entraram: semContagem ? Math.max(daCamp.entraram, +g.cliques || 0) : daCamp.entraram,
+    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, fora, semContagem };
+}
+
+// === BLOCO 2: TRADUÇÃO PRA LEIGO ===
+function _deCada10(parte, todo) { return todo ? Math.round(parte / todo * 10) : 0; }
+function _leitura(r) {
+  if (!r.entraram && !r.g.custo) return 'O anúncio ficou parado nesse período: ninguém chegou por ele.';
+  if (!r.entraram) return 'O anúncio gastou mas ninguém chegou na página ainda.';
+  if (r.marcaram) return `Cada horário marcado custou <b>${_brl(r.g.custo / r.marcaram)}</b> de anúncio.`;
+  if (!r.agenda) return `${_pl(r.entraram, 'pessoa entrou', 'pessoas entraram')} na página e ninguém abriu a agenda. As pessoas olham e saem: o que precisa melhorar é a página (oferta, preço, fotos, explicação).`;
+  return `${_pl(r.agenda, 'pessoa abriu', 'pessoas abriram')} a agenda mas ninguém marcou. Pode ser que os horários livres não sirvam, ou bateu dúvida na hora de marcar.`;
+}
+function _linhaPasso(ic, num, txt) { return `<div class="cf-passo"><span class="cf-ic">${ic}</span><b>${num}</b><span>${txt}</span></div>`; }
+function _resumoHtml(r) {
+  return `<div class="cf-passos">
+      ${_linhaPasso('💰', _brl(r.g.custo), 'investidos no anúncio')}
+      ${_linhaPasso('👀', r.g.imp.toLocaleString('pt-BR'), 'vezes que o anúncio apareceu no Google')}
+      ${_linhaPasso('👆', r.entraram, r.entraram === 1 ? 'pessoa clicou e entrou na tua página' : 'pessoas clicaram e entraram na tua página')}
+      ${_linhaPasso('📅', r.agenda, r.agenda === 1 ? 'abriu a agenda pra ver horários' : 'abriram a agenda pra ver horários')}
+      ${_linhaPasso('✅', r.marcaram, r.marcaram === 1 ? 'marcou horário' : 'marcaram horário')}
+    </div>
+    ${r.entraram ? `<div class="cf-taxa">De cada 10 pessoas que entram, <b>${_deCada10(r.agenda, r.entraram)}</b> abrem a agenda.</div>` : ''}
+    <div class="cf-leitura">💡 ${_leitura(r)}</div>
+    ${r.fora.entraram ? `<div class="fin-sub">Fora do anúncio (Instagram, WhatsApp, link direto): ${_pl(r.fora.entraram, 'entrou', 'entraram')} · ${_pl(r.fora.agendaram, 'marcou', 'marcaram')}.</div>` : ''}
+    ${r.g.ate && r.g.ate < _menos(r.ate || _hoje(), 0) ? `<div class="fin-sub">Os números do Google chegam 1 vez por dia (por enquanto até ${_dm(r.g.ate)}).</div>` : ''}`;
+}
+
+// === BLOCO 3: DESENHAR (resumo + o que mudou + anotar) ===
+export async function desenharCampanha(box, slug, { origem = 'google', titulo = '📣 Como está o anúncio' } = {}) {
+  if (!box || !slug) return;
+  box.innerHTML = `<div class="camp-card"><div class="camp-t">${titulo}</div><div class="fin-sub">Carregando…</div></div>`;
+  let mud = [];
+  try { const { data, error } = await supabase.rpc('campanha_mudancas_listar', { p_slug: slug }); if (error) throw error; mud = data || []; }
+  catch { box.innerHTML = ''; return; }
+  const hoje = _hoje();
+  const ultima = mud.length ? mud[mud.length - 1].data : null;
+  const periodos = [ultima && ['mud', `Desde a última mudança (${_dm(ultima)})`, ultima], ['7', '7 dias', _menos(hoje, 6)], ['30', '30 dias', _menos(hoje, 29)]].filter(Boolean);
+  let sel = periodos[0][0];
+  // fases: cada mudança vai até o dia antes da próxima
+  const fases = mud.map((m, i) => ({ ...m, ate: i < mud.length - 1 ? _menos(mud[i + 1].data, 1) : hoje })).filter(f => f.ate >= f.data);
+  const resFases = await Promise.all(fases.map(f => _resumo(slug, f.data, f.ate, origem).catch(() => null)));
+
+  const desenhar = async () => {
+    const p = periodos.find(x => x[0] === sel);
+    let r; try { r = await _resumo(slug, p[2], null, origem); } catch { box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="camp-card cf">
+      <div class="camp-t">${titulo}</div>
+      <div class="camp-fchips">${periodos.map(x => `<button type="button" class="camp-fchip${x[0] === sel ? ' sel' : ''}" data-per="${x[0]}">${_esc(x[1])}</button>`).join('')}</div>
+      ${_resumoHtml(r)}
+    </div>
+    <div class="camp-card cf">
+      <div class="camp-t">📝 O que mudou e no que deu</div>
+      <div class="fin-sub">Cada mudança na campanha abre uma fase nova. Assim dá pra ver o que funcionou.</div>
+      ${fases.length ? fases.map((f, i) => ({ f, r: resFases[i] })).reverse().map(({ f, r: x }) => `<div class="cf-fase">
+        <div class="cf-fase-t"><b>${_dm(f.data)}${f.ate !== f.data ? ` a ${f.ate === hoje ? 'hoje' : _dm(f.ate)}` : ''}</b><small>${_pl(_dias(f.data, f.ate), 'dia', 'dias')}</small>
+          <button type="button" class="cf-x" data-apagar="${_esc(f.id)}" aria-label="Apagar">✕</button></div>
+        <div class="cf-fase-o">${_esc(f.texto)}</div>
+        ${x ? `<div class="cf-fase-n">💰 ${_brl(x.g.custo)} · 👆 ${x.entraram} entraram · 📅 ${x.agenda} abriram a agenda · ✅ ${x.marcaram} marcaram</div>
+          <div class="cf-fase-l">${x.marcaram ? `Cada horário marcado custou ${_brl(x.g.custo / x.marcaram)}.` : x.entraram ? `De cada 10 que entraram, ${_deCada10(x.agenda, x.entraram)} abriram a agenda.` : 'Ninguém chegou pelo anúncio.'}${x.semContagem ? ' <small>(a página só começou a contar visitas em 26/11)</small>' : ''}</div>` : ''}
+      </div>`).join('') : '<div class="fin-vazio">Nenhuma mudança anotada ainda.</div>'}
+      <div class="cf-nova">
+        <input type="date" class="cf-data" value="${hoje}">
+        <textarea class="cf-texto" rows="2" placeholder="O que mudou? Ex: troquei a foto do anúncio, baixei o preço, mudei o texto da página…"></textarea>
+        <button type="button" class="btn-secondary cf-salvar">➕ Anotar mudança</button>
+      </div>
+    </div>`;
+    box.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { sel = b.dataset.per; desenhar(); });
+    box.querySelector('.cf-salvar').onclick = async e => {
+      const texto = box.querySelector('.cf-texto').value.trim(), data = box.querySelector('.cf-data').value;
+      if (!texto || !data) { showToast('Escreve o que mudou e a data', 'error'); return; }
+      e.currentTarget.disabled = true;
+      const { data: ok, error } = await supabase.rpc('campanha_mudanca_salvar', { p_slug: slug, p_data: data, p_texto: texto });
+      if (error || !ok?.ok) { showToast('Não consegui salvar', 'error'); e.currentTarget.disabled = false; return; }
+      showToast('✅ Mudança anotada', 'success'); desenharCampanha(box, slug, { origem, titulo });
+    };
+    box.querySelectorAll('[data-apagar]').forEach(b => b.onclick = async () => {
+      if (!confirm('Apagar essa mudança do registro?')) return;
+      const { data: ok, error } = await supabase.rpc('campanha_mudanca_apagar', { p_id: b.dataset.apagar });
+      if (error || !ok?.ok) { showToast('Não consegui apagar', 'error'); return; }
+      desenharCampanha(box, slug, { origem, titulo });
+    });
+  };
+  await desenhar();
+}
