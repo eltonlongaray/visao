@@ -71,9 +71,9 @@ create or replace function campanha_resumo(p_slug text, p_de date, p_ate date de
 returns json
 language plpgsql security definer set search_path = public stable
 as $$
-declare v_ate date := coalesce(p_ate, current_date);
+declare v_ate date := coalesce(p_ate, current_date); v_owner uuid := _campanha_pode(p_slug);
 begin
-  if _campanha_pode(p_slug) is null then return json_build_object('ok', false); end if;
+  if v_owner is null then return json_build_object('ok', false); end if;
   return json_build_object('ok', true,
     'google', (select json_build_object('impressoes', coalesce(sum(a.impressoes), 0), 'cliques', coalesce(sum(a.cliques), 0),
                                         'custo', coalesce(sum(a.custo), 0), 'dias', count(distinct a.data), 'ate', max(a.data))
@@ -89,7 +89,18 @@ begin
              count(distinct t.sessao) filter (where t.ordem = 90) as agendaram
       from triagem_passos t
       where t.slug = p_slug and t.criado_em >= p_de and t.criado_em < v_ate + 1
-      group by 1) x), '[]'::json));
+      group by 1) x), '[]'::json),
+    -- (04/12) quem marcou pela página → foi atendida / pagou (o "Agendou" do funil cai no mesmo minuto do agendamento)
+    'vendas', coalesce((select json_agg(z) from (
+      select o as origem, count(*) filter (where atendida) as atendidas, count(*) filter (where pago > 0) as pagaram, coalesce(sum(pago), 0) as recebido
+      from (select distinct on (a.id) lower(coalesce(t.origem, 'direto')) as o, a.status = 'finalizado' as atendida,
+                   (select coalesce(sum(v.valor), 0) from vendas v where v.agendamento_id = a.id) as pago
+            from triagem_passos t
+            join agendamentos a on a.owner_id = v_owner and a.status <> 'cancelado'
+             and a.created_at between t.criado_em - interval '3 minutes' and t.criado_em + interval '3 minutes'
+            where t.slug = p_slug and t.ordem = 90 and t.criado_em >= p_de and t.criado_em < v_ate + 1
+            order by a.id) w
+      group by o) z), '[]'::json));
 end;
 $$;
 

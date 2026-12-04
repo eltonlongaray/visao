@@ -25,10 +25,11 @@ async function _resumo(slug, de, ate, origem) {
   const daCamp = pg.find(p => p.origem === origem) || { entraram: 0, abriram_agenda: 0, agendaram: 0 };
   const fora = pg.filter(p => p.origem !== origem).reduce((s, p) => ({ entraram: s.entraram + p.entraram, agendaram: s.agendaram + p.agendaram }), { entraram: 0, agendaram: 0 });
   const g = data.google || {};
+  const vd = (data.vendas || []).find(v => v.origem === origem) || { atendidas: 0, pagaram: 0, recebido: 0 };
   const semContagem = de < INICIO_CONTAGEM, antesDaContagem = (ate || _hoje()) < INICIO_CONTAGEM;
   return { de, ate, g: { imp: +g.impressoes || 0, cli: +g.cliques || 0, custo: +g.custo || 0, ate: g.ate },
     entraram: semContagem ? Math.max(daCamp.entraram, +g.cliques || 0) : daCamp.entraram,
-    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, fora, semContagem, antesDaContagem };
+    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, pagaram: +vd.pagaram || 0, recebido: +vd.recebido || 0, fora, semContagem, antesDaContagem };
 }
 
 // === BLOCO 2: TRADUÇÃO PRA LEIGO ===
@@ -50,7 +51,9 @@ function _resumoHtml(r) {
       ${_linhaPasso('👆', r.entraram, r.entraram === 1 ? 'pessoa clicou e entrou na tua página' : 'pessoas clicaram e entraram na tua página')}
       ${_linhaPasso('📅', r.agenda, r.agenda === 1 ? 'abriu a agenda pra ver horários' : 'abriram a agenda pra ver horários')}
       ${_linhaPasso('✅', r.marcaram, r.marcaram === 1 ? 'marcou horário' : 'marcaram horário')}
+      ${_linhaPasso('💵', r.pagaram, `${r.pagaram === 1 ? 'pagou' : 'pagaram'}${r.recebido ? ` (${_brl(r.recebido)} recebidos)` : ''}${r.marcaram > r.pagaram ? ' · quem ainda não foi atendida entra aqui quando tu registrar o pagamento' : ''}`)}
     </div>
+    ${r.recebido && r.g.custo ? `<div class="cf-taxa">Cada R$ 1 de anúncio voltou <b>${_brl(r.recebido / r.g.custo)}</b>.</div>` : ''}
     ${r.entraram ? `<div class="cf-taxa">De cada 10 pessoas que entram, <b>${_deCada10(r.agenda, r.entraram)}</b> ${_deCada10(r.agenda, r.entraram) === 1 ? 'abre' : 'abrem'} a agenda.</div>` : ''}
     <div class="cf-leitura">💡 ${_leitura(r)}</div>
     ${r.fora.entraram ? `<div class="fin-sub">Fora do anúncio (Instagram, WhatsApp, link direto): ${_pl(r.fora.entraram, 'entrou', 'entraram')} · ${_pl(r.fora.agendaram, 'marcou', 'marcaram')}.</div>` : ''}
@@ -87,7 +90,7 @@ export async function desenharCampanha(box, slug, { origem = 'google', titulo = 
         <div class="cf-fase-t"><b>${_dm(f.data)}${f.ate !== f.data ? ` a ${f.ate === hoje ? 'hoje' : _dm(f.ate)}` : ''}</b><small>${_pl(_dias(f.data, f.ate), 'dia', 'dias')}</small>
           <button type="button" class="cf-x" data-apagar="${_esc(f.id)}" aria-label="Apagar">✕</button></div>
         <div class="cf-fase-o">${_esc(f.texto)}</div>
-        ${x ? `<div class="cf-fase-n">💰 ${!x.g.ate ? 'Google ainda não mandou o gasto' : _brl(x.g.custo) + (x.g.ate < f.ate ? ` (Google até ${_dm(x.g.ate)})` : '')} · 👆 ${x.entraram} ${x.entraram === 1 ? 'entrou' : 'entraram'}${x.antesDaContagem ? ' · a página ainda não contava quem abria a agenda' : ` · 📅 ${x.agenda} ${x.agenda === 1 ? 'abriu' : 'abriram'} a agenda · ✅ ${x.marcaram} ${x.marcaram === 1 ? 'marcou' : 'marcaram'}`}</div>
+        ${x ? `<div class="cf-fase-n">💰 ${!x.g.ate ? 'Google ainda não mandou o gasto' : _brl(x.g.custo) + (x.g.ate < f.ate ? ` (Google até ${_dm(x.g.ate)})` : '')} · 👆 ${x.entraram} ${x.entraram === 1 ? 'entrou' : 'entraram'}${x.antesDaContagem ? ' · a página ainda não contava quem abria a agenda' : ` · 📅 ${x.agenda} ${x.agenda === 1 ? 'abriu' : 'abriram'} a agenda · ✅ ${x.marcaram} ${x.marcaram === 1 ? 'marcou' : 'marcaram'} · 💵 ${x.pagaram} ${x.pagaram === 1 ? 'pagou' : 'pagaram'}${x.recebido ? ` (${_brl(x.recebido)})` : ''}`}</div>
           <div class="cf-fase-l">${x.marcaram && x.g.custo ? `${_pl(x.marcaram, 'horário marcado', 'horários marcados')}: cada um custou ${_brl(x.g.custo / x.marcaram)} de anúncio.` : x.antesDaContagem ? "" : x.entraram ? `De cada 10 que entraram, ${_deCada10(x.agenda, x.entraram)} ${_deCada10(x.agenda, x.entraram) === 1 ? 'abriu' : 'abriram'} a agenda.` : 'Ninguém chegou pelo anúncio.'}${x.semContagem && !x.antesDaContagem ? ' <small>(a página só começou a contar em 26/11: números parciais)</small>' : ''}</div>` : ''}
       </div>`).join('') : '<div class="fin-vazio">Nenhuma mudança anotada ainda.</div>'}
       <div class="cf-nova">
