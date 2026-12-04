@@ -9025,6 +9025,12 @@ body.rota-publica .bottom-nav { display: none !important; }
 .cf-nova { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
 .cf-nova input, .cf-nova textarea { width: 100%; box-sizing: border-box; }
 .camp-mais { margin-bottom: 10px; }
+.cf-bloco { display: flex; flex-direction: column; gap: 5px; }
+.cf-bloco-t { font-weight: 700; font-size: 13.5px; }
+.cf-bloco-t small { color: var(--muted); font-weight: 500; }
+.cf-ler { display: grid; grid-template-columns: 1fr 70px 26px; gap: 8px; align-items: center; font-size: 13px; }
+.cf-ler i { display: block; height: 6px; border-radius: 3px; background: var(--accent); min-width: 2px; }
+.cf-ler b { text-align: right; }
 .camp-mais > summary { cursor: pointer; font-weight: 700; font-size: 13.5px; padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 12px; background: var(--card); margin-bottom: 8px; }
 .camp-mais > summary small { color: var(--muted); font-weight: 500; }
 .camp-fsep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }

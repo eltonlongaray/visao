@@ -26,10 +26,11 @@ async function _resumo(slug, de, ate, origem) {
   const fora = pg.filter(p => p.origem !== origem).reduce((s, p) => ({ entraram: s.entraram + p.entraram, agendaram: s.agendaram + p.agendaram }), { entraram: 0, agendaram: 0 });
   const g = data.google || {};
   const vd = (data.vendas || []).find(v => v.origem === origem) || { atendidas: 0, pagaram: 0, recebido: 0 };
+  const leitura = (data.leitura || []).filter(l => l.origem === origem).sort((a, b) => a.ordem - b.ordem);
   const semContagem = de < INICIO_CONTAGEM, antesDaContagem = (ate || _hoje()) < INICIO_CONTAGEM;
   return { de, ate, g: { imp: +g.impressoes || 0, cli: +g.cliques || 0, custo: +g.custo || 0, ate: g.ate },
     entraram: semContagem ? Math.max(daCamp.entraram, +g.cliques || 0) : daCamp.entraram,
-    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, pagaram: +vd.pagaram || 0, recebido: +vd.recebido || 0, fora, semContagem, antesDaContagem };
+    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, pagaram: +vd.pagaram || 0, recebido: +vd.recebido || 0, fora, semContagem, antesDaContagem, leitura };
 }
 
 // === BLOCO 2: TRADUÇÃO PRA LEIGO ===
@@ -54,10 +55,27 @@ function _resumoHtml(r) {
       ${_linhaPasso('💵', r.pagaram, `${r.pagaram === 1 ? 'pagou' : 'pagaram'}${r.recebido ? ` (${_brl(r.recebido)} recebidos)` : ''}${r.marcaram > r.pagaram ? ' · quem ainda não foi atendida entra aqui quando tu registrar o pagamento' : ''}`)}
     </div>
     ${r.recebido && r.g.custo ? `<div class="cf-taxa">Cada R$ 1 de anúncio voltou <b>${_brl(r.recebido / r.g.custo)}</b>.</div>` : ''}
+    ${_leituraHtml(r)}
     ${r.entraram ? `<div class="cf-taxa">De cada 10 pessoas que entram, <b>${_deCada10(r.agenda, r.entraram)}</b> ${_deCada10(r.agenda, r.entraram) === 1 ? 'abre' : 'abrem'} a agenda.</div>` : ''}
     <div class="cf-leitura">💡 ${_leitura(r)}</div>
     ${r.fora.entraram ? `<div class="fin-sub">Fora do anúncio (Instagram, WhatsApp, link direto): ${_pl(r.fora.entraram, 'entrou', 'entraram')} · ${_pl(r.fora.agendaram, 'marcou', 'marcaram')}.</div>` : ''}
     ${r.g.ate && r.g.ate < _menos(r.ate || _hoje(), 0) ? `<div class="fin-sub">Os números do Google chegam 1 vez por dia (por enquanto até ${_dm(r.g.ate)}).</div>` : ''}`;
+}
+
+// (04/12) até onde leram a página e quanto tempo ficaram (contando desde 04/12)
+function _leituraHtml(r) {
+  const base = r.entraram;
+  if (!base) return '';
+  if (!r.leitura.length) return '<div class="fin-sub">📖 Até onde leram e quanto tempo ficaram: começou a contar em 04/12, aparece aqui assim que chegar gente nova.</div>';
+  const linha = l => { const n = Math.min(+l.pessoas || 0, base);
+    const txt = l.passo.replace(/^Viu: /, 'viram ').replace(/^Chegou no fim da página$/, 'chegaram no fim da página').replace(/^Ficou /, 'ficaram ');
+    return `<div class="cf-ler"><span>${_esc(txt)}</span><i style="width:${Math.round(n / base * 100)}%"></i><b>${n}</b></div>`; };
+  const partes = r.leitura.filter(l => l.ordem < 41), tempo = r.leitura.filter(l => l.ordem >= 41);
+  const ficou10 = +(r.leitura.find(l => l.ordem === 41)?.pessoas || 0);
+  const parcial = r.de < '2026-12-04';   // antes disso a página não media
+  return `<div class="cf-bloco"><div class="cf-bloco-t">📖 Até onde leram <small>(de ${base} que entraram${parcial ? ' · só conta quem entrou a partir de 04/12' : ''})</small></div>${partes.map(linha).join('') || '<div class="fin-sub">Ninguém rolou a página ainda.</div>'}</div>
+    <div class="cf-bloco"><div class="cf-bloco-t">⏱️ Quanto tempo ficaram</div>${tempo.map(linha).join('')}
+      ${!parcial && base - ficou10 > 0 ? `<div class="fin-sub">${_pl(base - ficou10, 'pessoa saiu', 'pessoas saíram')} antes de 10 segundos: viu o começo e foi embora.</div>` : ''}</div>`;
 }
 
 // === BLOCO 3: DESENHAR (resumo + o que mudou + anotar) ===

@@ -90,6 +90,12 @@ begin
       from triagem_passos t
       where t.slug = p_slug and t.criado_em >= p_de and t.criado_em < v_ate + 1
       group by 1) x), '[]'::json),
+    -- (04/12) até onde leram e quanto tempo ficaram (página única: ordens 31–44)
+    'leitura', coalesce((select json_agg(l order by l.ordem) from (
+      select min(t.ordem) as ordem, t.passo, lower(coalesce(t.origem, 'direto')) as origem, count(distinct t.sessao) as pessoas
+      from triagem_passos t
+      where t.slug = p_slug and t.ordem between 31 and 44 and t.criado_em >= p_de and t.criado_em < v_ate + 1
+      group by t.passo, lower(coalesce(t.origem, 'direto'))) l), '[]'::json),
     -- (04/12) quem marcou pela página → foi atendida / pagou (o "Agendou" do funil cai no mesmo minuto do agendamento)
     'vendas', coalesce((select json_agg(z) from (
       select o as origem, count(*) filter (where atendida) as atendidas, count(*) filter (where pago > 0) as pagaram, coalesce(sum(pago), 0) as recebido

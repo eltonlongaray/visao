@@ -194,6 +194,7 @@ function ofertas() {
     ${O.direto ? '' : depoHtml(_depoAbertura())}
     <p class="rodape">${esc(M.profissional.negocio)} · ${esc(M.profissional.endereco || '')}</p></section>`;
   document.body.classList.toggle('landing', !!O.direto);   // página larga no computador
+  if (O.direto) medirLeitura();
   // landing direta: "Agendar" vai pra agenda com o serviço (nome e WhatsApp a agenda pede)
   app.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => {
     const x = itens.find(y => y.i === Number(b.dataset.ag)); st.oferta = x.s.id; st.ofertaNome = x.rot + (x.sub ? ` (${x.sub})` : ''); salvar();
@@ -218,6 +219,35 @@ function ofertas() {
     window.scrollTo({ top: 0 });
   };
   progresso();
+}
+// (04/12) ATÉ ONDE LEU E QUANTO TEMPO FICOU (página única). Vai pro funil: 31–39 = partes vistas, 41–44 = tempo.
+// Tempo só conta com a aba na frente. 1x por visita (funil() já não repete).
+let _leituraLigada = false;
+function medirLeitura() {
+  if (TESTE || !('IntersectionObserver' in window)) return;
+  const alvos = [];
+  app.querySelectorAll('.of-cards').forEach(el => {
+    const h = el.previousElementSibling?.classList.contains('of-grupo-sub') ? el.previousElementSibling.previousElementSibling : el.previousElementSibling;
+    alvos.push([el, 'Viu: ' + (h?.textContent?.trim() || 'opções') + ' (preços)']);
+  });
+  const cf = app.querySelector('.of-passos'); if (cf) alvos.push([cf, 'Viu: Como funciona']);
+  const dp = app.querySelector('.of-depos'); if (dp) alvos.push([dp, 'Viu: depoimentos']);
+  const fim = app.querySelector('.rodape'); if (fim) alvos.push([fim, 'Chegou no fim da página']);
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    const i = alvos.findIndex(a => a[0] === e.target); if (i < 0) return;
+    funil(31 + Math.min(i, 8), alvos[i][1].slice(0, 70)); io.unobserve(e.target);
+  }), { threshold: 0.35 });
+  alvos.forEach(([el]) => io.observe(el));
+  if (_leituraLigada) return; _leituraLigada = true;
+  const marcos = [[10, 41, 'Ficou 10 segundos ou mais'], [30, 42, 'Ficou 30 segundos ou mais'], [60, 43, 'Ficou 1 minuto ou mais'], [120, 44, 'Ficou 2 minutos ou mais']];
+  let seg = 0;
+  const t = setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    seg++;
+    const m = marcos.find(x => x[0] === seg); if (m) funil(m[1], m[2]);
+    if (seg >= 120) clearInterval(t);
+  }, 1000);
 }
 // preço do tratamento todo (pacote): "R$ 897 (R$ 179 cada) · preço da Black"
 function precoTotal(s) {
