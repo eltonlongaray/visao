@@ -96,11 +96,12 @@ async function tokenPorPagamento(paymentId: string): Promise<string> {
 }
 
 // ── OAUTH START: URL pro criador autorizar o Mercado Pago dele ───
-async function oauthStart(req: Request) {
+// body.de = 'fin' quando a conexão começou no Financeiro (a volta reabre lá, não na Rifa)
+async function oauthStart(req: Request, body: any = {}) {
   const uid = await uidDoReq(req);
   if (!uid) return json({ error: 'Faça login primeiro' }, 401);
   if (!MP_CLIENT_ID) return json({ error: 'MP_CLIENT_ID não configurado' }, 500);
-  const state = crypto.randomUUID();
+  const state = crypto.randomUUID() + (body?.de === 'fin' ? '.fin' : '');
   await sb.from('mp_oauth_state').insert({ state, user_id: uid });
   const url = `https://auth.mercadopago.com.br/authorization?client_id=${encodeURIComponent(MP_CLIENT_ID)}`
     + `&response_type=code&platform_id=mp&state=${state}&redirect_uri=${encodeURIComponent(REDIRECT)}`;
@@ -109,7 +110,8 @@ async function oauthStart(req: Request) {
 
 // ── OAUTH CALLBACK: o MP volta com ?code&state → troca por token ──
 async function oauthCallback(code: string, state: string) {
-  const redir = (msg: string) => new Response(null, { status: 302, headers: { Location: `${APP_URL}/?mp=${msg}` } });
+  const de = state.endsWith('.fin') ? '&de=fin' : '';
+  const redir = (msg: string) => new Response(null, { status: 302, headers: { Location: `${APP_URL}/?mp=${msg}${de}` } });
   const { data: st } = await sb.from('mp_oauth_state').select('user_id').eq('state', state).maybeSingle();
   if (!st) return redir('erro');
   const r = await fetch('https://api.mercadopago.com/oauth/token', {
@@ -208,6 +210,39 @@ async function webhook(req: Request, body: any) {
   return json({ ok: true });
 }
 
+// ── RECEBIMENTOS: o que entrou na conta do MP da pessoa (Financeiro, só LEITURA) ──
+// Nunca devolve token nem e-mail. 'recebido' = ela é quem recebeu (não quem pagou).
+// 'por_operacao' serve pro teste: ver se Pix por chave aparece aqui ou só no relatório.
+async function recebimentos(req: Request, body: any = {}) {
+  const uid = await uidDoReq(req);
+  if (!uid) return json({ error: 'Faça login primeiro' }, 401);
+  const { data: conta } = await sb.from('mp_contas').select('mp_user_id').eq('user_id', uid).maybeSingle();
+  if (!conta) return json({ connected: false });
+  const token = await tokenDoCriador(uid);
+  if (!token) return json({ connected: false });
+  const dias = Math.min(90, Math.max(1, Number(body?.dias) || 30));
+  const q = `/v1/payments/search?sort=date_created&criteria=desc&range=date_created&begin_date=NOW-${dias}DAYS&end_date=NOW&limit=100`;
+  const { ok, data } = await mp(q, {}, token);
+  if (!ok) return json({ connected: true, error: data?.message || 'O Mercado Pago não respondeu' }, 502);
+  const meu = String(conta.mp_user_id || '');
+  const por_operacao: Record<string, number> = {};
+  const itens = (data?.results || []).map((p: any) => {
+    const op = String(p.operation_type || '');
+    por_operacao[op] = (por_operacao[op] || 0) + 1;
+    const pixPagador = p.point_of_interaction?.transaction_data?.bank_info?.payer?.long_name;
+    const quem = [p.payer?.first_name, p.payer?.last_name].filter(Boolean).join(' ') || pixPagador || '';
+    return {
+      id: String(p.id), data: p.date_approved || p.date_created, status: p.status,
+      valor: Number(p.transaction_amount) || 0,
+      liquido: Number(p.transaction_details?.net_received_amount) || 0,
+      metodo: p.payment_type_id || '', operacao: op,
+      descricao: String(p.description || '').slice(0, 120), quem: String(quem).slice(0, 80),
+      recebido: meu ? String(p.collector_id || '') === meu : true,
+    };
+  });
+  return json({ connected: true, dias, total: data?.paging?.total ?? itens.length, por_operacao, itens });
+}
+
 async function _marcarPago(paymentId: string) {
   await sb.from('rifa_pagamentos').update({ status: 'approved', pago_em: new Date().toISOString() }).eq('payment_id', paymentId);
   await sb.from('rifa_numeros').update({ pago: true }).eq('payment_id', paymentId);
@@ -227,7 +262,8 @@ Deno.serve(async (req) => {
   if (req.method === 'POST') { try { body = await req.json(); } catch { body = {}; } }
   const act = action || body.action || '';
   try {
-    if (act === 'oauth_start') return await oauthStart(req);
+    if (act === 'oauth_start') return await oauthStart(req, body);
+    if (act === 'recebimentos') return await recebimentos(req, body);
     if (act === 'criar') return await criar(body);
     if (act === 'status') return await status(url.searchParams.get('payment_id') || body.payment_id);
     if (act === 'webhook') return await webhook(req, body);

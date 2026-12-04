@@ -243,10 +243,20 @@ export async function renderHome(app) {
 
   // Retorno do OAuth do Mercado Pago (Rifa) → avisa e reabre o hub.
   try {
-    const mp = new URLSearchParams(location.search).get('mp');
+    const qs = new URLSearchParams(location.search);
+    const mp = qs.get('mp');
+    // de=fin: a conexão começou no Financeiro → volta pra tela do Mercado Pago de lá
+    const deFin = qs.get('de') === 'fin';
     if (mp) {
       history.replaceState(null, '', location.pathname + location.hash);
-      if (mp === 'ok') { showToast('✅ Mercado Pago conectado!', 'success'); setTimeout(abrirRifas, 400); }
+      if (mp === 'ok' && deFin) {
+        showToast('✅ Mercado Pago conectado!', 'success');
+        setTimeout(async () => {
+          (await import('./tela-financeiro.js')).abrirFinanceiroTela();
+          (await import('../mp-conexao.js')).abrirMercadoPago();
+        }, 400);
+      }
+      else if (mp === 'ok') { showToast('✅ Mercado Pago conectado!', 'success'); setTimeout(abrirRifas, 400); }
       else showToast('Não deu pra conectar o Mercado Pago. Tente de novo.', 'error');
     }
   } catch {}
