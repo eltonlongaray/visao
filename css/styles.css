@@ -9963,3 +9963,42 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 .mp-cofre { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--border); }
 .mp-nota-top { margin: 0 0 6px; }
 .mp-sub { margin: 4px 2px 0; }
+
+/* Mercado Pago: meses, marca de renda, cofrinhos de conta, desconectar (04/12) */
+.mp-meses { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 6px; }
+.mp-meses b { font-size: 15px; }
+.mp-mes-btn { width: 40px; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; }
+.mp-mes-btn:disabled { opacity: .3; cursor: default; }
+.mp-item { flex-direction: column; align-items: stretch; }
+.mp-item-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mp-marca { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.mp-marca select { flex: 1; min-width: 0; padding: 7px 9px; font-size: 14px; }
+.mp-cofre-grupo { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-top: 8px; padding-top: 6px; }
+.mp-cofre-grupo small { font-weight: 400; }
+.mp-desc-btn { width: 100%; margin-top: 8px; padding: 13px; border-radius: 12px; border: 1px solid #ef4444; background: transparent; color: #ef4444; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+
+/* 💰 Entradas (entradas-ui.js) — tela cheia, reaproveita finp-* do Profissional e rx-* do Raio-X */
+#ent-ov { padding: 0; place-items: stretch; }
+#ent-ov .ag-modal { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+#ent-ov .ag-corpo { height: 100vh; height: 100dvh; max-height: 100dvh; }
+#ent-ov .ag-scroll { max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
+#ent-ov .finp-nav { margin: 0; }
+.ent-tipo { margin: 0; }
+.ent-add { width: 100%; }
+.ent-carregando { opacity: .5; }
+.ent-conf { background: var(--card); border: 1px solid var(--border); border-left: 4px solid #f59e0b; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ent-conf-tit { font-weight: 700; font-size: 14px; }
+.ent-conf-item { border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.ent-conf-item select { width: 100%; }
+.ent-form { background: var(--card); border: 1px solid var(--border); border-left: 4px solid #34d399; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ent-form-tit { font-weight: 700; font-size: 14px; }
+.ent-form select, .ent-form .rx-nome { width: 100%; }
+.ent-form .ent-data { width: auto; flex: 0 0 150px; }
+.ent-form .rx-linha .btn-primary, .ent-form .rx-linha .btn-secondary { flex: 1; margin: 0; }
+.ent-origens { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+.ent-origens label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+#ent-ov .finp-item { position: relative; }
+#ent-ov .finp-item .rx-x { flex: none; }
+
+/* coluna rolável: os cards não podem encolher (finp-fonte tem overflow hidden) */
+#ent-ov .ag-scroll > *, #mp-ov .ag-scroll > * { flex-shrink: 0; }

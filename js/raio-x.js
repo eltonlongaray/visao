@@ -141,7 +141,7 @@ function _desenhar() {
   box.innerHTML = `
     <div class="rx-intro">Bota aqui <b>tudo</b> o que você ganha e gasta num mês, até as dívidas. Assim você vê de cara se gasta mais do que ganha e quanto precisa pra sobrar pros seus objetivos.<br><small>É uma estimativa: conforme você registrar os gastos do dia a dia, o Falcon ajusta com o valor real.</small></div>
     <div id="rx-resultado">${_resultadoHtml()}</div>
-    ${_secao('rendas', '💵 O que você ganha', 'Salário, o que o negócio te paga, bicos… Coloque do jeito que você recebe.', '＋ Outra renda')}
+    ${_secao('rendas', '💵 O que você ganha', 'A média de cada renda: salário, o que o negócio te paga, bicos… do jeito que você recebe. O que entra de verdade você vê em 💰 Entradas.', '＋ Outra renda')}
     ${_secao('fixos', '🏠 Contas fixas', 'O que vem todo mês: aluguel, luz, internet, escola, plano de saúde…', '＋ Outra conta fixa')}
     ${_secao('variaveis', '🛒 Gastos que variam', 'Uma média por mês. Se não sabe, chuta: dá pra ajustar depois.', '＋ Outro gasto')}
     ${_secao('dividas', '💳 Dívidas e parcelas', 'Cartão parcelado, empréstimo, financiamento… quanto paga por mês e quantas parcelas faltam.', '＋ Dívida ou parcela')}

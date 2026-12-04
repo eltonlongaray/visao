@@ -220,10 +220,28 @@ async function recebimentos(req: Request, body: any = {}) {
   if (!conta) return json({ connected: false });
   const token = await tokenDoCriador(uid);
   if (!token) return json({ connected: false });
+  // body.mes = 'AAAA-MM' (mês inteiro, horário de Brasília); sem mês = últimos N dias
   const dias = Math.min(90, Math.max(1, Number(body?.dias) || 30));
-  const q = `/v1/payments/search?sort=date_created&criteria=desc&range=date_created&begin_date=NOW-${dias}DAYS&end_date=NOW&limit=100`;
-  const { ok, data } = await mp(q, {}, token);
-  if (!ok) return json({ connected: true, error: data?.message || 'O Mercado Pago não respondeu' }, 502);
+  const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(body?.mes || '')) ? String(body.mes) : '';
+  let periodo = `begin_date=NOW-${dias}DAYS&end_date=NOW`;
+  if (mes) {
+    const [y, m] = mes.split('-').map(Number);
+    const ult = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    periodo = `begin_date=${encodeURIComponent(`${mes}-01T00:00:00.000-03:00`)}&end_date=${encodeURIComponent(`${mes}-${String(ult).padStart(2, '0')}T23:59:59.999-03:00`)}`;
+  }
+  // Até 500 movimentos no período (5 páginas de 100)
+  const results: any[] = [];
+  let total = 0;
+  for (let offset = 0; offset < 500; offset += 100) {
+    const q = `/v1/payments/search?sort=date_created&criteria=desc&range=date_created&${periodo}&limit=100&offset=${offset}`;
+    const { ok, data: pg } = await mp(q, {}, token);
+    if (!ok) { if (!results.length) return json({ connected: true, error: pg?.message || 'O Mercado Pago não respondeu' }, 502); break; }
+    const r = pg?.results || [];
+    results.push(...r);
+    total = Number(pg?.paging?.total) || results.length;
+    if (r.length < 100 || results.length >= total) break;
+  }
+  const data = { results, paging: { total } };
   const meu = String(conta.mp_user_id || '');
   const por_operacao: Record<string, number> = {};
   // tipo (testado na conta do Elton, 04/12):
@@ -257,7 +275,7 @@ async function recebimentos(req: Request, body: any = {}) {
       recebido: tipo === 'entrada',
     };
   });
-  return json({ connected: true, dias, total: data?.paging?.total ?? itens.length, por_operacao, itens });
+  return json({ connected: true, dias, mes, total: data?.paging?.total ?? itens.length, por_operacao, itens });
 }
 
 async function _marcarPago(paymentId: string) {

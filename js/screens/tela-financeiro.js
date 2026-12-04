@@ -46,6 +46,10 @@ function corpo() {
       <span class="fr-hub-tx"><b>Raio-X do mês</b><small>Tudo o que você ganha e gasta, até as dívidas: veja se sobra, se empata ou se falta</small></span>
       <span class="fr-hub-tag">COMECE AQUI</span>
     </button>
+    <button class="fr-hubcard" data-fin-entradas type="button">
+      <span class="fr-hub-ic">💰</span>
+      <span class="fr-hub-tx"><b>Entradas</b><small>Tudo o que entrou, por fonte de renda, na semana ou no mês</small></span>
+    </button>
     <button class="fr-hubcard" data-fin-mp type="button">
       <span class="fr-hub-ic">🔗</span>
       <span class="fr-hub-tx"><b>Mercado Pago</b><small>Conecte sua conta e veja tudo o que entra, num lugar só</small></span>
@@ -87,6 +91,7 @@ export function abrirFinanceiroTela() {
   prof();
   ov.querySelector('#fin-corpo').addEventListener('click', (e) => {
     if (e.target.closest('[data-fin-raiox]')) { import('../raio-x.js').then(m => m.abrirRaioX()).catch(er => showToast(er.message, 'error')); return; }
+    if (e.target.closest('[data-fin-entradas]')) { import('../entradas-ui.js').then(m => m.abrirEntradas()).catch(er => showToast(er.message, 'error')); return; }
     if (e.target.closest('[data-fin-mp]')) { import('../mp-conexao.js').then(m => m.abrirMercadoPago()).catch(er => showToast(er.message, 'error')); return; }
     const c = e.target.closest('[data-fin-card]');
     if (c) showToast(`${c.dataset.finCard} está em desenvolvimento. Em breve! 🦅`, 'info');
