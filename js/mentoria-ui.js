@@ -260,6 +260,13 @@ function _respostasDe(l, form, aberta) {
 // ═══════════════════════════════════════════════════════════════
 // BLOCO 6: 🎓 ALUNAS (turma, pagamento e presença por aula)
 // ═══════════════════════════════════════════════════════════════
+// (04/12, Élton) Cada aluna é um botão retrátil: começa fechada, abre ao tocar no nome
+const _alunaAberta = new Set();
+function _resumoAluna(l) {
+  const r = l.permuta ? resumoPermuta(l.permuta) : null;
+  if (r) return r.quitada ? '🔁 Permuta quitada' : `🔁 ${r.feitas} de ${r.precisa}${r.atrasadas ? ` · ⚠️ ${r.atrasadas} atrasada${r.atrasadas === 1 ? '' : 's'}` : ''}`;
+  return `Pagou em ${_data(l.pago_em)}${l.pago_valor != null ? ` · ${_brl(Number(l.pago_valor))}` : ''}`;
+}
 function _alunas(alunas) {
   if (!alunas.length) return '<div class="ag-vazio">Quando alguém pagar, marque “✅ Pagou” em Inscritas e ela aparece aqui.</div>';
   const vagas = _M?.oferta?.vagas || 0, aulas = _M?.oferta?.aulas || [];
@@ -269,9 +276,11 @@ function _alunas(alunas) {
   return turmas.map(t => `
     <div class="mt-sub">Turma ${t} <small>${ordem.filter(l => turmaDe(l) === t).length}${vagas ? ` de ${vagas}` : ''} vagas</small></div>
     ${ordem.filter(l => turmaDe(l) === t).map(l => `
-      <div class="mt-aluna" data-id="${l.id}">
-        <div class="mt-aluna-top"><b>${_esc(l.nome || 'Sem nome')}</b>
-          ${_wa(l.contato || l.digitos) ? `<a class="mt-zap-mini" href="${_wa(l.contato || l.digitos)}" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>` : ''}</div>
+      <div class="mt-aluna${_alunaAberta.has(l.id) ? ' aberta' : ''}" data-id="${l.id}">
+        <div class="mt-aluna-top"><button class="mt-aluna-tog" data-aluna-tog type="button" aria-expanded="${_alunaAberta.has(l.id)}"><b>${_esc(l.nome || 'Sem nome')}</b><small>${_resumoAluna(l)}</small></button>
+          ${_wa(l.contato || l.digitos) ? `<a class="mt-zap-mini" href="${_wa(l.contato || l.digitos)}" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>` : ''}
+          <span class="ag-bloco-seta" aria-hidden="true">${_alunaAberta.has(l.id) ? '▴' : '▾'}</span></div>
+        ${_alunaAberta.has(l.id) ? `<div class="mt-aluna-corpo">
         <div class="mt-pessoa-sub">Pagou em ${_data(l.pago_em)}${l.pago_valor != null ? ` · <b>${_brl(Number(l.pago_valor))}</b>` : ''}${l.pago_forma ? ` · ${_esc(_formaTxt(l))}` : ''}
           ${l.permuta ? '' : `<button class="mt-link-mini" data-pagto type="button">${l.pago_valor != null ? 'Editar pagamento' : 'Lançar valor'}</button>`}
           ${l.permuta ? '' : '<button class="mt-link-mini" data-perm-ed type="button">🔁 Paga em permuta</button>'}
@@ -279,6 +288,7 @@ function _alunas(alunas) {
         ${_permutaHtml(l)}
         ${aulas.length ? `<div class="mt-presenca">${aulas.map((a, i) => `<button class="mt-aula${l.presenca?.[i + 1] ? ' on' : ''}" data-aula="${i + 1}" type="button" title="${_esc(a)}">${l.presenca?.[i + 1] ? '✓' : ''} Aula ${i + 1}</button>`).join('')}</div>` : ''}
         <button class="mt-btn-rel" data-relat type="button">📄 Gerar relatório</button>
+        </div>` : ''}
       </div>`).join('')}`).join('');
 }
 
@@ -529,6 +539,11 @@ function ligar(corpo) {
     if (notas) notas.onblur = () => { if ((notas.value || '') !== (l.notas || '')) salvarLead(l.id, { notas: notas.value }).then(() => { l.notas = notas.value; showToast('Anotação salva', 'success'); }).catch(e => showToast(e.message, 'error')); };
   });
 
+  corpo.querySelectorAll('.mt-aluna [data-aluna-tog]').forEach(b => b.onclick = () => {
+    const id = b.closest('.mt-aluna').dataset.id;
+    _alunaAberta.has(id) ? _alunaAberta.delete(id) : _alunaAberta.add(id);
+    desenhar();
+  });
   corpo.querySelectorAll('.mt-aluna [data-pagto]').forEach(b => b.onclick = () => _modalPagamento(_leads.find(x => x.id === b.closest('.mt-aluna').dataset.id)));
   const _alunaDe = b => _leads.find(x => x.id === b.closest('.mt-aluna').dataset.id);
   corpo.querySelectorAll('.mt-aluna [data-perm-ed]').forEach(b => b.onclick = () => _modalPermuta(_alunaDe(b)));
