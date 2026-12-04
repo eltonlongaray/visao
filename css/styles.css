@@ -9852,3 +9852,35 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 .fin-add-grande { width: 100%; background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 800; cursor: pointer; font-family: inherit; }
 .fi-sess { border-top: 0; padding-top: 0; }
 .dp-box { border-left: 0; background: none; padding: 0; }
+
+
+/* ═══ 🎯 Gestão de Leads (04/12): hub, Lista | Funil e o sininho ═══ */
+.lg-hub { margin-top: 4px; }
+.lg-modos { display: flex; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin: 2px 0 12px; position: sticky; top: 0; z-index: 2; }
+.lg-modo { flex: 1; background: none; border: 0; border-radius: 9px; padding: 10px 6px; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.lg-modo.on { background: var(--accent); color: #fff; }
+.lg-sino { position: relative; flex: none; font-size: 16px; line-height: 1; }
+.lg-sino i { position: absolute; top: -2px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; border: 2px solid var(--card); }
+.lg-sino-hub { font-size: 20px; }
+.ag-cli-row .lg-sino { margin-right: 6px; }
+.lg-funil { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; padding-bottom: 6px; scrollbar-width: none; }
+.lg-funil::-webkit-scrollbar { display: none; }
+.lg-col { flex: 0 0 84%; scroll-snap-align: start; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 900px) { .lg-funil { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; } .lg-col { flex: none; } }
+.lg-col-tit { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: var(--text); padding: 6px 2px; }
+.lg-col-n { font-size: 12px; font-weight: 700; color: var(--muted); }
+.lg-card { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--accent-2); border-radius: 12px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.lg-col-lead .lg-card { border-left-color: #64748b; }
+.lg-col-negociando .lg-card { border-left-color: #f59e0b; }
+.lg-col-cliente .lg-card { border-left-color: #16a34a; }
+.lg-col-posvenda .lg-card { border-left-color: var(--accent-2); }
+.lg-card-top { display: flex; align-items: center; gap: 8px; }
+.lg-card-top b { flex: 1; min-width: 0; color: var(--text); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-card-sub { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.lg-acao { margin-top: 4px; border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.lg-acao-txt { font-size: 13.5px; font-weight: 700; color: var(--text); }
+.lg-acao-bts { display: flex; gap: 6px; }
+.lg-acao-zap, .lg-acao-ok { flex: 1; text-align: center; text-decoration: none; border-radius: 9px; padding: 8px 6px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.lg-acao-zap { background: #16a34a; color: #fff; border: 0; }
+.lg-acao-ok { background: none; color: var(--text); border: 1px solid var(--border); flex: 0 0 auto; padding: 8px 12px; }
+.lg-vazio { color: var(--muted); font-size: 13px; padding: 14px 4px; text-align: center; border: 1px dashed var(--border); border-radius: 12px; }

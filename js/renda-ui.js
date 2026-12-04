@@ -63,7 +63,7 @@ function _sub(f) {
     const l = _clientes.filter(c => c.fonte_id === f.id);
     return l.length ? `${l.length} ${l.length === 1 ? 'cliente' : 'clientes'}` : 'Nenhum cliente ainda';
   }
-  if (f.tipo === 'atendimentos') { const sv = _servicosDa(f); return sv.length ? `Agenda: ${sv.map(x => x.nome).join(', ')}` : 'Clientes da Agenda Online, ficha e financeiro'; }
+  if (f.tipo === 'atendimentos') { const sv = _servicosDa(f); return sv.length ? `Agenda: ${sv.map(x => x.nome).join(', ')}` : 'Clientes, funil, financeiro e campanhas'; }
   return 'Inscritas, alunas e formulários';
 }
 
@@ -120,7 +120,7 @@ export async function abrirAtendimentos() {
   // Já tem serviço da agenda ligado a alguma fonte: só mostra as Fontes de renda
   if (!f && _servAg.some(x => x.fonteId && _fontes.some(y => y.id === x.fonteId))) return;
   if (!f && _fontes.length) {
-    try { f = await R.criarFonte({ nome: 'Atendimentos', icone: '💆', tipo: 'atendimentos' }, _fontes); _fontes.push(f); _repintar(); }
+    try { f = await R.criarFonte({ nome: 'Gestão de Leads', icone: '🎯', tipo: 'atendimentos' }, _fontes); _fontes.push(f); _repintar(); }
     catch (e) { console.warn('[renda] Atendimentos:', e.message); f = null; }
   }
   if (f) return abrirFonte(f.id);

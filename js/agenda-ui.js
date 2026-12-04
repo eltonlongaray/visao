@@ -19,6 +19,8 @@ import { PROTOCOLOS, ACOMPS, acompDoServico, fichaDoServico, FICHAS_NOMES } from
 import { carregarFinanceiro, perfilFinanceiroHtml, wirePerfilFinanceiro, aoFinalizarAtendimento, abrirFinanceiro, abrirCampanhas, abrirProdutos, custoServico, salvarCustos, finCfg } from './financeiro-ui.js';
 import { temDirect, abrirResponderInstagram, clientesDoInstagram } from './direct-instagram.js';
 import { precoAtual, promoAtiva, dataCurta } from './promo.js';
+import * as LF from './leads-funil.js';
+import { interesseDe } from './financeiro-ui.js';
 import { carregarFichas, secaoFichaHtml, wireSecaoFicha, perfilFichaHtml, wirePerfilFicha, statusFichaClienteHtml, oferecerFichaAposAgendar } from './ficha-ui.js';
 
 const DOWS = [
@@ -32,7 +34,17 @@ let _ocupados = new Map();   // intervalos ocupados por dia (agendamentos + comp
 let _triagens = [];          // triagens (/triagem/<slug>) — quem só fez a triagem também é cliente
 // (27/11) Clientes num lugar só (Élton): a Agenda Online fica só com os HORÁRIOS; clientes, ficha e
 // financeiro abrem pelas Fontes de renda › 💆 Atendimentos. Mesma tela, modo 'clientes'.
-let _modo = 'agenda', _tituloClientes = '💆 Atendimentos';
+let _modo = 'agenda', _tituloClientes = '🎯 Gestão de Leads';
+// (04/12, Élton) Gestão de Leads: os cards abrem telas inteiras por cima (_sub), com o voltar do celular.
+// 👥 Clientes tem duas vistas no topo: 📋 Lista (fichas, tratamentos, histórico) e 🧭 Funil (ações por etapa).
+let _sub = null, _fecharSub = null;
+let _vistaCli = (() => { try { return localStorage.getItem('falcon_leads_vista') || 'funil'; } catch { return 'funil'; } })();
+const _feitasLocal = () => { try { return JSON.parse(localStorage.getItem('falcon_leads_feitas') || '{}'); } catch { return {}; } };
+const _optsFunil = () => ({
+  feitas: { ..._feitasLocal(), ...(_cfg?.crm?.feitas || {}) },
+  interesseDe: c => { try { return interesseDe(c, _cfg?.servicos || []).itens.map(i => i.nome); } catch { return []; } },
+  waLink: _waLink,
+});
 // Cada serviço diz de qual fonte de renda é (servico.fonteId). No modo 'clientes' aberto por uma
 // fonte, a lista mostra só quem marcou serviço daquela fonte; a fonte "padrão" também pega quem
 // marcou serviço sem fonte (ou só fez a triagem). (Élton, 27/11: "cada horário escolhe a fonte")
@@ -292,8 +304,8 @@ function _clientesHtml() {
     <div class="ag-cli-lista" id="ag-cli-lista">
       ${cs.map(c => `<button class="ag-cli-row" data-cli-open="${_esc(c.key)}" data-nome="${_esc((c.nome || '').toLowerCase())}" type="button">
         <div class="ag-cli-row-info"><b>${_esc(c.nome)}</b>
-          <small>${(() => { const e = _etapa(c); return e.txt ? `${e.ic} ${e.txt} · ` : ''; })()}${c.ags.length} atend.${c.contato ? '' : ' · <span class="ag-sem-zap">sem WhatsApp</span>'}${_TRIAGEM_ZAP[_cfg?.slug] ? ((c.triagens || []).length ? ' · 📝 triagem ✅' : ' · 📝 sem triagem') : ''}${statusFichaClienteHtml(_cfg, c)}</small></div>
-        <span class="ag-cli-row-ch">›</span>
+          <small>${_modo === 'clientes' ? (() => { const k = LF.colunaDe(c); const col = LF.COLUNAS.find(x => x.k === k); return `${col.ic} ${col.nome} · `; })() : (() => { const e = _etapa(c); return e.txt ? `${e.ic} ${e.txt} · ` : ''; })()}${c.ags.length} atend.${c.contato ? '' : ' · <span class="ag-sem-zap">sem WhatsApp</span>'}${_TRIAGEM_ZAP[_cfg?.slug] ? ((c.triagens || []).length ? ' · 📝 triagem ✅' : ' · 📝 sem triagem') : ''}${statusFichaClienteHtml(_cfg, c)}</small></div>
+        ${_modo === 'clientes' && LF.acaoDe(c, { ..._optsFunil(), interesse: _optsFunil().interesseDe(c) }) ? '<span class="lg-sino" aria-label="Tem ação pendente">🔔<i></i></span>' : ''}<span class="ag-cli-row-ch">›</span>
       </button>`).join('')}
       <div class="ag-cli-vazio-busca" id="ag-cli-nada" hidden>Nenhum cliente com esse nome.</div>
     </div>`;
@@ -542,6 +554,7 @@ export async function abrirAgenda(opts) {
   if (_modo === 'clientes' && opts?.titulo) _tituloClientes = opts.titulo;
   _fonteFiltro = _modo === 'clientes' ? (opts?.fonteId || null) : null;
   _fontePadrao = opts?.padrao !== false;
+  _sub = null; _fecharSub = null;
   _diaSel = new Date().getDay(); // começa no dia de hoje
   _semanaOffset = 0;             // começa na semana atual (padrão)
   const ov = document.createElement('div');
@@ -602,7 +615,7 @@ function desenhar() {
   corpo.innerHTML = `
     <div class="ag-header">
       <button class="fr-voltar" id="ag-back" type="button" aria-label="Voltar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg></button>
-      <div class="ag-title">${_modo === 'clientes' ? _esc(_tituloClientes) : '📅 Agenda Online'}</div>
+      <div class="ag-title">${_modo === 'clientes' ? (_sub === 'clientes' ? '👥 Clientes' : _sub === 'ficha' ? '📋 Ficha de atendimento' : _esc(_tituloClientes)) : '📅 Agenda Online'}</div>
     </div>
     <div class="ag-scroll">
       ${_modo === 'clientes' ? _corpoClientes(clientesHtml) : `${_bloco('dados', '⚙️ Dados da agenda', `
@@ -677,7 +690,7 @@ function desenhar() {
 
       ${_bloco('proximos', '📅 Próximos atendimentos', `<div class="ag-lista">${_proximosHtml()}</div>`, `<span class="ag-tit-qtd">${_ags.length}</span>`)}
 
-      <section class="ag-bloco ag-bloco-link"><button class="ag-bloco-tit ag-link-tit" id="ag-ir-clientes" type="button"><span>👥 Clientes</span><span class="ag-tit-qtd">em Fontes de renda</span><span class="ag-bloco-seta">›</span></button></section>`}
+      <section class="ag-bloco ag-bloco-link"><button class="ag-bloco-tit ag-link-tit" id="ag-ir-clientes" type="button"><span>👥 Clientes</span><span class="ag-tit-qtd">em Negócios</span><span class="ag-bloco-seta">›</span></button></section>`}
     </div>
     ${_modo === 'clientes' ? '' : `<div class="ag-rodape">
       <button class="btn-primary" id="ag-salvar" type="button">Salvar</button>
@@ -693,20 +706,45 @@ function desenhar() {
 
 // Modo 'clientes' (Fontes de renda › Atendimentos): ficha + clientes, os dois abertos.
 function _corpoClientes(clientesHtml) {
-  _blocosAbertos.ficha = _blocosAbertos.ficha ?? false; _blocosAbertos.clientes = true;
-  return `${_bloco('clientes', '👥 Clientes', `
+  if (_sub === 'clientes') return _telaClientes(clientesHtml);
+  if (_sub === 'ficha') return secaoFichaHtml(_cfg, _clientes());
+  const cs = _clientesVis(), pend = LF.contarPendentes(cs, _optsFunil());
+  const card = (attr, ic, tit, sub, tag = '') => `<button class="fr-hubcard" ${attr} type="button"><span class="fr-hub-ic">${ic}</span><span class="fr-hub-tx"><b>${tit}</b><small>${sub}</small></span>${tag}</button>`;
+  return `<div class="mt-hub lg-hub">
+    ${card('data-lg-sub="clientes"', '👥', 'Clientes', `${cs.length === 1 ? '1 cliente' : cs.length + ' clientes'}${pend ? ` · 🔔 ${pend} pra fazer` : ''} · lista e funil`, pend ? '<span class="lg-sino lg-sino-hub" aria-label="Tem ação pendente">🔔<i></i></span>' : '')}
+    ${card('id="ag-fin"', '💰', 'Financeiro', 'Vendas, custos e lucro do mês')}
+    ${card('id="ag-camp"', '📣', 'Campanhas', 'Dos anúncios até quem pagou')}
+    ${card('id="ag-prod"', '🧴', 'Produtos', 'O que você vende além dos atendimentos')}
+    ${card('id="ag-cup"', '🎟️', 'Cupons', 'Descontos e cortesias')}
+    ${card('id="ag-pres"', '🎁', 'Cartão-presente', 'Uma sessão de presente pra alguém')}
+    ${temDirect(_cfg) ? card('id="ag-direct"', '💬', 'Responder no Instagram', 'Respostas prontas pro Direct') : ''}
+    ${card('data-lg-sub="ficha"', '📋', 'Ficha de atendimento', 'A ficha das suas clientes')}
+  </div>`;
+}
 
-      <div class="fin-topo">
-        <button class="fin-topo-btn" id="ag-fin" type="button">💰 Financeiro</button>
-        ${temDirect(_cfg) ? '<button class="fin-topo-btn" id="ag-direct" type="button">💬 Responder no Instagram</button>' : ''}
-        <button class="fin-topo-btn" id="ag-camp" type="button">📣 Campanhas</button>
-        <button class="fin-topo-btn" id="ag-prod" type="button">🧴 Produtos</button>
-        <button class="fin-topo-btn" id="ag-cup" type="button">🎟️ Cupons</button>
-        <button class="fin-topo-btn" id="ag-pres" type="button">🎁 Cartão presente</button>
-      </div>
-      <div class="ag-lista">${clientesHtml}</div>`, `<span class="ag-tit-qtd">${(() => { const n = _clientesVis().length; return n === 1 ? '1 cliente' : n + ' clientes'; })()}</span>`)}
-
-      ${_bloco('ficha', '📋 Ficha de atendimento', secaoFichaHtml(_cfg, _clientes()))}`;
+// 👥 Clientes em tela inteira: 📋 Lista | 🧭 Funil no topo
+function _telaClientes(clientesHtml) {
+  return `<div class="lg-modos" role="tablist">
+      <button class="lg-modo${_vistaCli === 'lista' ? ' on' : ''}" data-vista="lista" role="tab" aria-selected="${_vistaCli === 'lista'}" type="button">📋 Lista</button>
+      <button class="lg-modo${_vistaCli === 'funil' ? ' on' : ''}" data-vista="funil" role="tab" aria-selected="${_vistaCli === 'funil'}" type="button">🧭 Funil</button>
+    </div>
+    ${_vistaCli === 'funil' ? LF.funilHtml(_clientesVis(), _optsFunil()) : `<div class="ag-lista">${clientesHtml}</div>`}`;
+}
+function _abrirSub(s) {
+  _sub = s;
+  _fecharSub = trapModalBack(() => { _sub = null; _fecharSub = null; desenhar(); });
+  desenhar();
+  document.querySelector('#agenda-ov .ag-scroll')?.scrollTo(0, 0);
+}
+// ✓ Feito numa ação do funil: grava no agenda_config.crm (e no aparelho, de reserva)
+async function _marcarFeita(k) {
+  const feitas = { ..._optsFunil().feitas, [k]: _hojeISO() };
+  const lim = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  for (const [kk, v] of Object.entries(feitas)) if (v < lim) delete feitas[kk];
+  _cfg.crm = { ...(_cfg.crm || {}), feitas };
+  try { localStorage.setItem('falcon_leads_feitas', JSON.stringify(feitas)); } catch { /* sem storage */ }
+  desenhar();
+  try { await salvarAgendaConfig({ crm: _cfg.crm }); } catch (e) { console.warn('[leads] crm:', e.message); }
 }
 
 // Marca no card "Dias que você atende" os dias que têm horário no PADRÃO.
@@ -885,6 +923,14 @@ ${_linkTriagemZap()}`;
   corpo.querySelectorAll('[data-detalhe]').forEach(row => {
     row.addEventListener('click', () => { const a = _todos.find(x => x.id === row.dataset.detalhe); if (a) abrirDetalheAtendimento(a); });
   });
+  // 🎯 Gestão de Leads: cards que abrem tela inteira, Lista | Funil e o ✓ Feito das ações
+  corpo.querySelectorAll('[data-lg-sub]').forEach(b => b.addEventListener('click', () => _abrirSub(b.dataset.lgSub)));
+  corpo.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', () => {
+    _vistaCli = b.dataset.vista; try { localStorage.setItem('falcon_leads_vista', _vistaCli); } catch { /* sem storage */ }
+    desenhar();
+  }));
+  corpo.querySelectorAll('[data-parar]').forEach(x => x.addEventListener('click', e => e.stopPropagation()));
+  corpo.querySelectorAll('[data-acao-feita]').forEach(b => b.addEventListener('click', () => _marcarFeita(b.dataset.acaoFeita)));
   // Clicar num cliente abre o perfil (popup).
   corpo.querySelectorAll('[data-cli-open]').forEach(b => {
     b.addEventListener('click', () => { const c = _clientes().find(x => x.key === b.dataset.cliOpen); if (c) _popupCliente(c); });
