@@ -60,11 +60,19 @@ export async function lerRecebimentos(dias = 30) {
 const METODO = { bank_transfer: '⚡ Pix', account_money: '💙 Saldo MP', credit_card: '💳 Crédito', debit_card: '💳 Débito', ticket: '🧾 Boleto', prepaid_card: '💳 Pré-pago' };
 const STATUS = { approved: '', pending: '⏳ pendente', in_process: '⏳ em análise', rejected: '✖ recusado', cancelled: '✖ cancelado', refunded: '↩ devolvido', charged_back: '↩ contestado' };
 
-export function resumoRecebimentos(itens = []) {
-  const ok = itens.filter(i => i.recebido && i.status === 'approved');
-  const bruto = ok.reduce((t, i) => t + i.valor, 0);
-  const liquido = ok.reduce((t, i) => t + (i.liquido || i.valor), 0);
-  return { qtd: ok.length, bruto, liquido, taxas: Math.max(0, bruto - liquido) };
+// tipo vem da função: 'entrada' (dinheiro novo), 'transferencia' (de outra conta da própria pessoa),
+// 'gasto' (pagou com o saldo do MP), 'cofre' (guardou/resgatou nos cofrinhos — não é renda nem gasto)
+export function resumoMovimentos(itens = []) {
+  const ok = itens.filter(i => i.status === 'approved');
+  const soma = t => ok.filter(i => i.tipo === t).reduce((s, i) => s + i.valor, 0);
+  const cofres = {};
+  ok.filter(i => i.tipo === 'cofre').forEach(i => {
+    const c = cofres[i.cofre || 'Cofrinho'] ||= { guardou: 0, resgatou: 0 };
+    c[i.direcao === 'guardou' ? 'guardou' : 'resgatou'] += i.valor;
+  });
+  const entradas = ok.filter(i => i.tipo === 'entrada');
+  const taxas = entradas.reduce((s, i) => s + Math.max(0, i.valor - (i.liquido || i.valor)), 0);
+  return { entrada: soma('entrada'), transferencia: soma('transferencia'), gasto: soma('gasto'), taxas, cofres };
 }
 
 // === BLOCO 3: TELA ===
@@ -126,24 +134,47 @@ function _telaConectar() {
     </div>`;
 }
 
+const TIPO = {
+  entrada: { rot: '💰 Dinheiro novo', sinal: '+', cls: 'mp-v-mais' },
+  transferencia: { rot: '🔁 De outra conta sua', sinal: '', cls: '' },
+  gasto: { rot: '🛒 Pagou pelo MP', sinal: '−', cls: 'mp-v-menos' },
+};
+
 function _listaHtml(j) {
-  const itens = (j.itens || []).filter(i => i.recebido);
-  const r = resumoRecebimentos(itens);
-  const linhas = itens.map(i => `<div class="mp-item${i.status !== 'approved' ? ' mp-item-off' : ''}">
-      <div class="mp-item-tx"><b>${_esc(i.quem || i.descricao || 'Recebimento')}</b>
-        <small>${_esc(METODO[i.metodo] || i.metodo || '')} · ${_esc(_data(i.data))}${STATUS[i.status] ? ` · ${STATUS[i.status]}` : ''}</small></div>
-      <div class="mp-item-v">${brl(i.valor)}${i.liquido && i.liquido < i.valor ? `<small>caiu ${brl(i.liquido)}</small>` : ''}</div>
-    </div>`).join('');
+  const itens = j.itens || [];
+  const r = resumoMovimentos(itens);
+  const linhas = itens.filter(i => i.tipo !== 'cofre').map(i => {
+    const t = TIPO[i.tipo] || TIPO.gasto;
+    const nome = i.tipo === 'entrada' ? (i.quem || i.descricao || 'Recebimento')
+      : i.tipo === 'transferencia' ? 'Veio de outra conta sua'
+      : (i.descricao || 'Pagamento');
+    return `<div class="mp-item${i.status !== 'approved' ? ' mp-item-off' : ''}">
+      <div class="mp-item-tx"><b>${_esc(nome)}</b>
+        <small>${t.rot} · ${_esc(METODO[i.metodo] || '')} · ${_esc(_data(i.data))}${STATUS[i.status] ? ` · ${STATUS[i.status]}` : ''}</small></div>
+      <div class="mp-item-v ${t.cls}">${t.sinal}${brl(i.valor)}${i.tipo === 'entrada' && i.liquido && i.liquido < i.valor ? `<small>caiu ${brl(i.liquido)}</small>` : ''}</div>
+    </div>`;
+  }).join('');
+  const cofres = Object.entries(r.cofres).sort((a, b) => (b[1].guardou - b[1].resgatou) - (a[1].guardou - a[1].resgatou));
+  const cofresHtml = cofres.length ? `<div class="mp-res">
+      <div class="mp-res-tit">🐷 Seus cofrinhos no Mercado Pago</div>
+      <small class="mp-nota mp-nota-top">Guardar e resgatar não é ganho nem gasto: é o seu dinheiro mudando de lugar.</small>
+      ${cofres.map(([nome, c]) => { const liq = c.guardou - c.resgatou; return `<div class="mp-cofre">
+        <div class="mp-item-tx"><b>${_esc(nome)}</b><small>guardou ${brl(c.guardou)} · resgatou ${brl(c.resgatou)}</small></div>
+        <div class="mp-item-v ${liq >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${liq >= 0 ? '+' : '−'}${brl(Math.abs(liq))}</div>
+      </div>`; }).join('')}
+    </div>` : '';
   return `<div class="mp-res">
       <div class="mp-res-tit">Últimos ${j.dias || 30} dias</div>
       <div class="rx-nums">
-        <div><small>Entrou</small><b>${brl(r.bruto)}</b></div>
-        <div><small>Taxas</small><b>${brl(r.taxas)}</b></div>
-        <div><small>Caiu na conta</small><b>${brl(r.liquido)}</b></div>
+        <div><small>💰 Dinheiro novo</small><b>${brl(r.entrada)}</b></div>
+        <div><small>🔁 De contas suas</small><b>${brl(r.transferencia)}</b></div>
+        <div><small>🛒 Pagou pelo MP</small><b>${brl(r.gasto)}</b></div>
       </div>
-      <small class="mp-nota">${r.qtd} ${r.qtd === 1 ? 'recebimento' : 'recebimentos'}. Em breve isso vira lançamento automático no seu financeiro.</small>
+      ${r.transferencia ? `<small class="mp-nota">🔁 O que veio de outra conta sua (ex.: Uber que cai no outro banco e você passa pra cá) não conta duas vezes. Em breve você marca se é renda ou só transferência.</small>` : ''}
+      ${r.taxas ? `<small class="mp-nota">Taxas do Mercado Pago nas vendas: ${brl(r.taxas)}.</small>` : ''}
     </div>
-    ${linhas || '<div class="ag-vazio">Nada entrou nos últimos 30 dias.</div>'}
+    ${cofresHtml}
+    ${linhas ? `<div class="mp-res-tit mp-sub">Movimentações</div>${linhas}` : '<div class="ag-vazio">Nada entrou nem saiu nos últimos 30 dias.</div>'}
     <button class="ag-linkbtn danger mp-desc" data-mp-desc type="button">Desconectar Mercado Pago</button>`;
 }
 

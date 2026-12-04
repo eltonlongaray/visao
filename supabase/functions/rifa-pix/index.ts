@@ -226,18 +226,35 @@ async function recebimentos(req: Request, body: any = {}) {
   if (!ok) return json({ connected: true, error: data?.message || 'O Mercado Pago não respondeu' }, 502);
   const meu = String(conta.mp_user_id || '');
   const por_operacao: Record<string, number> = {};
+  // tipo (testado na conta do Elton, 04/12):
+  //  'cofre'         → partition_transfer: guardou/resgatou nos cofrinhos do MP (NÃO é renda nem gasto)
+  //  'transferencia' → Pix vindo de OUTRA conta da própria pessoa (is_same_bank_account_owner)
+  //  'entrada'       → dinheiro novo que outra pessoa mandou
+  //  'gasto'         → ela pagou alguém com o saldo do MP
   const itens = (data?.results || []).map((p: any) => {
     const op = String(p.operation_type || '');
     por_operacao[op] = (por_operacao[op] || 0) + 1;
-    const pixPagador = p.point_of_interaction?.transaction_data?.bank_info?.payer?.long_name;
-    const quem = [p.payer?.first_name, p.payer?.last_name].filter(Boolean).join(' ') || pixPagador || '';
+    const bi = p.point_of_interaction?.transaction_data?.bank_info || {};
+    const ehColetor = meu && String(p.collector_id || p.collector?.id || '') === meu;
+    const ehPagador = meu && (String(p.payer_id || '') === meu || String(p.payer?.id || '') === meu);
+    let tipo = 'gasto', cofre = '', direcao = '';
+    if (op === 'partition_transfer') {
+      tipo = 'cofre';
+      const dest = p.amounts?.collector?.transaction_destination || {};
+      const orig = (p.amounts?.payer?.transaction_source?.partitions || [])[0] || {};
+      if (dest.fund_partition === 'available_for_pots') { direcao = 'guardou'; cofre = dest.subpartition?.name || ''; }
+      else { direcao = 'resgatou'; cofre = orig.subpartition?.name || ''; }
+    } else if (ehColetor && !ehPagador) {
+      tipo = (bi.is_same_bank_account_owner === true || p.additional_info?.bank_info?.is_same_bank_account_owner === true) ? 'transferencia' : 'entrada';
+    }
+    const quem = tipo === 'entrada' ? ([p.payer?.first_name, p.payer?.last_name].filter(Boolean).join(' ') || bi.payer?.long_name || '') : '';
     return {
       id: String(p.id), data: p.date_approved || p.date_created, status: p.status,
       valor: Number(p.transaction_amount) || 0,
       liquido: Number(p.transaction_details?.net_received_amount) || 0,
-      metodo: p.payment_type_id || '', operacao: op,
+      metodo: p.payment_type_id || '', operacao: op, tipo, cofre: String(cofre).slice(0, 60), direcao,
       descricao: String(p.description || '').slice(0, 120), quem: String(quem).slice(0, 80),
-      recebido: meu ? String(p.collector_id || '') === meu : true,
+      recebido: tipo === 'entrada',
     };
   });
   return json({ connected: true, dias, total: data?.paging?.total ?? itens.length, por_operacao, itens });
