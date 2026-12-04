@@ -24,7 +24,7 @@ let aba = 'pessoal';   // 'pessoal' | 'profissional'
 const CARDS = {
   pessoal: [
     ['💵', 'Pró-labore e despesas', 'A soma dos pró-labores de cada fonte de renda e suas despesas pessoais'],
-    ['🛟', 'Reserva financeira', 'Monte e acompanhe sua reserva de emergência'],
+    ['🛟', 'Reserva financeira', 'Monte e acompanhe sua reserva financeira'],
     ['✈️', 'Viagem', 'Planeje quanto guardar por mês pra viajar'],
     ['🚗', 'Comprar um carro', 'Planeje a entrada, as parcelas e o prazo'],
     ['🏠', 'Comprar uma casa', 'Planeje a entrada, o financiamento e o prazo'],
@@ -39,7 +39,13 @@ const CARDS = {
 function corpo() {
   // Profissional: receita do mês por fonte de renda (Clientes + Mentoria), 25/11
   if (aba === 'profissional') return '<div id="fin-prof"></div>';
-  return `<div class="fr-hub fin-hub">${CARDS[aba].map(([ic, nome, desc]) => `
+  // (04/12, Élton) F1 da Organização Financeira: o Raio-X vem primeiro (todos os gastos e dívidas)
+  return `<div class="fr-hub fin-hub">
+    <button class="fr-hubcard fin-raiox-card" data-fin-raiox type="button">
+      <span class="fr-hub-ic">🩻</span>
+      <span class="fr-hub-tx"><b>Raio-X do mês</b><small>Tudo o que você ganha e gasta, até as dívidas: veja se sobra, se empata ou se falta</small></span>
+      <span class="fr-hub-tag">COMECE AQUI</span>
+    </button>${CARDS[aba].map(([ic, nome, desc]) => `
     <button class="fr-hubcard" data-fin-card="${nome}" type="button">
       <span class="fr-hub-ic">${ic}</span>
       <span class="fr-hub-tx"><b>${nome}</b><small>${desc}</small></span>
@@ -76,6 +82,7 @@ export function abrirFinanceiroTela() {
   const prof = () => { const box = ov.querySelector('#fin-prof'); if (box) montarProfissional(box); };
   prof();
   ov.querySelector('#fin-corpo').addEventListener('click', (e) => {
+    if (e.target.closest('[data-fin-raiox]')) { import('../raio-x.js').then(m => m.abrirRaioX()).catch(er => showToast(er.message, 'error')); return; }
     const c = e.target.closest('[data-fin-card]');
     if (c) showToast(`${c.dataset.finCard} está em desenvolvimento. Em breve! 🦅`, 'info');
   });
