@@ -621,10 +621,10 @@ function desenhar() {
   corpo.innerHTML = `
     <div class="ag-header">
       <button class="fr-voltar" id="ag-back" type="button" aria-label="Voltar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg></button>
-      <div class="ag-title">${_verServicos() ? '💆 Serviços' : !_verAgenda() ? (_sub === 'clientes' ? '👥 Clientes' : _sub === 'ficha' ? '📋 Ficha de atendimento' : _esc(_tituloClientes)) : '📅 Agenda Online'}</div>
+      <div class="ag-title">${_verServicos() ? '💆 Serviços' : _sub === 'promo' ? '🏷️ Promoção' :!_verAgenda() ? (_sub === 'clientes' ? '👥 Clientes' : _sub === 'ficha' ? '📋 Ficha de atendimento' : _esc(_tituloClientes)) : '📅 Agenda Online'}</div>
     </div>
     <div class="ag-scroll">
-      ${_verServicos() ? _servicosHtml() : !_verAgenda() ? _corpoClientes(clientesHtml) : `${_bloco('dados', '⚙️ Dados da agenda', `
+      ${_verServicos() ? _servicosHtml() : _sub === 'promo' ? `<div data-bloco="promo">${_promoHtml()}</div>` : !_verAgenda() ? _corpoClientes(clientesHtml) : `${_bloco('dados', '⚙️ Dados da agenda', `
       <label class="input-field"><div class="input-field-label">Título (o que o cliente vê)</div>
         <input id="ag-titulo" value="${_esc(_cfg.titulo || '')}" placeholder="Ex: Agende sua sessão"></label>
       <label class="input-field"><div class="input-field-label">📍 Endereço de atendimento <span class="ag-lbl-opt">— aparece pro cliente ao agendar</span></div>
@@ -654,7 +654,7 @@ function desenhar() {
 
       ${_servNaAgenda() ? _bloco('servicos', '💆 Serviços que você oferece', _servicosHtml()) : ''}
 
-      ${_bloco('promo', '🏷️ Promoção', _promoHtml(), promoAtiva(_cfg) ? `<span class="ag-tit-qtd">até ${dataCurta(_cfg.promo.ate)}</span>` : '')}
+      ${_servNaAgenda() ? _bloco('promo', '🏷️ Promoção', _promoHtml(), promoAtiva(_cfg) ? `<span class="ag-tit-qtd">até ${dataCurta(_cfg.promo.ate)}</span>` : '') : ''}
 
       ${_bloco('dias', '📆 Dias e horários', `
       <div class="ag-serv-sub">Dia desligado não aparece pro cliente.</div>
@@ -726,6 +726,7 @@ function _corpoClientes(clientesHtml) {
     ${card('id="ag-prod"', '🧴', 'Produtos', 'O que você vende além dos atendimentos')}
     ${card('data-lg-sub="servicos"', '💆', 'Serviços', 'O que você atende: duração, preço e custo')}
     ${card('id="ag-cup"', '🎟️', 'Cupons', 'Descontos e cortesias')}
+    ${card('data-lg-sub="promo"', '🏷️', 'Promoção', promoAtiva(_cfg) ? `✅ ${_esc(_cfg.promo.nome || 'Valendo')} até ${dataCurta(_cfg.promo.ate)}` : 'Preço especial até uma data (ex.: Black Friday)')}
     ${card('id="ag-pres"', '🎁', 'Cartão-presente', 'Uma sessão de presente pra alguém')}
     ${temDirect(_cfg) ? card('id="ag-direct"', '💬', 'Responder no Instagram', 'Respostas prontas pro Direct') : ''}
     ${card('data-lg-sub="ficha"', '📋', 'Ficha de atendimento', 'A ficha das suas clientes')}
