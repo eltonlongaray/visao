@@ -332,7 +332,7 @@ export async function abrirPresente({ servicos = [], marca = '', linkAgenda = ''
   ov.querySelector('#pr-criar').onclick = async () => {
     const servico = ov.querySelector('#pr-serv').value, para = ov.querySelector('#pr-para').value.trim();
     const de = ov.querySelector('#pr-de').value.trim(), msg = ov.querySelector('#pr-msg').value.trim(), dias = +ov.querySelector('#pr-dias').value;
-    if (!servico) { showToast('Cadastre os serviços na Agenda primeiro', 'error'); return; }
+    if (!servico) { showToast('Cadastre seus serviços primeiro (em 💆 Serviços)', 'error'); return; }
     if (!para) { showToast('Diga pra quem é o presente', 'info'); ov.querySelector('#pr-para').focus(); return; }
     const uid = auth.currentUser?.uid; if (!uid) { showToast('Sessão expirada', 'error'); return; }
     const usados = new Set(existentes.map(x => String(x.codigo).toUpperCase()));

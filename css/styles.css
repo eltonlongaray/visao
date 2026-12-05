@@ -10002,3 +10002,23 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 
 /* coluna rolável: os cards não podem encolher (finp-fonte tem overflow hidden) */
 #ent-ov .ag-scroll > *, #mp-ov .ag-scroll > * { flex-shrink: 0; }
+
+/* === 📣 Anúncios (Google Ads / Meta Ads) — Élton, 05/12/2026 === */
+#anu-ov { padding: 0; place-items: stretch; }
+#anu-ov .ag-modal { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+#anu-ov .ag-corpo { height: 100vh; height: 100dvh; max-height: 100dvh; }
+#anu-ov .ag-scroll { max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+#anu-ov .ag-scroll > * { flex-shrink: 0; }
+#anu-corpo { display: flex; flex-direction: column; gap: 12px; }
+#anu-corpo > *, #anu-res > * { flex-shrink: 0; }
+#anu-res { display: flex; flex-direction: column; gap: 12px; }
+.anu-on { color: #22c55e; font-size: 10px; vertical-align: middle; margin-left: 2px; }
+.anu-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.anu-conta { padding: 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); border-left: 4px solid #8b5cf6; display: flex; flex-direction: column; gap: 8px; }
+.anu-conta .mp-cofre { margin: 0; }
+.anu-conta .anu-nums { margin: 6px 0 8px; }
+.anu-camp .mp-item-v { white-space: nowrap; }
+.anu-aviso { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(245,158,11,.12); border-left: 4px solid #f59e0b; font-size: 14px; }
+.anu-onde { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.anu-onde-l small { font-size: 12px; color: var(--muted); }
+.anu-onde-t { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; margin-bottom: 4px; }

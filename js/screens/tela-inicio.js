@@ -261,6 +261,23 @@ export async function renderHome(app) {
     }
   } catch {}
 
+  // (05/12, Élton) Retorno do Google Ads / Meta Ads (página anuncios.html) → reabre 📣 Anúncios
+  try {
+    const anu = new URLSearchParams(location.search).get('anuncios');
+    if (anu) {
+      history.replaceState(null, '', location.pathname + location.hash);
+      const MSG = {
+        ok: ['✅ Conta de anúncios conectada!', 'success'],
+        verificar: ['Conferindo a conexão…', 'info'],
+        cancelou: ['Conexão cancelada.', 'info'],
+        sem_permissao: ['Faltou marcar a permissão dos anúncios. Tente de novo e deixe a caixinha marcada.', 'error'],
+      };
+      const [txt, tipo] = MSG[anu] || ['Não deu pra conectar os anúncios. Tente de novo.', 'error'];
+      showToast(txt, tipo);
+      setTimeout(async () => { (await import('../anuncios.js')).abrirAnuncios(); }, 400);
+    }
+  } catch {}
+
   // Chegou pelo link de convite de desafio: primeiro o tutorial (se ainda não
   // fez), depois o Pet pede nome e WhatsApp e leva pro grupo. Os avisos da
   // Home ficam pra próxima vez.

@@ -163,7 +163,7 @@ function _escolherTratamento(c, ctx, escolheu, { titulo = 'Qual tratamento?', me
     <div class="fin-pick-tit">${_esc(titulo)}</div>
     <div class="fin-pick-lista">
       ${pacotes.length ? `<div class="fin-pick-grupo">Pacotes que ${_esc((c.nome || 'ela').split(' ')[0])} comprou</div>${pacotes.map(op).join('')}` : ''}
-      <div class="fin-pick-grupo">Serviços</div>${avulsos.map(op).join('') || '<div class="fi-vazio">Cadastre os serviços na Agenda.</div>'}
+      <div class="fin-pick-grupo">Serviços</div>${avulsos.map(op).join('') || '<div class="fi-vazio">Cadastre seus serviços em 💆 Serviços.</div>'}
     </div></div>`;
   document.body.appendChild(fundo);
   fundo.addEventListener('click', e => { if (e.target === fundo) fundo.remove(); });

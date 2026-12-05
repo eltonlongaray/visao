@@ -38,6 +38,12 @@ let _modo = 'agenda', _tituloClientes = '🎯 Gestão de Leads';
 // (04/12, Élton) Gestão de Leads: os cards abrem telas inteiras por cima (_sub), com o voltar do celular.
 // 👥 Clientes tem duas vistas no topo: 📋 Lista (fichas, tratamentos, histórico) e 🧭 Funil (ações por etapa).
 let _sub = null, _fecharSub = null;
+// (05/12, Élton) A Agenda Online também abre DENTRO da Gestão de Leads (_sub = 'agenda'), com o voltar do celular
+const _verAgenda = () => _modo === 'agenda' || _sub === 'agenda';
+// (05/12) 💆 Serviços saiu da Agenda e virou card próprio na Gestão de Leads (abaixo de Produtos).
+// Agenda aberta sozinha (sem Gestão de Leads) continua mostrando os serviços dentro dela.
+const _verServicos = () => _sub === 'servicos';
+const _servNaAgenda = () => _modo === 'agenda';
 let _vistaCli = (() => { try { return localStorage.getItem('falcon_leads_vista') || 'funil'; } catch { return 'funil'; } })();
 const _feitasLocal = () => { try { return JSON.parse(localStorage.getItem('falcon_leads_feitas') || '{}'); } catch { return {}; } };
 const _optsFunil = () => ({
@@ -615,10 +621,10 @@ function desenhar() {
   corpo.innerHTML = `
     <div class="ag-header">
       <button class="fr-voltar" id="ag-back" type="button" aria-label="Voltar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg></button>
-      <div class="ag-title">${_modo === 'clientes' ? (_sub === 'clientes' ? '👥 Clientes' : _sub === 'ficha' ? '📋 Ficha de atendimento' : _esc(_tituloClientes)) : '📅 Agenda Online'}</div>
+      <div class="ag-title">${_verServicos() ? '💆 Serviços' : !_verAgenda() ? (_sub === 'clientes' ? '👥 Clientes' : _sub === 'ficha' ? '📋 Ficha de atendimento' : _esc(_tituloClientes)) : '📅 Agenda Online'}</div>
     </div>
     <div class="ag-scroll">
-      ${_modo === 'clientes' ? _corpoClientes(clientesHtml) : `${_bloco('dados', '⚙️ Dados da agenda', `
+      ${_verServicos() ? _servicosHtml() : !_verAgenda() ? _corpoClientes(clientesHtml) : `${_bloco('dados', '⚙️ Dados da agenda', `
       <label class="input-field"><div class="input-field-label">Título (o que o cliente vê)</div>
         <input id="ag-titulo" value="${_esc(_cfg.titulo || '')}" placeholder="Ex: Agende sua sessão"></label>
       <label class="input-field"><div class="input-field-label">📍 Endereço de atendimento <span class="ag-lbl-opt">— aparece pro cliente ao agendar</span></div>
@@ -646,10 +652,7 @@ function desenhar() {
         <span><b>Agenda ativa</b> — ligada, o link funciona e as pessoas podem agendar.</span>
       </label>`)}
 
-      ${_bloco('servicos', '💆 Serviços que você oferece', `
-      <div class="ag-serv-sub">O cliente escolhe o serviço e a duração vem daqui.<br><b>Custo:</b> quanto te custa fazer (material, óleos), só você vê. <b>Sessões:</b> 1 = sessão avulsa, 5 = pacote de 5. <b>📸 Fotos:</b> o tipo de foto (e medidas) que o app pede nas sessões.</div>
-      <div class="ag-servs" id="ag-servs"></div>
-      <button class="ag-serv-add-btn" id="ag-serv-add" type="button">➕ Adicionar serviço</button>`)}
+      ${_servNaAgenda() ? _bloco('servicos', '💆 Serviços que você oferece', _servicosHtml()) : ''}
 
       ${_bloco('promo', '🏷️ Promoção', _promoHtml(), promoAtiva(_cfg) ? `<span class="ag-tit-qtd">até ${dataCurta(_cfg.promo.ate)}</span>` : '')}
 
@@ -688,20 +691,26 @@ function desenhar() {
       <div id="ag-cup-sel"></div>
       ${_linkTriagemZap() || _cupomEnvio ? `<button id="ag-zap-tri" class="btn-primary" type="button" style="margin-top:8px">📲 Enviar link no WhatsApp</button>` : ''}`)}
 
-      ${_bloco('proximos', '📅 Próximos atendimentos', `<div class="ag-lista">${_proximosHtml()}</div>`, `<span class="ag-tit-qtd">${_ags.length}</span>`)}
-
-      <section class="ag-bloco ag-bloco-link"><button class="ag-bloco-tit ag-link-tit" id="ag-ir-clientes" type="button"><span>👥 Clientes</span><span class="ag-tit-qtd">em Negócios</span><span class="ag-bloco-seta">›</span></button></section>`}
+      ${_bloco('proximos', '📅 Próximos atendimentos', `<div class="ag-lista">${_proximosHtml()}</div>`, `<span class="ag-tit-qtd">${_ags.length}</span>`)}`}
     </div>
-    ${_modo === 'clientes' ? '' : `<div class="ag-rodape">
+    ${!_verAgenda() && !_verServicos() ? '' : `<div class="ag-rodape">
       <button class="btn-primary" id="ag-salvar" type="button">Salvar</button>
     </div>`}`;
   wireFixos(corpo);
   _wireBlocos(corpo);
-  if (_modo === 'clientes') return;
+  if (_verServicos()) { pintarServicos(); return; }
+  if (!_verAgenda()) return;
   pintarTabs();
   pintarDiasSemana();
   pintarDiaEditor();
   pintarServicos();
+}
+
+// Conteúdo do 💆 Serviços (usado no card próprio e, na Agenda sozinha, dentro do bloco)
+function _servicosHtml() {
+  return `<div class="ag-serv-sub">O cliente escolhe o serviço e a duração vem daqui.<br><b>Custo:</b> quanto te custa fazer (material, óleos), só você vê. <b>Sessões:</b> 1 = sessão avulsa, 5 = pacote de 5. <b>📸 Fotos:</b> o tipo de foto (e medidas) que o app pede nas sessões.</div>
+      <div class="ag-servs" id="ag-servs"></div>
+      <button class="ag-serv-add-btn" id="ag-serv-add" type="button">➕ Adicionar serviço</button>`;
 }
 
 // Modo 'clientes' (Fontes de renda › Atendimentos): ficha + clientes, os dois abertos.
@@ -712,9 +721,10 @@ function _corpoClientes(clientesHtml) {
   const card = (attr, ic, tit, sub, tag = '') => `<button class="fr-hubcard" ${attr} type="button"><span class="fr-hub-ic">${ic}</span><span class="fr-hub-tx"><b>${tit}</b><small>${sub}</small></span>${tag}</button>`;
   return `<div class="mt-hub lg-hub">
     ${card('data-lg-sub="clientes"', '👥', 'Clientes', `${cs.length === 1 ? '1 cliente' : cs.length + ' clientes'}${pend ? ` · 🔔 ${pend} pra fazer` : ''} · lista e funil`, pend ? '<span class="lg-sino lg-sino-hub" aria-label="Tem ação pendente">🔔<i></i></span>' : '')}
-    ${card('id="ag-fin"', '💰', 'Financeiro', 'Vendas, custos e lucro do mês')}
-    ${card('id="ag-camp"', '📣', 'Campanhas', 'Dos anúncios até quem pagou')}
+    ${card('data-lg-sub="agenda"', '📅', 'Agenda Online', 'Seu link de agendamento e horários')}
+    ${card('id="ag-fin"', '💰', 'Financeiro', 'Vendas, custos e lucro do mês')}    ${card('id="ag-camp"', '📣', 'Campanhas', 'Dos anúncios até quem pagou')}
     ${card('id="ag-prod"', '🧴', 'Produtos', 'O que você vende além dos atendimentos')}
+    ${card('data-lg-sub="servicos"', '💆', 'Serviços', 'O que você atende: duração, preço e custo')}
     ${card('id="ag-cup"', '🎟️', 'Cupons', 'Descontos e cortesias')}
     ${card('id="ag-pres"', '🎁', 'Cartão-presente', 'Uma sessão de presente pra alguém')}
     ${temDirect(_cfg) ? card('id="ag-direct"', '💬', 'Responder no Instagram', 'Respostas prontas pro Direct') : ''}
@@ -732,6 +742,7 @@ function _telaClientes(clientesHtml) {
 }
 function _abrirSub(s) {
   _sub = s;
+  if (s === 'agenda') { _diaSel = new Date().getDay(); _semanaOffset = 0; }
   _fecharSub = trapModalBack(() => { _sub = null; _fecharSub = null; desenhar(); });
   desenhar();
   document.querySelector('#agenda-ov .ag-scroll')?.scrollTo(0, 0);
@@ -1362,9 +1373,37 @@ async function _formAgendamento(ag, opts = {}) {
   };
 }
 
+// Serviços limpos (só os com nome) + custos (ficam fora da agenda pública: financeiro_cfg)
+function _servicosLimpos() {
+  _syncServicos();
+  return _cfg.servicos
+    .filter(s => (s.nome || '').trim())
+    // (28/11) mantém os campos extras (horarios, destaque, nota…) — antes o Salvar apagava
+    .map(s => ({ ...Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith('_') && !_CAMPOS_DO_EDITOR.has(k))), id: s.id, nome: s.nome.trim(), duracaoMin: parseInt(s.duracaoMin, 10) || 60, preco: (s.preco == null || s.preco === '') ? null : Number(s.preco), ...((s.sessoes || 1) > 1 ? { sessoes: s.sessoes } : {}), ...(Array.isArray(s.acomp) ? { acomp: s.acomp } : {}), ...(s.pacoteDe ? { pacoteDe: s.pacoteDe } : {}), ...(s.ficha ? { ficha: s.ficha } : {}), ...(s.fonteId ? { fonteId: s.fonteId } : {}) }));
+}
+function _custosServicos() {
+  const custos = {}; for (const sv of _cfg.servicos) if ((sv.nome || '').trim()) custos[sv.id] = Number(sv._custo ?? custoServico(sv.id)) || 0;
+  return custos;
+}
+// 💆 Serviços em tela própria: grava só serviços + custos (não mexe no resto da agenda)
+async function _salvarServicos(corpo) {
+  const servicos = _servicosLimpos(), custos = _custosServicos();
+  const btn = corpo.querySelector('#ag-salvar'); btn.disabled = true; btn.textContent = 'Salvando…';
+  try {
+    await salvarAgendaConfig({ servicos });
+    _cfg = { ..._cfg, servicos };
+    try { await salvarCustos(custos); } catch (e) { showToast('Custos: ' + e.message, 'info'); }
+    showToast('✅ Serviços salvos!', 'success');
+  } catch (e) {
+    showToast('Erro ao salvar: ' + e.message, 'error');
+  }
+  if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Salvar'; }
+}
+
 async function salvar() {
   const corpo = document.querySelector('#agenda-ov .ag-corpo');
   if (!corpo) return;
+  if (_verServicos()) return _salvarServicos(corpo);
   const titulo = corpo.querySelector('#ag-titulo').value.trim() || 'Agende comigo';
   const endereco = corpo.querySelector('#ag-endereco').value.trim() || null;
   const whatsapp = corpo.querySelector('#ag-whatsapp')?.value.trim() || null;
@@ -1372,14 +1411,9 @@ async function salvar() {
   const intervalo_min = parseInt(corpo.querySelector('#ag-intervalo')?.value, 10) || 0;
   const horizonte_meses = parseInt(corpo.querySelector('#ag-horizonte')?.value, 10) || 3;
   const ativo = corpo.querySelector('#ag-ativo').checked;
-  // serviços: sincroniza inputs e mantém só os com nome
-  _syncServicos();
-  const servicos = _cfg.servicos
-    .filter(s => (s.nome || '').trim())
-    // (28/11) mantém os campos extras (horarios, destaque, nota…) — antes o Salvar apagava
-    .map(s => ({ ...Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith('_') && !_CAMPOS_DO_EDITOR.has(k))), id: s.id, nome: s.nome.trim(), duracaoMin: parseInt(s.duracaoMin, 10) || 60, preco: (s.preco == null || s.preco === '') ? null : Number(s.preco), ...((s.sessoes || 1) > 1 ? { sessoes: s.sessoes } : {}), ...(Array.isArray(s.acomp) ? { acomp: s.acomp } : {}), ...(s.pacoteDe ? { pacoteDe: s.pacoteDe } : {}), ...(s.ficha ? { ficha: s.ficha } : {}), ...(s.fonteId ? { fonteId: s.fonteId } : {}) }));
-  // custos ficam fora da agenda (a agenda é pública): financeiro_cfg
-  const custos = {}; for (const sv of _cfg.servicos) if ((sv.nome || '').trim()) custos[sv.id] = Number(sv._custo ?? custoServico(sv.id)) || 0;
+  // serviços: sincroniza inputs e mantém só os com nome; custos vão pro financeiro_cfg
+  const servicos = _servicosLimpos();
+  const custos = _custosServicos();
   // limpa dias vazios do PADRÃO
   const disp = {};
   for (const k of Object.keys(_cfg.disponibilidade)) {

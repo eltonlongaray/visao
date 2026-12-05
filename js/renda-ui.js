@@ -21,6 +21,7 @@ const _lerServicosAgenda = () => import('./agenda.js').then(A => A.getAgendaConf
 const _recarregar = async () => { [_fontes, _clientes, _servAg] = await Promise.all([R.lerFontes(), R.lerClientes().catch(() => []), _lerServicosAgenda()]); };
 const _servicosDa = (f) => _servAg.filter(x => x.fonteId === f.id);
 const _atendPadrao = () => _fontes.find(x => x.tipo === 'atendimentos') || null;
+// (05/12, Élton) Com a 🎯 Gestão de Leads criada, a Agenda Online mora DENTRO dela (sai da raiz do Negócios)
 const _redesenhos = new Set();   // telas abertas (uma por nível) se repintam juntas
 const _repintar = () => _redesenhos.forEach(fn => fn());
 
@@ -63,7 +64,7 @@ function _sub(f) {
     const l = _clientes.filter(c => c.fonte_id === f.id);
     return l.length ? `${l.length} ${l.length === 1 ? 'cliente' : 'clientes'}` : 'Nenhum cliente ainda';
   }
-  if (f.tipo === 'atendimentos') { const sv = _servicosDa(f); return sv.length ? `Agenda: ${sv.map(x => x.nome).join(', ')}` : 'Clientes, funil, financeiro e campanhas'; }
+  if (f.tipo === 'atendimentos') { const sv = _servicosDa(f); return sv.length ? `Agenda: ${sv.map(x => x.nome).join(', ')}` : 'Clientes, agenda, funil e financeiro'; }
   return 'Inscritas, alunas e formulários';
 }
 
@@ -80,10 +81,14 @@ function desenharCards(ov, paiId) {
     <div class="ag-scroll">
       <div class="rf-intro">${pai ? `Os cards de ${_esc(pai.nome)}.` : 'Tudo o que você vende, separado por negócio. Monte do seu jeito.'}</div>
       <div class="mt-hub">
-        ${pai ? '' : `<button class="fr-hubcard" data-agenda-online type="button">
+        ${pai || _atendPadrao() ? '' : `<button class="fr-hubcard" data-agenda-online type="button">
           <span class="fr-hub-ic">📅</span>
           <span class="fr-hub-tx"><b>Agenda Online</b><small>Seu link de agendamento, horários, serviços e clientes</small></span>
           <span class="fr-hub-tag">PRO</span>
+        </button>`}
+        ${pai ? '' : `<button class="fr-hubcard" data-anuncios type="button">
+          <span class="fr-hub-ic">📣</span>
+          <span class="fr-hub-tx"><b>Campanhas</b><small>Captação de clientes: anúncios e resultados</small></span>
         </button>`}
         ${cards.map(f => `
         <div class="rd-card-wrap">
@@ -98,6 +103,8 @@ function desenharCards(ov, paiId) {
     </div>`;
   corpo.querySelector('[data-voltar]').onclick = () => history.back();
   corpo.querySelector('[data-agenda-online]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda());
+  // (05/12, Élton) 📊 Anúncios fica na raiz do Negócios: serve pra todos os negócios (atendimento, mentoria…)
+  corpo.querySelector('[data-anuncios]')?.addEventListener('click', async () => (await import('./anuncios.js')).abrirAnuncios());
   corpo.querySelector('[data-novo]').onclick = () => editarFonte(null, paiId);
   corpo.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => editarFonte(b.dataset.editar));
   corpo.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirFonte(b.dataset.abrir));
