@@ -365,9 +365,9 @@ export async function abrirCampanhas({ clientes = [], slug = '' } = {}) {
   const ov = document.createElement('div');
   ov.className = 'modal-overlay'; ov.id = 'camp-ov';
   ov.innerHTML = `<div class="modal ag-fmodal"><div class="ag-fcorpo">
-    <div class="ag-fhead">📣 Campanhas</div>
+    <div class="ag-fhead">🧭 De onde vieram suas clientes</div>
     ${slug ? '<div id="camp-simples"></div>' : ''}
-    <details class="camp-mais"${slug ? '' : ' open'}><summary>📝 Clientes que vieram pelo questionário (triagem)</summary>
+    <details class="camp-mais" open><summary>📝 Clientes que vieram pelo questionário (triagem)</summary>
     <div class="ag-cli-perfil-sub">De onde vieram as clientes (pelo link da triagem) e quanto voltou.</div>
     ${linhas.length ? linhas.map(l => `<div class="camp-card">
       <div class="camp-t">${_esc(l.camp?.nome || (l.g.codigo === 'direto' ? 'Sem anúncio (link direto / bio)' : l.g.codigo))}${l.g.origem ? ` <small>· ${_esc(l.g.origem)}</small>` : ''}</div>

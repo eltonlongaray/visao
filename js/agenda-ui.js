@@ -591,6 +591,15 @@ export async function abrirAgenda(opts) {
   desenhar();
 }
 
+// (06/12, Élton) 📣 Campanhas saiu daqui e foi pra raiz do Negócios. A parte "de onde vieram as
+// clientes" (triagem → agendou → pagou) abre de lá, com os mesmos dados da agenda.
+export async function abrirOrigemClientes() {
+  [_cfg, _todos] = await Promise.all([getAgendaConfig(), getAgendamentosTodos().catch(() => [])]);
+  _triagens = await getTriagens().catch(() => []);
+  _doInsta = await clientesDoInstagram().catch(() => []);
+  return abrirCampanhas({ clientes: _clientes(), slug: _cfg?.slug || '' });
+}
+
 // Blocos retráteis da Agenda (estilo Ritual: borda colorida à esquerda). O aberto/fechado
 // fica guardado no aparelho. Conteúdo fechado continua no DOM (o Salvar lê os campos).
 const _BLOCOS_PADRAO = { proximos: true };
@@ -722,7 +731,7 @@ function _corpoClientes(clientesHtml) {
   return `<div class="mt-hub lg-hub">
     ${card('data-lg-sub="clientes"', '👥', 'Clientes', `${cs.length === 1 ? '1 cliente' : cs.length + ' clientes'}${pend ? ` · 🔔 ${pend} pra fazer` : ''} · lista e funil`, pend ? '<span class="lg-sino lg-sino-hub" aria-label="Tem ação pendente">🔔<i></i></span>' : '')}
     ${card('data-lg-sub="agenda"', '📅', 'Agenda Online', 'Seu link de agendamento e horários')}
-    ${card('id="ag-fin"', '💰', 'Financeiro', 'Vendas, custos e lucro do mês')}    ${card('id="ag-camp"', '📣', 'Campanhas', 'Dos anúncios até quem pagou')}
+    ${card('id="ag-fin"', '💰', 'Financeiro', 'Vendas, custos e lucro do mês')}
     ${card('id="ag-prod"', '🧴', 'Produtos', 'O que você vende além dos atendimentos')}
     ${card('data-lg-sub="servicos"', '💆', 'Serviços', 'O que você atende: duração, preço e custo')}
     ${card('id="ag-cup"', '🎟️', 'Cupons', 'Descontos e cortesias')}
@@ -975,7 +984,6 @@ ${_linkTriagemZap()}`;
     }, 320);
   });
   corpo.querySelector('#ag-fin')?.addEventListener('click', () => abrirFinanceiro({ clientes: _clientesVis(), servicos: _cfg.servicos || [] }));
-  corpo.querySelector('#ag-camp')?.addEventListener('click', () => abrirCampanhas({ clientes: _clientesVis(), slug: _cfg?.slug || '' }));
   corpo.querySelector('#ag-direct')?.addEventListener('click', () => abrirResponderInstagram(_cfg, {
     aoMudarClientes: async () => { await _recarregarClientes(); desenhar(); } }));
   corpo.querySelector('#ag-prod')?.addEventListener('click', () => abrirProdutos());

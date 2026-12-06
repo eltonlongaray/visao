@@ -9,13 +9,16 @@
 //   callback    → { state, code } vindos da página anuncios.html (sem JWT: o
 //                 state prova quem é) → guarda o acesso e a lista de contas
 //   status      → { google: {conectado, contas}, meta: {conectado, contas, expira_em} }
-//   resumo      → { provedor, periodo } resultados de cada conta e campanha
-//   desconectar → { provedor } revoga a autorização e apaga
+//   geral       → { periodo } TODAS as campanhas numa lista só (06/12): as das contas que a
+//                 pessoa conectou + as que a agência dela roda pra ela (só as dela)
+//   dono        → { provedor, conta_id, campanha_id, cliente_id, fonte_id } de quem é
+//   resumo      → { provedor, periodo } por conta (app antigo, v1005 a v1007)
+//   desconectar → { provedor, conexao } revoga a autorização e apaga
 //
 // Segredos (Edge Functions → Secrets): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 // (os mesmos do Drive), META_APP_SECRET. Criar no painel SEM "Verify JWT"
 // (a página de volta chama sem JWT; as ações conferem o JWT aqui dentro).
-// Tabelas: sql/anuncios.sql (ads_contas, ads_oauth_state — trancadas pro app).
+// Tabelas: sql/anuncios.sql + sql/anuncios-2.sql (ads_contas, ads_oauth_state, ads_donos — trancadas pro app).
 // ═══════════════════════════════════════════════════════════════
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -28,14 +31,14 @@ const SB_SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const SB_ANON = Deno.env.get('SUPABASE_ANON_KEY') || '';
 
 const META_APP_ID = '1306683544977552';          // app "Estilo Falcon" (público)
-const META_CONFIG_ID = Deno.env.get('META_CONFIG_ID') || '3673745556117185';   // Login do Facebook para Empresas (não é segredo)
+const META_CONFIG_ID = Deno.env.get('META_CONFIG_ID') || '1699698631795464';   // Login do Facebook para Empresas (não é segredo)
 const META_V = 'v26.0';                          // Graph/Marketing API (jul/2026)
 const GADS_V = 'v26';                            // Google Ads API (out/2026)
 const ESCOPO_GOOGLE = 'https://www.googleapis.com/auth/adwords';
 
 const APP_URL = 'https://estilo-falcon.web.app';
 const REDIRECT = `${APP_URL}/anuncios.html`;     // Google e Meta voltam pra cá
-const MAX_CONTAS = 10;
+const MAX_CONTAS = 25;                           // por conexão
 
 const sb = createClient(SB_URL, SB_SERVICE);
 
@@ -48,6 +51,11 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 type Provedor = 'google' | 'meta';
+type Conta = { id: string; nome: string; moeda: string };
+type Linha = { user_id: string; provedor: Provedor; conexao: string; nome: string | null; token: string; contas: Conta[]; expira_em: string | null };
+type Campanha = { provedor: Provedor; conta_id: string; conta_nome: string; moeda: string; id: string; nome: string; ativa: boolean | null;
+  gasto: number; impressoes: number; alcance: number | null; cliques: number; conversas: number; cadastros: number; conversoes: number; onde: any[]; ate?: string };
+const ZERO = { gasto: 0, impressoes: 0, cliques: 0, conversas: 0, cadastros: 0, conversoes: 0 };
 const ehProvedor = (p: unknown): p is Provedor => p === 'google' || p === 'meta';
 
 // Períodos: o nome no app → o nome em cada rede
@@ -58,6 +66,13 @@ const PERIODOS: Record<string, { google: string; meta: string }> = {
   mes_passado: { google: 'LAST_MONTH', meta: 'last_month' },
   '30d': { google: 'LAST_30_DAYS', meta: 'last_30d' },
 };
+
+// Roda em lotes pra não estourar o tempo nem o limite das redes
+async function emLotes<T, R>(itens: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < itens.length; i += n) out.push(...await Promise.all(itens.slice(i, i + n).map(fn)));
+  return out;
+}
 
 // === BLOCO 2: QUEM CHAMOU (JWT do Supabase) ===
 async function uidDoReq(req: Request): Promise<string | null> {
@@ -230,7 +245,7 @@ async function concluir(state: string, code: string): Promise<string> {
   if (!st || Date.now() - new Date(st.created_at).getTime() > 15 * 60_000) return 'erro';
   if (!code) return 'cancelou';
 
-  let token = '', expira: string | null = null, contas: unknown[] = [];
+  let token = '', expira: string | null = null, contas: Conta[] = [], conexao = '', nome: string | null = null;
   if (st.provedor === 'google') {
     const { ok, data } = await tokenGoogle({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT });
     if (!ok || !data.refresh_token || !data.access_token) return 'erro';
@@ -242,16 +257,31 @@ async function concluir(state: string, code: string): Promise<string> {
     if (!a.ok || !a.data.access_token) return 'erro';
     token = a.data.access_token;
     let seg = Number(a.data.expires_in || 0);
-    // Troca pelo token de 60 dias (se a Meta já deu um longo, segue com ele)
-    const b = await tokenMeta({ grant_type: 'fb_exchange_token', fb_exchange_token: token });
-    if (b.ok && b.data.access_token) { token = b.data.access_token; seg = Number(b.data.expires_in || seg); }
+    // Acesso do portfólio (usuário do sistema): não vence, se a configuração estiver em "Nunca".
+    // Só troca pelo token de 60 dias quando for um token de pessoa.
+    conexao = String((await graph(token, 'me', { fields: 'client_business_id' }).catch(() => ({})))?.client_business_id || '');
+    if (conexao) {
+      nome = String((await graph(token, conexao, { fields: 'name' }).catch(() => ({})))?.name || '').slice(0, 120) || null;
+    } else {
+      const b = await tokenMeta({ grant_type: 'fb_exchange_token', fb_exchange_token: token });
+      if (b.ok && b.data.access_token) { token = b.data.access_token; seg = Number(b.data.expires_in || seg); }
+    }
     expira = seg ? new Date(Date.now() + seg * 1000).toISOString() : null;
     try { contas = await contasMeta(token); } catch (e) { console.error('[anuncios] contas meta', (e as Error).message); }
   }
-  await sb.from('ads_contas').upsert({
-    user_id: st.user_id, provedor: st.provedor, token, expira_em: expira, contas,
+  const { error } = await sb.from('ads_contas').upsert({
+    user_id: st.user_id, provedor: st.provedor, conexao, nome, token, expira_em: expira, contas,
     atualizado_em: new Date().toISOString(),
-  }, { onConflict: 'user_id,provedor' });
+  }, { onConflict: 'user_id,provedor,conexao' });
+  if (error) { console.error('[anuncios] gravar', error.message); return 'erro'; }
+  // A conexão antiga (de antes de separar por portfólio) sai quando a nova já cobre as contas dela
+  if (conexao && contas.length) {
+    const { data: velha } = await sb.from('ads_contas').select('contas').eq('user_id', st.user_id).eq('provedor', 'meta').eq('conexao', '').maybeSingle();
+    const ids = new Set(contas.map((c) => c.id));
+    if (velha && (velha.contas || []).every((c: Conta) => ids.has(c.id))) {
+      await sb.from('ads_contas').delete().eq('user_id', st.user_id).eq('provedor', 'meta').eq('conexao', '');
+    }
+  }
   return 'ok';
 }
 
@@ -277,62 +307,260 @@ async function iniciar(uid: string, provedor: Provedor) {
 }
 
 async function status(uid: string) {
-  const { data } = await sb.from('ads_contas').select('provedor, contas, expira_em').eq('user_id', uid);
+  const { data } = await sb.from('ads_contas').select('provedor, conexao, nome, contas, expira_em').eq('user_id', uid).order('criado_em');
   const de = (p: Provedor) => {
-    const r = (data || []).find((x: any) => x.provedor === p);
-    if (!r) return { conectado: false };
-    const venceu = r.expira_em && new Date(r.expira_em).getTime() < Date.now();
-    return venceu ? { conectado: false, expirou: true } : { conectado: true, contas: r.contas || [], expira_em: r.expira_em };
+    const l = (data || []).filter((x: any) => x.provedor === p), ok = l.filter((x: any) => !venceu(x));
+    if (!l.length) return { conectado: false };
+    if (!ok.length) return { conectado: false, expirou: true };
+    return { conectado: true, contas: ok.flatMap((x: any) => x.contas || []), expira_em: ok[0].expira_em };
   };
   return json({ ok: true, google: de('google'), meta: de('meta'), meta_pronta: !!(META_SECRET && META_CONFIG_ID) });
 }
 
+// App antigo (v1005 a v1007): por conta, uma rede de cada vez. Pode sair quando todos atualizarem.
 async function resumo(uid: string, provedor: Provedor, periodo: string) {
-  const { data: conta } = await sb.from('ads_contas').select('token, contas, expira_em').eq('user_id', uid).eq('provedor', provedor).maybeSingle();
-  if (!conta) return json({ ok: true, conectado: false });
-  let contas = conta.contas || [];
-  if (provedor === 'google') {
-    const { ok, data } = await tokenGoogle({ grant_type: 'refresh_token', refresh_token: conta.token });
-    if (!ok || !data.access_token) {
-      if (data?.error === 'invalid_grant') await sb.from('ads_contas').delete().eq('user_id', uid).eq('provedor', 'google');
-      return json({ ok: true, conectado: false, expirou: true });
-    }
-    if (!contas.length) {   // conectou sem conta: confere de novo (pode ter criado depois)
-      contas = await contasGoogle(data.access_token).catch(() => []);
-      if (contas.length) await sb.from('ads_contas').update({ contas }).eq('user_id', uid).eq('provedor', 'google');
-    }
-    return json({ ok: true, conectado: true, periodo, contas: await resumoGoogle(data.access_token, contas, periodo) });
+  const linhas = (await conexoesDe(uid)).filter((x) => x.provedor === provedor);
+  if (!linhas.length) return json({ ok: true, conectado: false });
+  const out: any[] = [];
+  let vivas = 0;
+  for (const l of linhas) {
+    const a = await acessoDe(l);
+    if (!a) continue;
+    try {
+      const contas = provedor === 'google' ? await resumoGoogle(a.token, a.contas, periodo) : await resumoMeta(a.token, a.contas, periodo);
+      vivas++; out.push(...contas);
+    } catch (e) { if (e instanceof MetaExpirou) await marcarVencida(l); else throw e; }
   }
-  if (conta.expira_em && new Date(conta.expira_em).getTime() < Date.now()) return json({ ok: true, conectado: false, expirou: true });
-  try {
-    if (!contas.length) {
-      contas = await contasMeta(conta.token).catch(() => []);
-      if (contas.length) await sb.from('ads_contas').update({ contas }).eq('user_id', uid).eq('provedor', 'meta');
-    }
-    return json({ ok: true, conectado: true, periodo, contas: await resumoMeta(conta.token, contas, periodo) });
-  } catch (e) {
-    if (e instanceof MetaExpirou) {
-      await sb.from('ads_contas').delete().eq('user_id', uid).eq('provedor', 'meta');
-      return json({ ok: true, conectado: false, expirou: true });
-    }
-    throw e;
-  }
+  if (!vivas) return json({ ok: true, conectado: false, expirou: true });
+  return json({ ok: true, conectado: true, periodo, contas: [...new Map(out.map((c) => [c.id, c])).values()] });
 }
 
-async function desconectar(uid: string, provedor: Provedor) {
-  const { data } = await sb.from('ads_contas').select('token').eq('user_id', uid).eq('provedor', provedor).maybeSingle();
-  if (data?.token) {
+async function desconectar(uid: string, provedor: Provedor, conexao: string | null) {
+  let q = sb.from('ads_contas').select('token, conexao').eq('user_id', uid).eq('provedor', provedor);
+  if (conexao !== null) q = q.eq('conexao', conexao);
+  const { data } = await q;
+  for (const l of data || []) {
     if (provedor === 'google') {
-      await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(data.token)}`, { method: 'POST' }).catch(() => {});
+      await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(l.token)}`, { method: 'POST' }).catch(() => {});
     } else {
-      await graph(data.token, 'me/permissions', {}, 'DELETE').catch(() => {});
+      await graph(l.token, 'me/permissions', {}, 'DELETE').catch(() => {});
     }
+    await sb.from('ads_contas').delete().eq('user_id', uid).eq('provedor', provedor).eq('conexao', l.conexao);
   }
-  await sb.from('ads_contas').delete().eq('user_id', uid).eq('provedor', provedor);
   return json({ ok: true });
 }
 
-// === BLOCO 7: ENTRADA ===
+// === BLOCO 7: TODAS AS CAMPANHAS NUMA LISTA SÓ (06/12) ===
+const venceu = (l: { expira_em?: string | null }) => !!l.expira_em && new Date(l.expira_em).getTime() < Date.now();
+
+async function conexoesDe(uid: string): Promise<Linha[]> {
+  const { data, error } = await sb.from('ads_contas').select('user_id, provedor, conexao, nome, token, contas, expira_em')
+    .eq('user_id', uid).order('conexao', { ascending: false });   // as com portfólio antes da antiga ('')
+  if (error) throw new Error(error.message);
+  return (data || []) as Linha[];
+}
+const daLinha = (q: any, l: Linha) => q.eq('user_id', l.user_id).eq('provedor', l.provedor).eq('conexao', l.conexao);
+const marcarVencida = (l: Linha) => daLinha(sb.from('ads_contas').update({ expira_em: new Date(Date.now() - 1000).toISOString() }), l);
+
+// Token pronto pra usar + contas (confere de novo se conectou sem nenhuma). null = venceu/revogada
+async function acessoDe(l: Linha): Promise<{ token: string; contas: Conta[] } | null> {
+  if (venceu(l)) return null;
+  let token = l.token, contas = l.contas || [];
+  if (l.provedor === 'google') {
+    const { ok, data } = await tokenGoogle({ grant_type: 'refresh_token', refresh_token: l.token });
+    if (!ok || !data.access_token) {
+      if (data?.error === 'invalid_grant') { await marcarVencida(l); return null; }
+      throw new Error('google fora do ar');
+    }
+    token = data.access_token;
+  }
+  if (!contas.length) {
+    contas = await (l.provedor === 'google' ? contasGoogle(token) : contasMeta(token)).catch(() => []);
+    if (contas.length) await daLinha(sb.from('ads_contas').update({ contas }), l);
+  }
+  return { token, contas };
+}
+
+// Campanhas de uma conta da Meta: as que rodaram no período + as ligadas agora
+async function campanhasMeta(token: string, c: Conta, periodo: string): Promise<Campanha[]> {
+  const preset = PERIODOS[periodo]?.meta || 'this_month';
+  const campos = 'campaign_id,campaign_name,spend,impressions,reach,clicks,actions';
+  const [ins, plat, ligadas] = await Promise.all([
+    graph(token, `act_${c.id}/insights`, { level: 'campaign', date_preset: preset, fields: campos, limit: '100', sort: 'spend_descending' }),
+    graph(token, `act_${c.id}/insights`, { level: 'campaign', date_preset: preset, fields: 'campaign_id,spend,impressions,clicks,actions', breakdowns: 'publisher_platform', limit: '300' })
+      .catch((e) => { if (e instanceof MetaExpirou) throw e; return { data: [] }; }),
+    graph(token, `act_${c.id}/campaigns`, { fields: 'id,name', effective_status: '["ACTIVE"]', limit: '100' })
+      .catch((e) => { if (e instanceof MetaExpirou) throw e; return { data: [] }; }),
+  ]);
+  const ativas = new Set((ligadas.data || []).map((x: any) => String(x.id)));
+  const base = { provedor: 'meta' as Provedor, conta_id: c.id, conta_nome: c.nome, moeda: c.moeda };
+  const lista: Campanha[] = (ins.data || []).map((x: any) => ({
+    ...base, id: String(x.campaign_id || ''), nome: x.campaign_name || 'Campanha', ativa: ativas.has(String(x.campaign_id)),
+    gasto: Number(x.spend || 0), impressoes: Number(x.impressions || 0), alcance: Number(x.reach || 0), cliques: Number(x.clicks || 0),
+    ...contatosDe(x.actions), conversoes: 0,
+    onde: (plat.data || []).filter((p: any) => p.campaign_id === x.campaign_id).map((p: any) => ({
+      plataforma: String(p.publisher_platform || ''), gasto: Number(p.spend || 0), impressoes: Number(p.impressions || 0),
+      cliques: Number(p.clicks || 0), ...contatosDe(p.actions),
+    })).filter((p: any) => p.gasto > 0 || p.impressoes > 0),
+  }));
+  const ja = new Set(lista.map((x) => x.id));
+  for (const x of ligadas.data || []) {
+    if (!ja.has(String(x.id))) lista.push({ ...base, id: String(x.id), nome: x.name || 'Campanha', ativa: true, ...ZERO, alcance: 0, onde: [] });
+  }
+  return lista;
+}
+
+async function campanhasGoogle(token: string, c: Conta, periodo: string): Promise<Campanha[]> {
+  const j = await gads(token, `customers/${c.id}/googleAds:search`, {
+    query: `SELECT campaign.id, campaign.name, campaign.status, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions
+            FROM campaign WHERE segments.date DURING ${PERIODOS[periodo]?.google || 'THIS_MONTH'}
+            ORDER BY metrics.cost_micros DESC LIMIT 100`,
+  });
+  return (j.results || []).map((r: any) => ({
+    provedor: 'google' as Provedor, conta_id: c.id, conta_nome: c.nome, moeda: c.moeda,
+    id: String(r.campaign?.id || ''), nome: r.campaign?.name || 'Campanha', ativa: r.campaign?.status === 'ENABLED',
+    gasto: Number(r.metrics?.costMicros || 0) / 1e6, impressoes: Number(r.metrics?.impressions || 0), alcance: null,
+    cliques: Number(r.metrics?.clicks || 0), conversas: 0, cadastros: 0, conversoes: Number(r.metrics?.conversions || 0), onde: [],
+  })).filter((x: Campanha) => x.ativa || x.impressoes > 0);
+}
+
+// Datas do período (horário de Brasília) pros números que o script do Google manda 1x por dia
+function datasDe(periodo: string): [string, string] {
+  const hoje = new Date(Date.now() - 3 * 3600_000), iso = (d: Date) => d.toISOString().slice(0, 10);
+  const y = hoje.getUTCFullYear(), m = hoje.getUTCMonth(), d = hoje.getUTCDate(), dia = (n: number) => iso(new Date(Date.UTC(y, m, d - n)));
+  if (periodo === 'hoje') return [dia(0), dia(0)];
+  if (periodo === '7d') return [dia(7), dia(1)];
+  if (periodo === '30d') return [dia(30), dia(1)];
+  if (periodo === 'mes_passado') return [iso(new Date(Date.UTC(y, m - 1, 1))), iso(new Date(Date.UTC(y, m, 0)))];
+  return [iso(new Date(Date.UTC(y, m, 1))), dia(0)];
+}
+async function campanhasDoScript(uid: string, periodo: string): Promise<Campanha[]> {
+  const [de, ate] = datasDe(periodo);
+  const { data } = await sb.from('anuncios_dia').select('campanha, data, impressoes, cliques, custo, conversoes')
+    .eq('owner_id', uid).gte('data', de).lte('data', ate).limit(1000);
+  const m = new Map<string, Campanha>();
+  for (const r of data || []) {
+    const x = m.get(r.campanha) || { provedor: 'google' as Provedor, conta_id: 'script', conta_nome: 'Google Ads', moeda: 'BRL',
+      id: r.campanha, nome: r.campanha, ativa: null, ...ZERO, alcance: null, onde: [], ate: '' };
+    x.gasto += Number(r.custo || 0); x.impressoes += r.impressoes || 0; x.cliques += r.cliques || 0; x.conversoes += Number(r.conversoes || 0);
+    if (r.data > (x.ate || '')) x.ate = r.data;
+    m.set(r.campanha, x);
+  }
+  return [...m.values()];
+}
+
+// De quem é cada campanha: marcada na mão > conta toda > pelo nome (proposta do cliente)
+async function donosDe(uid: string) {
+  const [d, c, f] = await Promise.all([
+    sb.from('ads_donos').select('provedor, conta_id, campanha_id, cliente_id, fonte_id').eq('user_id', uid),
+    sb.from('renda_clientes').select('id, nome, fonte_id, jornada').eq('owner_id', uid),
+    sb.from('renda_fontes').select('id, nome, icone').eq('owner_id', uid),
+  ]);
+  const marc = new Map((d.data || []).map((x: any) => [`${x.provedor}|${x.conta_id}|${x.campanha_id}`, x]));
+  // Só diz "aparece no Falcon dessa pessoa" quando a agenda dela autorizou mesmo
+  const slugs = [...new Set((c.data || []).map((x: any) => x.jornada?.auto?.slug).filter(Boolean))];
+  const { data: ags } = slugs.length ? await sb.from('agenda_config').select('slug, agencia_ids').in('slug', slugs) : { data: [] };
+  const autorizou = new Set((ags || []).filter((x: any) => (x.agencia_ids || []).includes(uid)).map((x: any) => x.slug));
+  const clientes = new Map((c.data || []).map((x: any) => [x.id, x])), fontes = new Map((f.data || []).map((x: any) => [x.id, x]));
+  const monta = (cliId: string | null, fonteId: string | null, modo: string) => {
+    const cli: any = cliId ? clientes.get(cliId) : null, fo: any = fontes.get(cli?.fonte_id || fonteId || '');
+    if (!cli && !fo) return null;
+    return { cliente_id: cli?.id || null, cliente: cli?.nome || null, fonte_id: fo?.id || null, fonte: fo ? `${fo.icone || ''} ${fo.nome}`.trim() : null,
+      slug: cli?.jornada?.auto?.slug || null, visivel: autorizou.has(cli?.jornada?.auto?.slug), modo };
+  };
+  return (x: Campanha) => {
+    const m: any = marc.get(`${x.provedor}|${x.conta_id}|${x.id}`), t: any = marc.get(`${x.provedor}|${x.conta_id}|`);
+    if (m) return monta(m.cliente_id, m.fonte_id, 'campanha');
+    if (t) return monta(t.cliente_id, t.fonte_id, 'conta');
+    for (const cli of clientes.values() as Iterable<any>) {
+      const a = cli.jornada?.auto, parte = String(a?.campanha || '').trim().toLowerCase();
+      if (parte.length >= 3 && String(a.origem || 'google').toLowerCase() === x.provedor && x.nome.toLowerCase().includes(parte)) return monta(cli.id, null, 'nome');
+    }
+    return null;
+  };
+}
+
+// Lê todas as contas de uma pessoa. `soContasMeta` limita quais contas da Meta ler (visão do cliente)
+async function campanhasDaPessoa(uid: string, periodo: string, soContasMeta: Set<string> | null = null) {
+  const linhas = await conexoesDe(uid);
+  const conexoes: any[] = [], tarefas = new Map<string, { l: Linha; token: string; c: Conta }[]>();   // conta → por quais conexões dá pra ler
+  for (const l of linhas) {
+    let a: { token: string; contas: Conta[] } | null = null, erro = '';
+    try { a = await acessoDe(l); } catch { erro = 'Não respondeu agora'; }
+    conexoes.push({ provedor: l.provedor, conexao: l.conexao, nome: l.nome, contas: a?.contas || l.contas || [], expira_em: l.expira_em, venceu: !a && !erro, erro });
+    for (const c of a?.contas || []) {
+      const k = `${l.provedor}|${c.id}`;
+      if (l.provedor === 'meta' && soContasMeta && !soContasMeta.has(c.id)) continue;
+      tarefas.set(k, [...(tarefas.get(k) || []), { l, token: a!.token, c }]);
+    }
+  }
+  const falhas: { provedor: string; conta: string; erro: string }[] = [];
+  const listas = await emLotes([...tarefas.values()], 5, async (caminhos) => {
+    let erro = '';
+    for (const { l, token, c } of caminhos) {   // caiu uma conexão? tenta a mesma conta pela outra
+      try { return await (l.provedor === 'google' ? campanhasGoogle(token, c, periodo) : campanhasMeta(token, c, periodo)); }
+      catch (e) {
+        if (e instanceof MetaExpirou) { await marcarVencida(l); const x = conexoes.find((k) => k.provedor === l.provedor && k.conexao === l.conexao); if (x) x.venceu = true; }
+        else erro = (e as Error).message;
+      }
+    }
+    if (erro) falhas.push({ provedor: caminhos[0].l.provedor, conta: caminhos[0].c.nome, erro });
+    return [] as Campanha[];
+  });
+  const campanhas = listas.flat();
+  // Sem o Google conectado, vale o que o script do Google Ads manda 1x por dia
+  if (!conexoes.some((x) => x.provedor === 'google' && !x.venceu && x.contas.length)) campanhas.push(...await campanhasDoScript(uid, periodo));
+  return { conexoes, campanhas, falhas };
+}
+
+// As campanhas que a agência da pessoa roda pra ela. Precisa dos DOIS lados: a agenda dela
+// autorizou a agência (agencia_ids) e a agência ligou o cliente a essa agenda (jornada.auto.slug).
+async function campanhasDaAgencia(uid: string, periodo: string) {
+  const { data: ag } = await sb.from('agenda_config').select('slug, agencia_ids').eq('user_id', uid).maybeSingle();
+  if (!ag?.slug || !(ag.agencia_ids || []).length) return [];
+  const out: any[] = [];
+  for (const agencia of (ag.agencia_ids as string[]).filter((x) => x !== uid).slice(0, 3)) {
+    try {
+      const { data: cs } = await sb.from('renda_clientes').select('id').eq('owner_id', agencia).eq('jornada->auto->>slug', ag.slug);
+      const ids = new Set((cs || []).map((x: any) => x.id));
+      if (!ids.size) continue;
+      const { data: ds } = await sb.from('ads_donos').select('conta_id').eq('user_id', agencia).eq('provedor', 'meta').in('cliente_id', [...ids]);
+      const [{ campanhas }, donoDe] = await Promise.all([campanhasDaPessoa(agencia, periodo, new Set((ds || []).map((x: any) => x.conta_id))), donosDe(agencia)]);
+      for (const x of campanhas) {
+        const d = donoDe(x);
+        if (d?.cliente_id && ids.has(d.cliente_id)) out.push({ ...x, conta_nome: null, conta_id: '', agencia: true, slug: ag.slug });
+      }
+    } catch (e) { console.error('[anuncios] agencia', (e as Error).message); }
+  }
+  return out;
+}
+
+async function geral(uid: string, periodo: string) {
+  const [minhas, donoDe, daAgencia] = await Promise.all([campanhasDaPessoa(uid, periodo), donosDe(uid), campanhasDaAgencia(uid, periodo)]);
+  const campanhas = [...minhas.campanhas.map((x) => ({ ...x, dono: donoDe(x) })), ...daAgencia].sort((a, b) => b.gasto - a.gasto);
+  return json({ ok: true, periodo, meta_pronta: !!(META_SECRET && META_CONFIG_ID), conexoes: minhas.conexoes, falhas: minhas.falhas, campanhas });
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function definirDono(uid: string, b: any) {
+  const conta_id = String(b.conta_id || '').slice(0, 60), campanha_id = String(b.campanha_id || '').slice(0, 160);
+  if (!ehProvedor(b.provedor) || !conta_id) return json({ ok: false, erro: 'campanha' }, 400);
+  if (conta_id === 'script' && !campanha_id) return json({ ok: false, erro: 'campanha' }, 400);
+  const cliente_id = UUID.test(b.cliente_id || '') ? b.cliente_id : null, fonte_id = !cliente_id && UUID.test(b.fonte_id || '') ? b.fonte_id : null;
+  const alvo = (q: any) => q.eq('user_id', uid).eq('provedor', b.provedor).eq('conta_id', conta_id);
+  if (!cliente_id && !fonte_id) {   // "Sem dono": tira só essa marcação (a da campanha ou a da conta toda)
+    const { error } = await alvo(sb.from('ads_donos').delete()).eq('campanha_id', campanha_id);
+    return error ? json({ ok: false, erro: 'Não deu pra salvar' }, 500) : json({ ok: true });
+  }
+  // O cliente/negócio tem que ser da própria pessoa
+  const { data: meu } = await sb.from(cliente_id ? 'renda_clientes' : 'renda_fontes').select('id').eq('id', cliente_id || fonte_id).eq('owner_id', uid).maybeSingle();
+  if (!meu) return json({ ok: false, erro: 'Não achei esse cliente' }, 404);
+  const { error } = await sb.from('ads_donos').upsert({ user_id: uid, provedor: b.provedor, conta_id, campanha_id, cliente_id, fonte_id, atualizado_em: new Date().toISOString() },
+    { onConflict: 'user_id,provedor,conta_id,campanha_id' });
+  return error ? json({ ok: false, erro: 'Não deu pra salvar' }, 500) : json({ ok: true });
+}
+
+// === BLOCO 8: ENTRADA ===
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ ok: false, erro: 'método' }, 405);
@@ -357,7 +585,9 @@ Deno.serve(async (req) => {
         return await resumo(uid, body.provedor, PERIODOS[body.periodo] ? body.periodo : 'mes');
       case 'desconectar':
         if (!ehProvedor(body.provedor)) return json({ ok: false, erro: 'provedor' }, 400);
-        return await desconectar(uid, body.provedor);
+        return await desconectar(uid, body.provedor, typeof body.conexao === 'string' ? body.conexao : null);
+      case 'geral': return await geral(uid, PERIODOS[body.periodo] ? body.periodo : 'mes');
+      case 'dono': return await definirDono(uid, body);
       default:
         return json({ ok: false, erro: 'ação desconhecida' }, 400);
     }

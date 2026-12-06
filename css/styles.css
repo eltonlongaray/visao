@@ -10004,21 +10004,32 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 #ent-ov .ag-scroll > *, #mp-ov .ag-scroll > * { flex-shrink: 0; }
 
 /* === 📣 Anúncios (Google Ads / Meta Ads) — Élton, 05/12/2026 === */
-#anu-ov { padding: 0; place-items: stretch; }
-#anu-ov .ag-modal { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
-#anu-ov .ag-corpo { height: 100vh; height: 100dvh; max-height: 100dvh; }
-#anu-ov .ag-scroll { max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
-#anu-ov .ag-scroll > * { flex-shrink: 0; }
-#anu-corpo { display: flex; flex-direction: column; gap: 12px; }
-#anu-corpo > *, #anu-res > * { flex-shrink: 0; }
-#anu-res { display: flex; flex-direction: column; gap: 12px; }
-.anu-on { color: #22c55e; font-size: 10px; vertical-align: middle; margin-left: 2px; }
+.anu-tela { padding: 0; place-items: stretch; }
+.anu-tela .ag-modal { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+.anu-tela .ag-corpo { height: 100vh; height: 100dvh; max-height: 100dvh; }
+.anu-tela .ag-scroll { max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+.anu-tela .ag-scroll > * { flex-shrink: 0; }
 .anu-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .anu-conta { padding: 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); border-left: 4px solid #8b5cf6; display: flex; flex-direction: column; gap: 8px; }
 .anu-conta .mp-cofre { margin: 0; }
 .anu-conta .anu-nums { margin: 6px 0 8px; }
-.anu-camp .mp-item-v { white-space: nowrap; }
 .anu-aviso { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(245,158,11,.12); border-left: 4px solid #f59e0b; font-size: 14px; }
 .anu-onde { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .anu-onde-l small { font-size: 12px; color: var(--muted); }
 .anu-onde-t { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; margin-bottom: 4px; }
+/* (06/12) Campanhas: lista única, uma campanha e contas conectadas */
+button.anu-aviso { width: 100%; margin: 0; border: 0; border-left: 4px solid #f59e0b; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.anu-lista { display: flex; flex-direction: column; gap: 10px; }
+.anu-card { width: 100%; color: var(--text); font: inherit; text-align: left; cursor: pointer; gap: 6px; }
+.anu-card-t { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.anu-card-t b { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+.anu-card-t strong { font-size: 15px; white-space: nowrap; }
+.anu-card small, .anu-conta .mp-res-tit small { font-size: 13px; color: var(--muted); font-weight: 400; }
+.anu-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.anu-tags i { font-style: normal; font-size: 12px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
+.anu-tags .anu-lig { color: #22c55e; }
+.anu-leitura { margin-top: 10px; }
+.anu-cx .mp-item-tx b, .anu-cx .mp-item-tx small { white-space: normal; overflow-wrap: anywhere; }
+.anu-x { flex: none; background: none; border: 1px solid #ef4444; color: #ef4444; border-radius: 10px; padding: 9px 10px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.anu-toda { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.anu-toda input { width: 20px; height: 20px; flex: none; margin: 0; }
