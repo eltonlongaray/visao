@@ -11,6 +11,7 @@
 //   status      → { google: {conectado, contas}, meta: {conectado, contas, expira_em} }
 //   geral       → { periodo } TODAS as campanhas numa lista só (06/12): as das contas que a
 //                 pessoa conectou + as que a agência dela roda pra ela (só as dela)
+//   textos      → { conta_id, campanha_id } o que está escrito no anúncio do Google e as buscas bloqueadas
 //   dono        → { provedor, conta_id, campanha_id, cliente_id, fonte_id } de quem é
 //   resumo      → { provedor, periodo } por conta (app antigo, v1005 a v1007)
 //   desconectar → { provedor, conexao } revoga a autorização e apaga
@@ -567,6 +568,39 @@ async function geral(uid: string, periodo: string) {
   return json({ ok: true, periodo, meta_pronta: !!(META_SECRET && META_CONFIG_ID), conexoes: minhas.conexoes, falhas: minhas.falhas, campanhas });
 }
 
+// O que está escrito nos anúncios ligados + buscas bloqueadas. Só conta que a própria pessoa conectou.
+async function textosGoogle(uid: string, b: any) {
+  const conta = String(b.conta_id || ''), camp = String(b.campanha_id || '');
+  if (!/^\d{1,20}$/.test(conta) || !/^\d{1,20}$/.test(camp)) return json({ ok: false, erro: 'campanha' }, 400);
+  let erro = '';
+  for (const l of (await conexoesDe(uid)).filter((x) => x.provedor === 'google')) {
+    try {
+      const a = await acessoDe(l), c = a?.contas.find((x) => x.id === conta);
+      if (!a || !c) continue;
+      const busca = async (query: string) => (await gads(a.token, `customers/${c.id}/googleAds:search`, { query }, c.via)).results || [];
+      const [ads, negC, negG, ativos] = await Promise.all([
+        busca(`SELECT ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ad_group_ad.policy_summary.approval_status
+               FROM ad_group_ad WHERE campaign.id = ${camp} AND ad_group_ad.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND ad_group_ad.ad.type = 'RESPONSIVE_SEARCH_AD' LIMIT 20`),
+        busca(`SELECT campaign_criterion.keyword.text FROM campaign_criterion
+               WHERE campaign.id = ${camp} AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD' LIMIT 1000`),
+        busca(`SELECT ad_group_criterion.keyword.text FROM ad_group_criterion
+               WHERE campaign.id = ${camp} AND ad_group_criterion.negative = TRUE AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.status != 'REMOVED' LIMIT 1000`),
+        busca(`SELECT asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.sitelink_asset.description2, asset.callout_asset.callout_text
+               FROM campaign_asset WHERE campaign.id = ${camp} AND campaign_asset.status = 'ENABLED' AND campaign_asset.field_type IN ('SITELINK', 'CALLOUT') LIMIT 50`),
+      ]);
+      const txt = (v: any[]) => (v || []).map((x) => String(x?.text || '')).filter(Boolean);
+      return json({ ok: true,
+        anuncios: ads.map((r: any) => ({ titulos: txt(r.adGroupAd?.ad?.responsiveSearchAd?.headlines), descricoes: txt(r.adGroupAd?.ad?.responsiveSearchAd?.descriptions),
+          situacao: r.adGroupAd?.policySummary?.approvalStatus || '' })),
+        extras: ativos.map((r: any) => r.asset?.calloutAsset?.calloutText
+          || [r.asset?.sitelinkAsset?.linkText, r.asset?.sitelinkAsset?.description1, r.asset?.sitelinkAsset?.description2].filter(Boolean).join(' · ')).filter(Boolean),
+        bloqueadas: [...new Set([...negC.map((r: any) => r.campaignCriterion?.keyword?.text), ...negG.map((r: any) => r.adGroupCriterion?.keyword?.text)].filter(Boolean))]
+          .sort((x: any, y: any) => x.localeCompare(y, 'pt-BR')) });
+    } catch (e) { erro = (e as Error).message; console.error('[anuncios] textos', erro); }
+  }
+  return json({ ok: false, erro: erro || 'Essa conta não está conectada' }, erro ? 502 : 404);
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function definirDono(uid: string, b: any) {
   const conta_id = String(b.conta_id || '').slice(0, 60), campanha_id = String(b.campanha_id || '').slice(0, 160);
@@ -613,6 +647,7 @@ Deno.serve(async (req) => {
         if (!ehProvedor(body.provedor)) return json({ ok: false, erro: 'provedor' }, 400);
         return await desconectar(uid, body.provedor, typeof body.conexao === 'string' ? body.conexao : null);
       case 'geral': return await geral(uid, PERIODOS[body.periodo] ? body.periodo : 'mes');
+      case 'textos': return await textosGoogle(uid, body);
       case 'dono': return await definirDono(uid, body);
       default:
         return json({ ok: false, erro: 'ação desconhecida' }, 400);
