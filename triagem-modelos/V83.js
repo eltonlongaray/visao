@@ -18,7 +18,7 @@ window.TRIAGEM = {
   cores: { principal: "#8B6FA0", clara: "#EEE7F3", fundo: "#F8F5FA", tinta: "#4E3B5A" },
   // Preço de Black: o da agenda vale até o prazo; depois sobe pro "depois"
   precos: {
-    prazo: "31/12",
+    prazo: "31/12", ate: "2026-12-31",
     nome: "Black December",   // (02/12) promoção do mês: mesmos preços da Black, vale pra quem agenda até 31/12
     semDepois: true,   // (25/11) só "Preço da Black: R$ X" — o preço de depois confundia ("só posso agendar até 30/11?")
     // preço de Black (até o prazo) — se não tiver aqui, vale o preço da agenda
@@ -79,6 +79,7 @@ window.TRIAGEM = {
     eyebrow: "Black December · até 31/12",
     titulo: "Drenagem, celulite e medidas 💜",   // (06/12) drenagem é a busca que mais traz clique no Google
     texto: "Preço de Black December pra quem agenda até 31/12. Tu só paga depois do atendimento.",
+    depoisDaPromo: { eyebrow: "", texto: "Tu só paga depois do atendimento." },   // (06/12) de 01/01 em diante some o Black December
     itens: [
       { grupo: "sessao", nome: "Drenagem linfática", rot: "Drenagem linfática", sub: "45 min",
         desc: "Massagem leve, com movimentos suaves, pra aliviar o inchaço e a retenção de líquido. Boa pra quem sente as pernas pesadas ou o corpo inchado." },

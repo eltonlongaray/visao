@@ -18,7 +18,7 @@ import { abrirIdentidade } from './identidade-ui.js';
 import { PROTOCOLOS, ACOMPS, acompDoServico, fichaDoServico, FICHAS_NOMES } from './fotos-guiadas.js';
 import { carregarFinanceiro, perfilFinanceiroHtml, wirePerfilFinanceiro, aoFinalizarAtendimento, abrirFinanceiro, abrirCampanhas, abrirProdutos, custoServico, salvarCustos, finCfg } from './financeiro-ui.js';
 import { temDirect, abrirResponderInstagram, clientesDoInstagram } from './direct-instagram.js';
-import { precoAtual, promoAtiva, dataCurta } from './promo.js';
+import { precoAtual, promoAtiva, dataCurta, servicosHoje } from './promo.js';
 import * as LF from './leads-funil.js';
 import { interesseDe } from './financeiro-ui.js';
 import { carregarFichas, secaoFichaHtml, wireSecaoFicha, perfilFichaHtml, wirePerfilFicha, statusFichaClienteHtml, oferecerFichaAposAgendar } from './ficha-ui.js';
@@ -340,7 +340,7 @@ function _popupCliente(c) {
       <button class="ag-cli-wa-ed" id="agp-juntar" type="button">🔗 Juntar com outro cliente</button>
       <button class="ag-cli-wa-ed ag-cli-excluir" id="agp-excluir" type="button">🗑️ Excluir cliente</button>
     </div>
-    ${perfilFinanceiroHtml(c, { servicos: _cfg?.servicos || [] })}
+    ${perfilFinanceiroHtml(c, { servicos: servicosHoje(_cfg) })}
     ${perfilFichaHtml(_cfg, c)}
     ${depoimentosPerfilHtml()}
     ${_triagemPerfilHtml(c)}
@@ -367,7 +367,7 @@ function _popupCliente(c) {
   wirePerfilFicha(ov, _cfg, c, { clientes: _clientes(), redesenhar: _redesenharFicha });
   wireDepoimentosPerfil(ov, c);
   // compras/pagamentos: depois de salvar, reabre o perfil atualizado
-  wirePerfilFinanceiro(ov, c, { servicos: _cfg?.servicos || [], aoMudar: () => {
+  wirePerfilFinanceiro(ov, c, { servicos: servicosHoje(_cfg), aoMudar: () => {
     close(); const novo = _clientes().find(x => x.key === c.key); if (novo) _popupCliente(novo);
   } });
   wireMensagensPerfil(ov, _cfg, c);
@@ -413,7 +413,7 @@ export async function montarAgendaInline(container, { dataISO } = {}) {
       <input id="mi-zap" inputmode="tel" placeholder="(DDD) 9 9999-9999"></label>
     ${servs.length ? `<label class="input-field"><div class="input-field-label">Serviço</div>
       <select id="mi-serv"><option value="">— sem serviço —</option>
-        ${servs.map(s => `<option value="${_esc(s.id)}" data-dur="${s.duracaoMin || 60}">${_esc(s.nome)} · ${s.duracaoMin || 60}min${s.preco != null ? ` · R$ ${_preco(s.preco)}` : ''}</option>`).join('')}
+        ${servs.map(s => `<option value="${_esc(s.id)}" data-dur="${s.duracaoMin || 60}">${_esc(s.nome)} · ${s.duracaoMin || 60}min${precoAtual(_cfg, s) != null ? ` · R$ ${_preco(precoAtual(_cfg, s))}` : ''}</option>`).join('')}
       </select></label>` : ''}`;
   container.querySelector('#mi-cli')?.addEventListener('change', (e) => {
     const c = cls.find(x => x.key === e.target.value);
@@ -795,7 +795,7 @@ function _refTimes() {
 // Agenda pública, triagem e mensagens leem daqui; passou da data → preço normal.
 function _promoHtml() {
   const p = _cfg.promo || {};
-  const servs = (_cfg.servicos || []).filter(sv => (sv.nome || '').trim() && !sv.pacoteDe);
+  const servs = (_cfg.servicos || []).filter(sv => (sv.nome || '').trim());   // pacotes também: salvar aqui regrava todos os preços da promoção
   const st = promoAtiva(_cfg) ? `✅ Valendo até ${dataCurta(p.ate)}` : p.ate ? `⏸️ Terminou em ${dataCurta(p.ate)}: valem os preços normais` : 'Sem promoção: valem os preços normais';
   return `
     <div class="ag-serv-sub">Ex.: Black Friday. Até a data, o serviço com preço aqui sai por esse preço na agenda, na triagem e nas mensagens. Depois volta sozinho pro preço normal. Pra estender, é só trocar a data.</div>
@@ -983,7 +983,7 @@ ${_linkTriagemZap()}`;
       catch (e) { abrirAgenda({ modo: 'clientes' }); }
     }, 320);
   });
-  corpo.querySelector('#ag-fin')?.addEventListener('click', () => abrirFinanceiro({ clientes: _clientesVis(), servicos: _cfg.servicos || [] }));
+  corpo.querySelector('#ag-fin')?.addEventListener('click', () => abrirFinanceiro({ clientes: _clientesVis(), servicos: servicosHoje(_cfg) }));
   corpo.querySelector('#ag-direct')?.addEventListener('click', () => abrirResponderInstagram(_cfg, {
     aoMudarClientes: async () => { await _recarregarClientes(); desenhar(); } }));
   corpo.querySelector('#ag-prod')?.addEventListener('click', () => abrirProdutos());
@@ -1252,7 +1252,7 @@ export async function abrirDetalheAtendimento(agOrId) {
       await atualizarStatusAgendamento(ag.id, s); ag.status = s; await recarregar(); draw();
       showToast(s === 'finalizado' ? '✅ Finalizado!' : 'Marcado como falta', 'success');
       // finalizou → lança o pagamento (já preenchido) ou conta a sessão do pacote
-      if (s === 'finalizado') aoFinalizarAtendimento(ag, { servicos: _cfg?.servicos || [], todos: _todos });
+      if (s === 'finalizado') aoFinalizarAtendimento(ag, { servicos: servicosHoje(_cfg), todos: _todos });
     }
     catch (e) { showToast('Erro: ' + e.message, 'error'); }
   }
@@ -1304,7 +1304,7 @@ async function _formAgendamento(ag, opts = {}) {
       <input id="agf-zap" inputmode="tel" value="${_esc(ag?.cliente_contato || '')}" placeholder="(DDD) 9 9999-9999"></label>
     ${servs.length ? `<label class="input-field"><div class="input-field-label">Serviço</div>
       <select id="agf-serv"><option value="">— sem serviço —</option>
-        ${servs.map(s => `<option value="${_esc(s.id)}" ${st.servicoId === s.id ? 'selected' : ''}>${_esc(s.nome)} · ${s.duracaoMin || 60}min${s.preco != null ? ` · R$ ${_preco(s.preco)}` : ''}</option>`).join('')}
+        ${servs.map(s => `<option value="${_esc(s.id)}" ${st.servicoId === s.id ? 'selected' : ''}>${_esc(s.nome)} · ${s.duracaoMin || 60}min${precoAtual(_cfg, s) != null ? ` · R$ ${_preco(precoAtual(_cfg, s))}` : ''}</option>`).join('')}
       </select></label>` : ''}
     <div class="ag-frow">
       <label class="input-field" style="flex:1"><div class="input-field-label">Data</div>
@@ -1364,7 +1364,9 @@ async function _formAgendamento(ag, opts = {}) {
     try {
       const patch = {
         id: st.id, data, hora: st.hora, cliente_nome: nome, cliente_contato: zap,
-        servico: serv?.nome || null, preco: serv ? precoAtual(_cfg, serv) : null, duracao_min: dur,
+        servico: serv?.nome || null,
+        // mexeu só na data/hora: mantém o preço combinado quando agendou
+        preco: !serv ? null : (st.id && ag?.servico === serv.nome && ag.preco != null) ? ag.preco : precoAtual(_cfg, serv), duracao_min: dur,
       };
       const savedId = await salvarAgendamentoManual(patch);
       marcarAgendamentoVisto(st.id || savedId);   // o dono criou/editou → não é "novo"

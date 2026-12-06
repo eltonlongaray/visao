@@ -29,5 +29,7 @@ export function precoPromo(cfg, serv) {
 }
 // Preço que vale HOJE: promoção (se valendo) ou o normal do cadastro
 export const precoAtual = (cfg, serv) => precoPromo(cfg, serv) ?? (serv?.preco ?? null);
+// Lista de serviços com o preço que vale HOJE (Financeiro e seletores: nunca sugerir o preço de depois durante a promoção)
+export const servicosHoje = cfg => (cfg?.servicos || []).map(s => (precoPromo(cfg, s) != null ? { ...s, preco: precoPromo(cfg, s), precoNormal: s.preco } : s));
 // Primeiro serviço que está na promoção (o "da campanha")
 export const servicoDaPromo = cfg => (cfg?.servicos || []).find(s => precoPromo(cfg, s) != null) || null;

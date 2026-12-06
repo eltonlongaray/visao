@@ -226,6 +226,8 @@ export async function aoFinalizarAtendimento(ag, { servicos = [], todos = [], ao
   const ov = document.getElementById('fin-venda-ov');
   if (ov && s) {
     const op = ov.querySelector('#fv-op'); if (op) { op.value = 's:' + s.id; op.dispatchEvent(new Event('change')); }
+    // (06/12) vale o preço combinado quando agendou (ex.: marcou na promoção e fez a sessão depois que ela acabou)
+    if (ag.preco != null) { const iv = ov.querySelector('#fv-valor'); iv.value = _numTxt(ag.preco); iv.dispatchEvent(new Event('input')); }
   } else if (ov && ag.servico) {
     ov.querySelector('#fv-item').value = ag.servico;
     if (ag.preco != null) { ov.querySelector('#fv-valor').value = _numTxt(ag.preco); ov.querySelector('#fv-valor').dispatchEvent(new Event('input')); }

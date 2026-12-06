@@ -16,6 +16,7 @@ import { FRENTE, COSTAS, MEDIDAS, MEDIDAS_ALTURA, AREAS_TRATADAS, POSES, sessaoD
 import { subirFotoCorpo, assinarFotos } from './corpo.js';
 import { PROTOCOLOS, posesDe, nomePose, acompDoServico, fichaDoServico, conferirFoto, abrirCameraGuiada, montarAntesDepois, baixarArquivo, compartilharArquivos } from './fotos-guiadas.js';
 import { vendasDoCliente } from './financeiro-ui.js';
+import { precoAtual } from './promo.js';
 import { getAgendamentosTodos, salvarAgendamentoManual, sincronizarTaskDoAgendamento } from './agenda.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
@@ -212,7 +213,7 @@ async function _trocarTratamento(c, g, novo, ctx, atualizar) {
     let mudou = 0;
     if (sNovo && !_demo) for (const a of futuros) {
       const p = { id: a.id, data: a.data, hora: a.hora, cliente_nome: a.cliente_nome, cliente_contato: a.cliente_contato,
-        servico: sNovo.nome, preco: sNovo.preco ?? null, duracao_min: sNovo.duracaoMin || a.duracao_min };
+        servico: sNovo.nome, preco: precoAtual(ctx.cfg, sNovo), duracao_min: sNovo.duracaoMin || a.duracao_min };
       try { await salvarAgendamentoManual(p); await sincronizarTaskDoAgendamento(p, a.data).catch(() => {}); mudou++; } catch { /* segue os outros */ }
     }
     atualizar?.();

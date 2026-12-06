@@ -7,6 +7,7 @@
 // triagem-modelos/<slug>.js. Salva em `fichas` (modelo 'triagem') via RPC — SQL: sql/triagem.sql
 // ─────────────────────────────────────────────────────────────
 import { supabase } from './config-supabase.js';
+import { servicosHoje } from './promo.js?v=2';   // ?v: visitante com promo.js antigo no cache
 
 // === BLOCO 1: CARREGA A AGENDA (serviços/preços) E O MODELO DA PROFISSIONAL ===
 const SLUG = location.pathname.replace(/^\/triagem\/?/, '').replace(/\/+$/, '').split('/')[0].replace(/[^a-z0-9-]/gi, '');
@@ -26,7 +27,7 @@ let M, SERV = [], CHAVE, st, TESTE = false, PROMO = null;
   const s = document.createElement('script');
   const MOD = new URLSearchParams(location.search).get('modelo');
   const VAR = MOD === 'completa' ? '-completa' : MOD === 'nova' ? '-nova' : '';   // -completa = original guardada · -nova = versão em teste
-  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=51`;
+  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=52`;
   s.onload = iniciar;
   s.onerror = () => { app.innerHTML = '<p class="lead">Triagem não encontrada.</p>'; };
   document.head.appendChild(s);
@@ -167,11 +168,11 @@ function depoTela() {
 
 // (28/11) VITRINE DE OFERTAS na 1ª tela: marca o que quer → nome e WhatsApp → agenda. Ou "me ajuda" → triagem enxuta.
 function ofertas() {
-  const O = M.ofertas, retomar = Object.keys(st.r).length > 0;
+  const O = blackAtiva() ? M.ofertas : { ...M.ofertas, ...(M.ofertas.depoisDaPromo || {}) }, retomar = Object.keys(st.r).length > 0;
   funil(0, 'Abriu a triagem');
   const itens = O.itens.map((it, i) => ({ ...it, i, s: servPorNome(it.nome) })).filter(x => x.s);
   app.innerHTML = `<section class="tela">
-    <p class="eyebrow">${esc(O.eyebrow || '')}</p>
+    ${O.eyebrow ? `<p class="eyebrow">${esc(O.eyebrow)}</p>` : ''}
     <h1>${esc(O.titulo)}</h1>
     ${O.lead ? `<p class="lead of-lead">${esc(O.lead)}</p>` : ''}
     ${O.texto ? `<p class="ajuda-destaque">💳 ${esc(O.texto)}</p>` : ''}
@@ -449,13 +450,17 @@ function _promoDaAgenda() {
   const [, mm, dd] = PROMO.ate.split('-');
   const black = {}, depois = {};
   for (const sv of SERV) if (PROMO.precos[sv.id] != null) { black[sv.nome] = Number(PROMO.precos[sv.id]); if (sv.preco != null) depois[sv.nome] = Number(sv.preco); }
-  M.precos = { ...(M.precos || {}), prazo: `${dd}/${mm}`, black, depois };
+  M.precos = { ...(M.precos || {}), prazo: `${dd}/${mm}`, ate: PROMO.ate, black, depois };
+  SERV = servicosHoje({ servicos: SERV, promo: PROMO });   // (06/12) daqui pra frente s.preco = o que vale hoje
 }
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 // nome igual ou o da agenda começando com o do modelo ("Deusa Grega – … (avaliação + 4 sessões)")
 const servPorNome = nome => { const n = norm(nome); return n ? (SERV.find(s => norm(s.nome) === n) || SERV.find(s => norm(s.nome).startsWith(n)) || null) : null; };
 const reais = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(',00', '');
+// precos.ate ('AAAA-MM-DD') = prazo com o ANO: sem ele, "31/12" voltava a valer em 01/01 do ano seguinte
 function _prazo() {
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(M.precos?.ate || '');
+  if (a) return new Date(+a[1], a[2] - 1, +a[3], 23, 59, 59);
   const [d, m] = String(M.precos?.prazo || '').split('/').map(Number);
   return d && m ? new Date(new Date().getFullYear(), m - 1, d, 23, 59, 59) : null;
 }

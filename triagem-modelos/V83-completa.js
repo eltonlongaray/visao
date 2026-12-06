@@ -23,7 +23,8 @@ window.TRIAGEM = {
   cores: { principal: "#8B6FA0", clara: "#EEE7F3", fundo: "#F8F5FA", tinta: "#4E3B5A" },
   // Preço de Black: o da agenda vale até o prazo; depois sobe pro "depois"
   precos: {
-    prazo: "30/11",
+    prazo: "31/12", ate: "2026-12-31",
+    nome: "Black December",
     semDepois: true,   // (25/11) só "Preço da Black: R$ X" — o preço de depois confundia ("só posso agendar até 30/11?")
     // preço de Black (até o prazo) — se não tiver aqui, vale o preço da agenda
     black: { "Esculpe Detox": 597, "Deusa Grega": 197 },
@@ -35,7 +36,7 @@ window.TRIAGEM = {
 
   // (25/11) caixa em destaque acima do "Escolher meu horário" (só durante a Black)
   avisoAgendar: [
-    "📅 Pode agendar agora pra dezembro: o preço da Black vale pra quem marca até 30/11, mesmo que a sessão seja depois.",
+    "📅 Preço de Black December pra quem agenda até 31/12.",
     "💳 Tu não paga nada agora. Paga só no dia, depois do atendimento.",
   ],
 
