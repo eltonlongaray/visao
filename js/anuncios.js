@@ -3,7 +3,7 @@
 // ─── ÍNDICE ──────────────────────────────────────────────────
 // BLOCO 1: SERVIDOR (Edge Function "anuncios")
 // BLOCO 2: CONTAS (totais, contatos, leitura em palavras simples)
-// BLOCO 3: VISÃO GERAL (período, filtros, totais e a lista de campanhas pelo nome)
+// BLOCO 3: INÍCIO (cards Minhas campanhas · Mentorados) E A LISTA DE CADA UM (filtros e totais)
 // BLOCO 4: UMA CAMPANHA (números, onde apareceu, de quem é, fases)
 // BLOCO 5: CONTAS CONECTADAS (Meta: uma por portfólio · Google)
 // ─────────────────────────────────────────────────────────────
@@ -76,10 +76,10 @@ export function leituraSimples(x) {
 const _donoKey = x => x.agencia ? '' : x.dono?.cliente_id ? `c:${x.dono.cliente_id}` : x.dono?.fonte_id ? `f:${x.dono.fonte_id}` : 'nada';
 const _donoNome = x => x.dono?.cliente ? `👤 ${x.dono.cliente}` : x.dono?.fonte || '';
 
-// === BLOCO 3: VISÃO GERAL ===
-let _ov = null, _d = null, _periodo = 'mes', _rede = '', _grupo = '', _dono = '';
-// Separa o que é da própria pessoa do que ela cuida pros mentorados
-const GRUPOS = [['', 'Todas'], ['minhas', '🙋 Minhas'], ['ment', '🎓 Mentorados']];
+// === BLOCO 3: INÍCIO E LISTA ===
+let _ov = null, _ls = null, _d = null, _teve = false, _periodo = 'mes', _rede = '', _grupo = 'minhas', _dono = '';
+// Separa o que é da própria pessoa do que ela cuida pros mentorados (Élton, 06/12: dois cards)
+const GRUPOS = { minhas: { ic: '🙋', nome: 'Minhas campanhas' }, ment: { ic: '🎓', nome: 'Mentorados' } };
 const _grupoDe = x => !x.agencia && x.dono?.cliente_id ? 'ment' : 'minhas';
 
 function _tela(id, titulo, aoFechar) {
@@ -100,60 +100,79 @@ function _tela(id, titulo, aoFechar) {
 
 export async function abrirAnuncios() {
   if (document.getElementById('anu-ov')) return;
-  _d = null; _rede = ''; _grupo = ''; _dono = '';
+  _d = null; _teve = false; _periodo = 'mes';
   _ov = _tela('anu-ov', '📣 Campanhas', () => { _ov = null; });
-  _ov.querySelector('.ag-scroll').addEventListener('click', _cliqueGeral);
+  _ov.querySelector('.ag-scroll').addEventListener('click', _clique);
   await _carregar();
 }
 
+function _abrirLista(grupo) {
+  _grupo = grupo; _rede = ''; _dono = '';
+  _ls = _tela('anu-ls', `${GRUPOS[grupo].ic} ${GRUPOS[grupo].nome}`, () => { _ls = null; });
+  _ls.querySelector('.ag-scroll').addEventListener('click', _clique);
+  _pintarLista();
+}
+
 async function _carregar() {
-  const alvo = _ov?.querySelector('.ag-scroll'); if (!alvo) return;
-  const pedido = _periodo;
-  alvo.innerHTML = `${_d ? _chipsPeriodo() : ''}<div class="ag-load">Buscando suas campanhas…</div>`;
+  const alvo = (_ls || _ov)?.querySelector('.ag-scroll'); if (!alvo) return;
+  const pedido = _periodo, chips = _ls ? _chipsPeriodo() : '';
+  alvo.innerHTML = `${chips}<div class="ag-load">Buscando suas campanhas…</div>`;
   try {
     const d = await _chamar('geral', { periodo: pedido });
     if (pedido !== _periodo || !_ov) return;   // trocou no meio
-    _d = d; _pintarGeral();
+    _d = d; _teve = _teve || !!d.campanhas?.length; _pintar();
   } catch (e) {
-    if (pedido === _periodo && _ov) alvo.innerHTML = `${_chipsPeriodo()}<div class="ag-erro">Não deu pra buscar suas campanhas.<br><small>${_esc(e.message)}</small></div>`;
+    if (pedido === _periodo && _ov) alvo.innerHTML = `${chips}<div class="ag-erro">Não deu pra buscar suas campanhas.<br><small>${_esc(e.message)}</small></div>`;
   }
 }
+const _pintar = () => { _pintarInicio(); _pintarLista(); };
 
 const _chip = (attr, txt, on) => `<button type="button" class="camp-fchip${on ? ' sel' : ''}" ${attr}>${txt}</button>`;
 const _chipsPeriodo = () => `<div class="camp-fchips">${PERIODOS.map(([k, t]) => _chip(`data-per="${k}"`, t, k === _periodo)).join('')}</div>`;
 
-function _pintarGeral() {
+const _hub = (attr, ic, t, sub) => `<button class="fr-hubcard" ${attr} type="button"><span class="fr-hub-ic">${ic}</span><span class="fr-hub-tx"><b>${t}</b><small>${sub}</small></span></button>`;
+
+function _pintarInicio() {
   const alvo = _ov?.querySelector('.ag-scroll'); if (!alvo || !_d) return;
-  const todas = _d.campanhas || [], conex = _d.conexoes || [];
-  if (!conex.length && !todas.length) {   // começo: nada conectado ainda (ou nada no período)
-    alvo.innerHTML = `${_introHtml()}${_chipsPeriodo()}${_rodapeHtml()}`; return;
-  }
-  const redes = [...new Set(todas.map(x => x.provedor))];
-  const temMent = todas.some(x => _grupoDe(x) === 'ment');
-  if (!temMent) _grupo = '';
-  const doGrupo = todas.filter(x => !_grupo || _grupoDe(x) === _grupo);
-  // com mentorado, os nomes só aparecem depois de escolher o grupo (senão mistura tudo de novo)
-  const donos = new Map((temMent && !_grupo ? [] : doGrupo).filter(x => x.dono).map(x => [_donoKey(x), _donoNome(x)]));
+  const todas = _d.campanhas || [], conex = _d.conexoes || [], caiu = conex.filter(c => c.venceu);
+  const quando = (PERIODOS.find(p => p[0] === _periodo)?.[1] || '').toLowerCase();
+  const card = g => {
+    const l = todas.filter(x => _grupoDe(x) === g), t = somarCampanhas(l), pessoas = new Set(l.map(_donoKey)).size;
+    const sub = l.length ? `${_pl(l.length, 'campanha', 'campanhas')}${g === 'ment' ? ` de ${_pl(pessoas, 'mentorado', 'mentorados')}` : ''}<br>${_din(t.gasto)} · ${_pl(t.contatos, 'contato', 'contatos')} · ${quando}`
+      : g === 'ment' ? 'As campanhas que você cuida pra outra pessoa' : 'Os anúncios dos seus negócios';
+    return _hub(`data-lista="${g}"`, GRUPOS[g].ic, GRUPOS[g].nome, sub);
+  };
+  const contas = conex.filter(c => !c.venceu).reduce((s, c) => s + (c.contas || []).length, 0);
+  alvo.innerHTML = `
+    ${caiu.length ? `<button class="anu-aviso" data-contas type="button">⏳ ${caiu.length === 1 ? `A conexão com ${caiu[0].provedor === 'meta' ? 'a Meta' : 'o Google'} caiu` : `${caiu.length} conexões caíram`}. Toque pra conectar de novo.</button>` : ''}
+    ${!conex.length && !todas.length && !_teve ? _introHtml() : ''}
+    ${card('minhas')}${card('ment')}
+    ${_hub('data-origem', '🧭', 'De onde vieram suas clientes', 'Da página até quem pagou, e o que mudou na campanha')}
+    ${_hub('data-contas', '🔌', 'Contas conectadas', contas ? _pl(contas, 'conta de anúncio', 'contas de anúncio') : 'Conecte a Meta e o Google')}`;
+}
+
+function _pintarLista() {
+  const alvo = _ls?.querySelector('.ag-scroll'); if (!alvo || !_d) return;
+  const todas = _d.campanhas || [], doGrupo = todas.filter(x => _grupoDe(x) === _grupo);
+  const redes = [...new Set(doGrupo.map(x => x.provedor))];
+  const donos = new Map(doGrupo.filter(x => x.dono).map(x => [_donoKey(x), _donoNome(x)]));
   const verDonos = donos.size > 1 || (donos.size && doGrupo.some(x => !x.dono));
   if (_rede && !redes.includes(_rede)) _rede = '';
   if (_dono && !donos.has(_dono)) _dono = '';
-  const lista = doGrupo.filter(x => (!_rede || x.provedor === _rede) && (!_dono || _donoKey(x) === _dono));
-  const t = somarCampanhas(lista), caiu = conex.filter(c => c.venceu);
+  const lista = doGrupo.filter(x => (!_rede || x.provedor === _rede) && (!_dono || _donoKey(x) === _dono)), t = somarCampanhas(lista);
   alvo.innerHTML = `
-    ${caiu.length ? `<button class="anu-aviso" data-contas type="button">⏳ ${caiu.length === 1 ? `A conexão com ${caiu[0].provedor === 'meta' ? 'a Meta' : 'o Google'} caiu` : `${caiu.length} conexões caíram`}. Toque pra conectar de novo.</button>` : ''}
     ${(_d.falhas || []).map(f => `<div class="anu-aviso">⚠️ Não deu pra ler a conta <b>${_esc(f.conta)}</b> agora.</div>`).join('')}
-    ${temMent ? `<div class="camp-fchips">${GRUPOS.map(([k, t]) => _chip(`data-grupo="${k}"`, t, _grupo === k)).join('')}</div>` : ''}
     ${_chipsPeriodo()}
     ${verDonos ? `<div class="camp-fchips">${_chip('data-dono=""', _grupo === 'ment' ? 'Todos' : 'Todas', !_dono)}${[...donos].map(([k, n]) => _chip(`data-dono="${_esc(k)}"`, _esc(n), _dono === k)).join('')}</div>` : ''}
     ${redes.length > 1 ? `<div class="camp-fchips">${_chip('data-rede=""', 'Meta e Google', !_rede)}${redes.map(r => _chip(`data-rede="${r}"`, `${REDES[r].ic} ${REDES[r].nome}`, _rede === r)).join('')}</div>` : ''}
-    <div class="mp-res">
+    ${lista.length ? `<div class="mp-res">
       ${lista.length > 1 ? `<div class="mp-res-tit">Somando ${lista.length} campanhas</div>` : ''}
       ${_numeros({ ...t, alcance: null })}
       ${t.custoContato ? `<small class="mp-nota">Cada contato custou <b>${_din(t.custoContato)}</b>.</small>` : ''}
       ${t.foraDaSoma ? `<small class="mp-nota">${_pl(t.foraDaSoma, 'campanha em outra moeda ficou', 'campanhas em outra moeda ficaram')} fora da soma.</small>` : ''}
     </div>
-    ${lista.length ? `<div class="anu-lista">${lista.map(x => _cardHtml(x, todas.indexOf(x))).join('')}</div>` : '<div class="ag-vazio">Nenhuma campanha rodou nesse período.</div>'}
-    ${_rodapeHtml()}`;
+    <div class="anu-lista">${lista.map(x => _cardHtml(x, todas.indexOf(x))).join('')}</div>`
+    : `<div class="ag-vazio">Nenhuma campanha rodou nesse período.${_grupo === 'ment' ? '<br><small>Pra uma campanha aparecer aqui, abra ela em Minhas campanhas e toque em "De quem é essa campanha".</small>' : ''}</div>`}`;
 }
 
 function _cardHtml(x, i) {
@@ -176,13 +195,6 @@ function _numeros(x) {
     </div>`;
 }
 
-function _rodapeHtml() {
-  const contas = (_d?.conexoes || []).filter(c => !c.venceu).reduce((s, c) => s + (c.contas || []).length, 0);
-  const card = (attr, ic, t, s) => `<button class="fr-hubcard" ${attr} type="button"><span class="fr-hub-ic">${ic}</span><span class="fr-hub-tx"><b>${t}</b><small>${s}</small></span></button>`;
-  return `${card('data-origem', '🧭', 'De onde vieram suas clientes', 'Da página até quem pagou, e o que mudou na campanha')}
-    ${card('data-contas', '🔌', 'Contas conectadas', contas ? _pl(contas, 'conta de anúncio', 'contas de anúncio') : 'Conecte a Meta e o Google')}`;
-}
-
 function _introHtml() {
   return `<div class="mp-intro">
       <div class="mp-intro-tit">Seus anúncios aqui dentro</div>
@@ -191,12 +203,12 @@ function _introHtml() {
     </div>`;
 }
 
-async function _cliqueGeral(e) {
+async function _clique(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.per) { if (b.dataset.per !== _periodo) { _periodo = b.dataset.per; _carregar(); } return; }
-  if ('rede' in b.dataset) { _rede = b.dataset.rede; _pintarGeral(); return; }
-  if ('grupo' in b.dataset) { _grupo = b.dataset.grupo; _dono = ''; _pintarGeral(); return; }
-  if ('dono' in b.dataset) { _dono = b.dataset.dono; _pintarGeral(); return; }
+  if ('rede' in b.dataset) { _rede = b.dataset.rede; _pintarLista(); return; }
+  if (b.dataset.lista) return _abrirLista(b.dataset.lista);
+  if ('dono' in b.dataset) { _dono = b.dataset.dono; _pintarLista(); return; }
   if ('contas' in b.dataset) return _abrirContas();
   if ('camp' in b.dataset) return _abrirCampanha(_d.campanhas[+b.dataset.camp]);
   if ('origem' in b.dataset) {
@@ -271,7 +283,7 @@ async function _escolherDono(x, aoMudar) {
         cliente_id: valor.startsWith('c:') ? valor.slice(2) : null, fonte_id: valor.startsWith('f:') ? valor.slice(2) : null });
       const d = await _chamar('geral', { periodo: _periodo });   // o servidor diz quem ficou com o quê
       _d = d; Object.assign(x, d.campanhas.find(k => k.provedor === x.provedor && k.conta_id === x.conta_id && k.id === x.id) || {});
-      fechar(); aoMudar(); _pintarGeral(); showToast('✅ Salvo', 'success');
+      fechar(); aoMudar(); _pintar(); showToast('✅ Salvo', 'success');
     } catch (e) { showToast(e.message, 'error'); botao.disabled = false; }
   };
   ov.querySelector('[data-ok]').onclick = e => { if (!v || v === 'nada') { showToast('Escolha um mentorado ou um negócio', 'info'); return; } salvar(v, !!ov.querySelector('#anu-toda')?.checked, e.currentTarget); };
