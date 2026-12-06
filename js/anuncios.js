@@ -235,8 +235,10 @@ function _abrirCampanha(x) {
         ${_ondeHtml(x)}
       </div>
       ${x.agencia ? '' : `<button class="fr-hubcard" data-dono-mudar type="button"><span class="fr-hub-ic">👤</span><span class="fr-hub-tx"><b>De quem é essa campanha</b><small>${x.dono ? `${_esc(_donoNome(x))}${x.dono.visivel ? ' · aparece no Falcon dessa pessoa' : ''}` : 'Toque pra escolher o mentorado ou o negócio'}</small></span></button>`}
-      <div id="anu-fases"></div>`;
+      <div id="anu-fases"></div><div id="anu-mentor"></div>`;
     alvo.querySelector('[data-dono-mudar]')?.addEventListener('click', () => _escolherDono(x, pintar));
+    // (06/12) o mentor vê aqui o que antes só aparecia na conta do mentorado
+    if (slug && !x.agencia) import('./campanha-mentor.js?v=1').then(m => m.desenharMentor(alvo.querySelector('#anu-mentor'), { slug, campanha: x.nome })).catch(() => {});
     if (slug) import('./campanha-fases.js?v=20261204f').then(m => m.desenharCampanha(alvo.querySelector('#anu-fases'), slug, { titulo: '🧭 Do anúncio até quem pagou' })).catch(() => {});
   };
   pintar();
