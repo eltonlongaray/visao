@@ -1,5 +1,5 @@
 -- Agendar pelo link grava o PRECO DA PROMOCAO enquanto ela vale (antes gravava sempre o normal).
--- So muda o preco gravado; horarios, encaixe e regras seguem iguais. NAO RODADO AINDA (06/12/2026).
+-- So muda o preco gravado; horarios, encaixe e regras seguem iguais. RODADO em 06/12/2026.
 begin;
 
 CREATE OR REPLACE FUNCTION public.criar_agendamento(p_slug text, p_data date, p_hora text, p_nome text, p_contato text, p_servico_id text)
