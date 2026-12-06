@@ -51,7 +51,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 type Provedor = 'google' | 'meta';
-type Conta = { id: string; nome: string; moeda: string };
+type Conta = { id: string; nome: string; moeda: string; via?: string };
 type Linha = { user_id: string; provedor: Provedor; conexao: string; nome: string | null; token: string; contas: Conta[]; expira_em: string | null };
 type Campanha = { provedor: Provedor; conta_id: string; conta_nome: string; moeda: string; id: string; nome: string; ativa: boolean | null;
   gasto: number; impressoes: number; alcance: number | null; cliques: number; conversas: number; cadastros: number; conversoes: number; onde: any[]; ate?: string };
@@ -96,10 +96,11 @@ async function tokenGoogle(params: Record<string, string>) {
 }
 
 // Chamada à API do Google Ads (sem developer token: desde 09/09/2026 o acesso é do projeto)
-async function gads(token: string, path: string, body?: unknown) {
+// `via`: conta de administrador (MCC) por onde a pessoa chega nessa conta
+async function gads(token: string, path: string, body?: unknown, via?: string) {
   const r = await fetch(`https://googleads.googleapis.com/${GADS_V}/${path}`, {
     method: body ? 'POST' : 'GET',
-    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { Authorization: `Bearer ${token}`, ...(via ? { 'login-customer-id': via } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));
@@ -111,23 +112,43 @@ async function gads(token: string, path: string, body?: unknown) {
   return j;
 }
 
-// Lista as contas de anúncio que a pessoa acessa (pula contas de administrador e canceladas)
-async function contasGoogle(token: string) {
-  const { resourceNames = [] } = await gads(token, 'customers:listAccessibleCustomers');
-  const contas: { id: string; nome: string; moeda: string }[] = [];
-  for (const rn of (resourceNames as string[]).slice(0, 25)) {
+// Lista as contas de anúncio que a pessoa acessa: as diretas e as que ficam dentro de uma conta
+// de administrador. Sem nenhuma, `motivo` diz por quê (aparece em Contas conectadas).
+async function contasGoogle(token: string): Promise<{ contas: Conta[]; motivo: string }> {
+  let nomes: string[] = [];
+  try { nomes = (await gads(token, 'customers:listAccessibleCustomers')).resourceNames || []; }
+  catch (e) { if ((e as Error).message !== 'NOT_ADS_USER') throw e; }
+  if (!nomes.length) return { contas: [], motivo: 'Esse e-mail não tem conta no Google Ads. Conecte com o e-mail que entra no Google Ads.' };
+  const contas = new Map<string, Conta>(), admins: string[] = [];
+  let erro = '';
+  for (const rn of nomes.slice(0, 25)) {
     const id = String(rn).split('/')[1];
     try {
       const j = await gads(token, `customers/${id}/googleAds:search`, {
         query: 'SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.manager, customer.status FROM customer',
       });
       const c = j?.results?.[0]?.customer;
-      if (!c || c.manager || c.status !== 'ENABLED') continue;
-      contas.push({ id, nome: c.descriptiveName || `Conta ${id}`, moeda: c.currencyCode || 'BRL' });
-    } catch { /* conta sem acesso direto: pula */ }
-    if (contas.length >= MAX_CONTAS) break;
+      if (!c || c.status !== 'ENABLED') continue;
+      if (c.manager) admins.push(id);
+      else contas.set(id, { id, nome: c.descriptiveName || `Conta ${id}`, moeda: c.currencyCode || 'BRL' });
+    } catch (e) { const m = (e as Error).message; if (m !== 'CUSTOMER_NOT_ENABLED') erro = m; }
   }
-  return contas;
+  for (const adm of admins) {
+    try {
+      const j = await gads(token, `customers/${adm}/googleAds:search`, {
+        query: `SELECT customer_client.id, customer_client.descriptive_name, customer_client.currency_code FROM customer_client
+                WHERE customer_client.manager = FALSE AND customer_client.status = 'ENABLED'`,
+      }, adm);
+      for (const x of j.results || []) {
+        const c = x.customerClient, id = String(c?.id || '');
+        if (id && !contas.has(id)) contas.set(id, { id, nome: c.descriptiveName || `Conta ${id}`, moeda: c.currencyCode || 'BRL', via: adm });
+      }
+    } catch (e) { erro = (e as Error).message; }
+  }
+  const lista = [...contas.values()].slice(0, MAX_CONTAS);
+  if (erro) console.error('[anuncios] contas google', erro);
+  return { contas: lista, motivo: lista.length ? '' : erro ? `O Google não deixou ler as contas (${erro}).`
+    : admins.length ? 'A conta de administrador desse e-mail não tem nenhuma conta de anúncio ativa dentro.' : 'As contas do Google Ads desse e-mail estão canceladas.' };
 }
 
 async function resumoGoogle(token: string, contas: { id: string; nome: string; moeda: string }[], periodo: string) {
@@ -139,7 +160,7 @@ async function resumoGoogle(token: string, contas: { id: string; nome: string; m
         query: `SELECT campaign.id, campaign.name, campaign.status, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions
                 FROM campaign WHERE segments.date DURING ${durante} AND metrics.impressions > 0
                 ORDER BY metrics.cost_micros DESC LIMIT 20`,
-      });
+      }, (c as Conta).via);
       const campanhas = (j.results || []).map((r: any) => ({
         id: String(r.campaign?.id || ''),
         nome: r.campaign?.name || 'Campanha',
@@ -186,12 +207,13 @@ async function tokenMeta(params: Record<string, string>) {
   return { ok: r.ok, data: await r.json().catch(() => ({})) };
 }
 
-async function contasMeta(token: string) {
-  const j = await graph(token, 'me/adaccounts', { fields: 'name,account_id,currency,account_status', limit: '50' });
-  return (j.data || [])
-    .filter((a: any) => a.account_status === 1)                  // 1 = ativa
-    .slice(0, MAX_CONTAS)
+const META_EM_USO = new Set([1, 3, 8, 9]);   // ativa, com pagamento pendente ou em prazo extra
+async function contasMeta(token: string): Promise<{ contas: Conta[]; motivo: string }> {
+  const todas = (await graph(token, 'me/adaccounts', { fields: 'name,account_id,currency,account_status', limit: '50' })).data || [];
+  const contas = todas.filter((a: any) => META_EM_USO.has(a.account_status)).slice(0, MAX_CONTAS)
     .map((a: any) => ({ id: String(a.account_id), nome: a.name || `Conta ${a.account_id}`, moeda: a.currency || 'BRL' }));
+  const nomes = todas.map((a: any) => a.name || a.account_id).slice(0, 3).join(', ');
+  return { contas, motivo: contas.length ? '' : todas.length ? `A Meta diz que está desativada ou fechada: ${nomes}.` : 'Nenhuma conta de anúncio foi liberada nesse portfólio.' };
 }
 
 // Contatos: conversas iniciadas no WhatsApp/Direct/Messenger + cadastros (formulário)
@@ -251,7 +273,7 @@ async function concluir(state: string, code: string): Promise<string> {
     if (!ok || !data.refresh_token || !data.access_token) return 'erro';
     if (!String(data.scope || '').includes(ESCOPO_GOOGLE)) return 'sem_permissao';
     token = data.refresh_token;
-    try { contas = await contasGoogle(data.access_token); } catch (e) { console.error('[anuncios] contas google', (e as Error).message); }
+    try { contas = (await contasGoogle(data.access_token)).contas; } catch (e) { console.error('[anuncios] contas google', (e as Error).message); }
   } else {
     const a = await tokenMeta({ redirect_uri: REDIRECT, code });
     if (!a.ok || !a.data.access_token) return 'erro';
@@ -267,7 +289,7 @@ async function concluir(state: string, code: string): Promise<string> {
       if (b.ok && b.data.access_token) { token = b.data.access_token; seg = Number(b.data.expires_in || seg); }
     }
     expira = seg ? new Date(Date.now() + seg * 1000).toISOString() : null;
-    try { contas = await contasMeta(token); } catch (e) { console.error('[anuncios] contas meta', (e as Error).message); }
+    try { contas = (await contasMeta(token)).contas; } catch (e) { console.error('[anuncios] contas meta', (e as Error).message); }
   }
   const { error } = await sb.from('ads_contas').upsert({
     user_id: st.user_id, provedor: st.provedor, conexao, nome, token, expira_em: expira, contas,
@@ -363,9 +385,9 @@ const daLinha = (q: any, l: Linha) => q.eq('user_id', l.user_id).eq('provedor', 
 const marcarVencida = (l: Linha) => daLinha(sb.from('ads_contas').update({ expira_em: new Date(Date.now() - 1000).toISOString() }), l);
 
 // Token pronto pra usar + contas (confere de novo se conectou sem nenhuma). null = venceu/revogada
-async function acessoDe(l: Linha): Promise<{ token: string; contas: Conta[] } | null> {
+async function acessoDe(l: Linha): Promise<{ token: string; contas: Conta[]; motivo: string } | null> {
   if (venceu(l)) return null;
-  let token = l.token, contas = l.contas || [];
+  let token = l.token, contas = l.contas || [], motivo = '';
   if (l.provedor === 'google') {
     const { ok, data } = await tokenGoogle({ grant_type: 'refresh_token', refresh_token: l.token });
     if (!ok || !data.access_token) {
@@ -375,10 +397,14 @@ async function acessoDe(l: Linha): Promise<{ token: string; contas: Conta[] } | 
     token = data.access_token;
   }
   if (!contas.length) {
-    contas = await (l.provedor === 'google' ? contasGoogle(token) : contasMeta(token)).catch(() => []);
+    try { ({ contas, motivo } = await (l.provedor === 'google' ? contasGoogle(token) : contasMeta(token))); }
+    catch (e) {
+      if (e instanceof MetaExpirou) { await marcarVencida(l); return null; }
+      motivo = `${l.provedor === 'google' ? 'O Google' : 'A Meta'} não deixou ler as contas (${(e as Error).message}).`;
+    }
     if (contas.length) await daLinha(sb.from('ads_contas').update({ contas }), l);
   }
-  return { token, contas };
+  return { token, contas, motivo };
 }
 
 // Campanhas de uma conta da Meta: as que rodaram no período + as ligadas agora
@@ -415,7 +441,7 @@ async function campanhasGoogle(token: string, c: Conta, periodo: string): Promis
     query: `SELECT campaign.id, campaign.name, campaign.status, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions
             FROM campaign WHERE segments.date DURING ${PERIODOS[periodo]?.google || 'THIS_MONTH'}
             ORDER BY metrics.cost_micros DESC LIMIT 100`,
-  });
+  }, c.via);
   return (j.results || []).map((r: any) => ({
     provedor: 'google' as Provedor, conta_id: c.id, conta_nome: c.nome, moeda: c.moeda,
     id: String(r.campaign?.id || ''), nome: r.campaign?.name || 'Campanha', ativa: r.campaign?.status === 'ENABLED',
@@ -485,9 +511,9 @@ async function campanhasDaPessoa(uid: string, periodo: string, soContasMeta: Set
   const linhas = await conexoesDe(uid);
   const conexoes: any[] = [], tarefas = new Map<string, { l: Linha; token: string; c: Conta }[]>();   // conta → por quais conexões dá pra ler
   for (const l of linhas) {
-    let a: { token: string; contas: Conta[] } | null = null, erro = '';
+    let a: Awaited<ReturnType<typeof acessoDe>> = null, erro = '';
     try { a = await acessoDe(l); } catch { erro = 'Não respondeu agora'; }
-    conexoes.push({ provedor: l.provedor, conexao: l.conexao, nome: l.nome, contas: a?.contas || l.contas || [], expira_em: l.expira_em, venceu: !a && !erro, erro });
+    conexoes.push({ provedor: l.provedor, conexao: l.conexao, nome: l.nome, contas: a?.contas || l.contas || [], expira_em: l.expira_em, venceu: !a && !erro, erro, aviso: a?.motivo || '' });
     for (const c of a?.contas || []) {
       const k = `${l.provedor}|${c.id}`;
       if (l.provedor === 'meta' && soContasMeta && !soContasMeta.has(c.id)) continue;

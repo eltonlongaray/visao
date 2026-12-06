@@ -289,7 +289,7 @@ function _abrirContas() {
         <div class="mp-res-tit">${REDES[p].ic} ${p === 'meta' ? 'Meta <small>(Facebook, Instagram e WhatsApp)</small>' : 'Google <small>(Pesquisa, YouTube e Maps)</small>'}</div>
         ${l.map(c => `<div class="mp-cofre anu-cx">
           <div class="mp-item-tx"><b>${_esc(c.nome || (p === 'meta' ? 'Facebook' : 'Google Ads'))}</b>
-            <small>${c.venceu ? '⏳ Caiu. Conecte de novo.' : c.erro ? `⚠️ ${_esc(c.erro)}` : (c.contas || []).length ? _esc(c.contas.map(k => k.nome).join(', ')) : 'Nenhuma conta de anúncio ativa'}${!c.venceu && c.expira_em ? ` · vale até ${new Date(c.expira_em).toLocaleDateString('pt-BR')}` : ''}</small></div>
+            <small>${c.venceu ? '⏳ Caiu. Conecte de novo.' : c.erro ? `⚠️ ${_esc(c.erro)}` : (c.contas || []).length ? _esc(c.contas.map(k => k.nome).join(', ')) : _esc(c.aviso || 'Nenhuma conta de anúncio ativa')}${!c.venceu && c.expira_em ? ` · vale até ${new Date(c.expira_em).toLocaleDateString('pt-BR')}` : ''}</small></div>
           <button class="anu-x" data-desc="${p}" data-cx="${_esc(c.conexao)}" type="button">Desconectar</button></div>`).join('')}
         ${pronta ? `<button class="${l.length ? 'btn-secondary' : 'btn-primary'} mp-btn" data-conectar="${p}" type="button">${l.length ? (p === 'meta' ? '＋ Conectar outro portfólio' : '🔄 Conectar de novo') : `⚡ Conectar ${p === 'meta' ? 'a Meta' : 'o Google'}`}</button>` : '<button class="btn-primary mp-btn" type="button" disabled>Em breve</button>'}
         ${p === 'meta' ? '<small class="mp-nota">Cada portfólio empresarial é uma conexão. Se os anúncios de um mentorado ficam em outro portfólio, conecte ele também.</small>'
