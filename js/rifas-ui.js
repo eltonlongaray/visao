@@ -7,7 +7,7 @@
 import {
   getMinhasRifas, criarRifa, atualizarRifa, excluirRifa,
   getParticipantes, marcarPago, removerParticipante, sortearPremio, definirStatusSorteio,
-  getExpirados, apagarExpirado, prazoPagar, PRAZO_PAGAR_H,
+  getExpirados, apagarExpirado, prazoPagar, PRAZO_PAGAR_H, prazoDaRifa, devolverExpirado,
   getMpConta, iniciarConexaoMp, desconectarMp,
 } from './rifas.js';
 import { showToast, confirmModal } from './aviso-tela.js';
@@ -201,6 +201,12 @@ function desenharEditor() {
       <label class="input-field"><div class="input-field-label">💬 Seu WhatsApp <span class="ag-lbl-opt">— botão de contato no link</span></div>
         <input id="rf-whatsapp" inputmode="tel" value="${_esc(r.whatsapp || '')}" placeholder="(DDD) 9 9999-9999"></label>
 
+      <div class="rf-sec-lbl">⏰ Prazo pra pagar</div>
+      <label class="input-field"><div class="input-field-label">Quem reserva e não paga nesse prazo perde o número <span class="ag-lbl-opt">— sem prazo, o número fica reservado até você liberar</span></div>
+        <select id="rf-prazo">
+          ${[[0, 'Sem prazo (recomendado se o Pix cai na tua chave)'], [24, '24 horas'], [48, '48 horas'], [72, '3 dias']].map(([v, t]) => `<option value="${v}" ${(prazoDaRifa(r) || 0) === v ? 'selected' : ''}>${t}</option>`).join('')}
+        </select></label>
+
       <label class="ag-ativar" style="margin-top:14px">
         <input type="checkbox" id="rf-ativo" ${r.ativo ? 'checked' : ''}>
         <span><b>Rifa ativa</b> — ligada, o link funciona e as pessoas podem escolher números.</span>
@@ -310,7 +316,7 @@ function _participantesHtml() {
 
 // "⏳ faltam 5h pra pagar" no número ainda não pago
 function _prazoHtml(p) {
-  const fim = prazoPagar(p); if (!fim) return '';
+  const fim = prazoPagar(p, _sel); if (!fim) return '';
   const min = Math.round((fim.getTime() - Date.now()) / 60000);
   if (min <= 0) return '<small class="rf-part-prazo fim">⌛ Prazo acabou: o número vai voltar a ficar livre</small>';
   const falta = min < 60 ? `${min} min` : `${Math.floor(min / 60)}h`;
@@ -322,15 +328,16 @@ function _expiradosHtml() {
   if (!_exp.length) return '';
   const link = _sel.slug ? _linkDe(_sel.slug) : '';
   return `
-    <div class="rf-sec-lbl">⌛ Perderam o número <span class="ag-lbl-opt">— não pagaram em ${PRAZO_PAGAR_H}h, o número voltou a ficar livre</span></div>
+    <div class="rf-sec-lbl">⌛ Perderam o número <span class="ag-lbl-opt">— não pagaram no prazo e o número voltou a ficar livre. Pagou? Toque em ↩ pra devolver</span></div>
     <div class="rf-parts">
       ${_exp.map(e => {
-        const msg = `Oi ${e.nome || ''}! O prazo de ${PRAZO_PAGAR_H}h pra pagar o número ${e.numero} da ${_sel.titulo || 'rifa'} acabou e ele voltou a ficar livre. Se ainda quiser participar, escolhe o número de novo antes de pagar (pode ser o mesmo, se ainda estiver livre): ${link}`;
+        const msg = `Oi ${e.nome || ''}! O prazo de ${prazoDaRifa(_sel) || PRAZO_PAGAR_H}h pra pagar o número ${e.numero} da ${_sel.titulo || 'rifa'} acabou e ele voltou a ficar livre. Se ainda quiser participar, escolhe o número de novo antes de pagar (pode ser o mesmo, se ainda estiver livre): ${link}`;
         const wa = _waLink(e.contato, msg);
         return `<div class="rf-part expirado">
           <span class="rf-part-num">${e.numero}</span>
           <div class="rf-part-info"><b>${_esc(e.nome || '—')}</b>${e.contato ? `<small>${_esc(e.contato)}</small>` : '<small class="ag-sem-zap">sem WhatsApp</small>'}</div>
           ${wa ? `<a class="rf-part-wa" href="${wa}" target="_blank" rel="noopener" title="Avisar no WhatsApp">${WA_SVG}</a>` : ''}
+          <button class="rf-part-x" data-dev-exp="${_esc(e.id)}" type="button" aria-label="Devolver o número" title="Devolver o número">↩</button>
           <button class="rf-part-x" data-rm-exp="${_esc(e.id)}" type="button" aria-label="Tirar da lista">✕</button>
         </div>`;
       }).join('')}
@@ -424,6 +431,16 @@ function wireEditor(corpo) {
     if (!confirm(`Remover o número ${p.numero} (${p.nome})?`)) return;
     try { await removerParticipante(p.id); _parts = _parts.filter(x => x.id !== p.id); _refreshParts(); showToast('Número liberado', 'info'); }
     catch (e) { showToast('Erro: ' + e.message, 'error'); }
+  });
+  corpo.querySelectorAll('[data-dev-exp]').forEach(b => b.onclick = async () => {
+    const e = _exp.find(x => x.id === b.dataset.devExp); if (!e) return;
+    if (!confirm(`Devolver o número ${e.numero} pra ${e.nome || 'essa pessoa'}?`)) return;
+    try {
+      await devolverExpirado(e.id);
+      _exp = _exp.filter(x => x.id !== e.id);
+      try { _parts = await getParticipantes(_sel.id); } catch {}
+      _refreshParts(); showToast(`↩ Número ${e.numero} devolvido`, 'success');
+    } catch (er) { showToast(er.message, 'error'); }
   });
   corpo.querySelectorAll('[data-rm-exp]').forEach(b => b.onclick = async () => {
     try { await apagarExpirado(b.dataset.rmExp); _exp = _exp.filter(x => x.id !== b.dataset.rmExp); _refreshParts(); }
@@ -562,6 +579,7 @@ function _lerForm() {
     pix_modo: _sel?.pix_modo === 'mp' ? 'mp'
       : (q('input[name="rf-modo"]:checked')?.value === 'mp_connect' ? 'mp_connect' : 'estatico'),
     ativo: !!q('#rf-ativo')?.checked,
+    ...(q('#rf-prazo') ? { prazo_pagar_h: Number(q('#rf-prazo').value) || null } : {}),
   };
 }
 

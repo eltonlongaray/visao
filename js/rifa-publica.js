@@ -13,6 +13,9 @@ const _pad2 = n => String(n).padStart(2, '0');
 const _semAcento = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const WA_SVG_RF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="flex:none"><path d="M17.5 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.06 2.88 1.21 3.08c.15.2 2.09 3.2 5.07 4.49.71.31 1.26.49 1.69.63.71.23 1.35.19 1.86.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.19-.57-.34zM12 2a10 10 0 0 0-8.55 15.2L2 22l4.9-1.28A10 10 0 1 0 12 2zm5.9 15.9A8 8 0 0 1 7.6 19.2l-.28-.17-2.9.76.77-2.83-.18-.29A8 8 0 1 1 17.9 17.9z"/></svg>';
 
+// Prazo da rifa em texto ("24h", "3 dias")
+const _prazoTxt = (h) => (h % 24 === 0 && h > 24) ? `${h / 24} dias` : `${h}h`;
+
 function _waRifaLink(rifa, extraMsg) {
   let d = String(rifa?.whatsapp || '').replace(/\D/g, '');
   if (!d) return null;
@@ -284,7 +287,7 @@ export async function renderRifaPublica(app, slug) {
           <input id="rf-nome" placeholder="Nome completo" autocomplete="name"></label>
         <label class="input-field"><div class="input-field-label">Seu WhatsApp</div>
           <input id="rf-zap" inputmode="tel" placeholder="(DDD) 9 9999-9999" autocomplete="tel"></label>
-        <div class="rf-prazo">⏰ Depois de reservar, você tem <b>24h pra pagar</b>. Se não pagar, o número volta a ficar livre pra outra pessoa.</div>
+        ${Number(rifa.prazo_pagar_h) > 0 ? `<div class="rf-prazo">⏰ Depois de reservar, você tem <b>${_prazoTxt(rifa.prazo_pagar_h)} pra pagar</b>. Se não pagar, o número volta a ficar livre pra outra pessoa.</div>` : ''}
         <button class="btn-primary" id="rf-confirmar" type="button">Reservar e pagar com Pix</button>
       </div>`;
   }
@@ -363,7 +366,7 @@ export async function renderRifaPublica(app, slug) {
         <div class="rf-pix-t">🎟️ Número${nums.length > 1 ? 's' : ''} ${nums.join(', ')} reservado${nums.length > 1 ? 's' : ''}!</div>
         ${rifa.data_sorteio ? `<div class="rf-pix-sorteio">📅 Sorteio: <b>${_dataBr(rifa.data_sorteio)}</b></div>` : ''}
         <div class="rf-pix-valor">Pague <b>R$ ${_preco(valor)}</b> no Pix</div>
-        ${dinamico ? '' : `<div class="rf-prazo">⏰ Pague em até <b>24h</b>. Depois disso o número volta a ficar livre e você precisa escolher de novo antes de pagar.</div>`}
+        ${dinamico || !(Number(rifa.prazo_pagar_h) > 0) ? '' : `<div class="rf-prazo">⏰ Pague em até <b>${_prazoTxt(rifa.prazo_pagar_h)}</b>. Depois disso o número volta a ficar livre e você precisa escolher de novo antes de pagar.</div>`}
         ${dinamico ? `<div class="rf-pix-status" id="rf-status">⏳ Aguardando o pagamento cair…</div>` : ''}
         ${codigo ? `<div class="rf-golpe">🛡️ <b>Antes de pagar:</b> pague só por este código${!dinamico && rifa.pix_nome ? ` e confira se quem recebe é <b>${_esc(rifa.pix_nome)}</b>` : ''}. O Falcon nunca pede Pix por mensagem ou WhatsApp.</div>` : ''}
         ${!dinamico && codigo ? `<div class="rf-pix-doacao">💛 Na <b>descrição/mensagem</b> do Pix escreva: <b>Doação — ${_esc(rifa.titulo || 'rifa')}</b></div>` : ''}

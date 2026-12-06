@@ -6590,11 +6590,12 @@ async function rifaAcao(RF, rifa, parts, p) {
   const quem = (x) => `<b>${x.numero}</b> ${_esc(x.nome || 'sem nome')}${x.pago ? ' ✅' : ''}`;
   // Prazo de 24h pra pagar: quanto falta e quem já perdeu o número
   const falta = (x) => {
-    const fim = RF.prazoPagar(x); if (!fim) return '';
+    const fim = RF.prazoPagar(x, rifa); if (!fim) return '';
     const min = Math.round((fim.getTime() - Date.now()) / 60000);
     return min <= 0 ? ' <small>(prazo acabou)</small>' : ` <small>(faltam ${min < 60 ? `${min} min` : `${Math.floor(min / 60)}h`})</small>`;
   };
   const exp = ['ver', 'quem', 'expirados'].includes(p.acao) ? await RF.getExpirados(rifa.id) : [];
+  const prazoH = RF.prazoDaRifa(rifa) || RF.PRAZO_PAGAR_H;
 
   if (p.acao === 'ver') {
     const linhas = [
@@ -6606,7 +6607,7 @@ async function rifaAcao(RF, rifa, parts, p) {
       linhas.push(`Arrecadado: <b>${_reais(pagos.length * valor)}</b>${naoPagos.length ? ` · a receber: ${_reais(naoPagos.length * valor)}` : ''}`);
       if (rifa.valor_meta) linhas.push(`Meta: ${_reais(rifa.valor_meta)} (${Math.round((pagos.length * valor / rifa.valor_meta) * 100)}%)`);
     }
-    if (exp.length) linhas.push(`⌛ Perderam o número por não pagar em ${RF.PRAZO_PAGAR_H}h: <b>${exp.length}</b>`);
+    if (exp.length) linhas.push(`⌛ Perderam o número por não pagar em ${prazoH}h: <b>${exp.length}</b>`);
     return linhas.join('<br>');
   }
   if (p.acao === 'pendentes') {
@@ -6615,7 +6616,7 @@ async function rifaAcao(RF, rifa, parts, p) {
   }
   if (p.acao === 'expirados') {
     if (!exp.length) return `🎟️ Em ${nome} ninguém perdeu o número por falta de pagamento.`;
-    return `⌛ <b>Perderam o número</b> em ${nome} (não pagaram em ${RF.PRAZO_PAGAR_H}h):<br>${exp.slice(0, 30).map(quem).join('<br>')}<br><small>Se a pessoa aparecer pra pagar, ela escolhe o número de novo no link. O aviso pronto pro WhatsApp está na tela da rifa.</small>`;
+    return `⌛ <b>Perderam o número</b> em ${nome} (não pagaram em ${prazoH}h):<br>${exp.slice(0, 30).map(quem).join('<br>')}<br><small>Se a pessoa aparecer pra pagar, ela escolhe o número de novo no link. O aviso pronto pro WhatsApp está na tela da rifa.</small>`;
   }
   const alvo = PNG.acharParticipantes(parts, p);
   if (p.acao === 'quem') {
@@ -6623,7 +6624,7 @@ async function rifaAcao(RF, rifa, parts, p) {
     const livres = p.numeros.filter(n => !alvo.some(x => Number(x.numero) === n));
     const perdeu = (n) => exp.find(e => Number(e.numero) === n);
     return [...alvo.map(x => quem(x) + falta(x)), ...livres.map(n => perdeu(n)
-      ? `<b>${n}</b> <em>livre</em> <small>(era de ${_esc(perdeu(n).nome || 'alguém')}, que não pagou em ${RF.PRAZO_PAGAR_H}h)</small>`
+      ? `<b>${n}</b> <em>livre</em> <small>(era de ${_esc(perdeu(n).nome || 'alguém')}, que não pagou em ${prazoH}h)</small>`
       : `<b>${n}</b> <em>livre</em>`)].join('<br>');
   }
   if (!alvo.length) {
