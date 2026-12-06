@@ -79,6 +79,7 @@ function _normalizar(d) {
   // pix_modo do app só pode ser 'estatico' ou 'mp_connect' ('mp' é do Pitter, setado por SQL)
   if (d.pix_modo === 'estatico' || d.pix_modo === 'mp_connect') out.pix_modo = d.pix_modo;
   if (d.ativo !== undefined) out.ativo = !!d.ativo;
+  if (d.prazo_pagar_h !== undefined) out.prazo_pagar_h = Number(d.prazo_pagar_h) > 0 ? Number(d.prazo_pagar_h) : null;
   return out;
 }
 
@@ -87,11 +88,21 @@ function _normalizar(d) {
 // ═══════════════════════════════════════════════════════════════
 // Prazo pra pagar: quem não paga em 24h perde o número (sql/rifa-prazo-24h.sql).
 // O banco libera os vencidos e guarda quem perdeu em rifa_expirados.
+// (06/12) O prazo é por rifa (rifas.prazo_pagar_h; vazio = sem prazo), sql/rifa-prazo-opcional.sql.
 export const PRAZO_PAGAR_H = 24;
-export function prazoPagar(p) {
-  if (!p || p.pago) return null;
+export const prazoDaRifa = (r) => (r && Number(r.prazo_pagar_h) > 0) ? Number(r.prazo_pagar_h) : null;
+export function prazoPagar(p, rifa) {
+  const h = rifa === undefined ? PRAZO_PAGAR_H : prazoDaRifa(rifa);
+  if (!p || p.pago || !h) return null;
   const t = Date.parse(p.reservado_em || p.created_at || '');
-  return isNaN(t) ? null : new Date(t + PRAZO_PAGAR_H * 3600e3);
+  return isNaN(t) ? null : new Date(t + h * 3600e3);
+}
+
+// Devolve o número de quem perdeu o prazo (se ainda estiver livre)
+export async function devolverExpirado(id) {
+  const { data, error } = await supabase.rpc('rifa_devolver_expirado', { p_id: id });
+  if (error) throw new Error(/function|rifa_devolver/i.test(error.message) ? 'Falta rodar o SQL sql/rifa-prazo-opcional.sql' : error.message);
+  return data;
 }
 
 export async function getParticipantes(rifaId) {
