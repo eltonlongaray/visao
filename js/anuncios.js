@@ -77,7 +77,10 @@ const _donoKey = x => x.agencia ? '' : x.dono?.cliente_id ? `c:${x.dono.cliente_
 const _donoNome = x => x.dono?.cliente ? `👤 ${x.dono.cliente}` : x.dono?.fonte || '';
 
 // === BLOCO 3: VISÃO GERAL ===
-let _ov = null, _d = null, _periodo = 'mes', _rede = '', _dono = '';
+let _ov = null, _d = null, _periodo = 'mes', _rede = '', _grupo = '', _dono = '';
+// Separa o que é da própria pessoa do que ela cuida pros mentorados
+const GRUPOS = [['', 'Todas'], ['minhas', '🙋 Minhas'], ['ment', '🎓 Mentorados']];
+const _grupoDe = x => !x.agencia && x.dono?.cliente_id ? 'ment' : 'minhas';
 
 function _tela(id, titulo, aoFechar) {
   const ov = document.createElement('div');
@@ -97,7 +100,7 @@ function _tela(id, titulo, aoFechar) {
 
 export async function abrirAnuncios() {
   if (document.getElementById('anu-ov')) return;
-  _d = null; _rede = ''; _dono = '';
+  _d = null; _rede = ''; _grupo = ''; _dono = '';
   _ov = _tela('anu-ov', '📣 Campanhas', () => { _ov = null; });
   _ov.querySelector('.ag-scroll').addEventListener('click', _cliqueGeral);
   await _carregar();
@@ -126,18 +129,22 @@ function _pintarGeral() {
     alvo.innerHTML = `${_introHtml()}${_chipsPeriodo()}${_rodapeHtml()}`; return;
   }
   const redes = [...new Set(todas.map(x => x.provedor))];
-  const donos = new Map(todas.filter(x => x.dono).map(x => [_donoKey(x), _donoNome(x)]));
-  const _semMent = x => !x.agencia && !x.dono?.cliente_id;
-  const semDono = todas.some(x => x.dono?.cliente_id) && todas.some(_semMent);
+  const temMent = todas.some(x => _grupoDe(x) === 'ment');
+  if (!temMent) _grupo = '';
+  const doGrupo = todas.filter(x => !_grupo || _grupoDe(x) === _grupo);
+  // com mentorado, os nomes só aparecem depois de escolher o grupo (senão mistura tudo de novo)
+  const donos = new Map((temMent && !_grupo ? [] : doGrupo).filter(x => x.dono).map(x => [_donoKey(x), _donoNome(x)]));
+  const verDonos = donos.size > 1 || (donos.size && doGrupo.some(x => !x.dono));
   if (_rede && !redes.includes(_rede)) _rede = '';
-  if (_dono && !donos.has(_dono) && !(_dono === 'nada' && semDono)) _dono = '';
-  const lista = todas.filter(x => (!_rede || x.provedor === _rede) && (!_dono || (_dono === 'nada' ? _semMent(x) : _donoKey(x) === _dono)));
+  if (_dono && !donos.has(_dono)) _dono = '';
+  const lista = doGrupo.filter(x => (!_rede || x.provedor === _rede) && (!_dono || _donoKey(x) === _dono));
   const t = somarCampanhas(lista), caiu = conex.filter(c => c.venceu);
   alvo.innerHTML = `
     ${caiu.length ? `<button class="anu-aviso" data-contas type="button">⏳ ${caiu.length === 1 ? `A conexão com ${caiu[0].provedor === 'meta' ? 'a Meta' : 'o Google'} caiu` : `${caiu.length} conexões caíram`}. Toque pra conectar de novo.</button>` : ''}
     ${(_d.falhas || []).map(f => `<div class="anu-aviso">⚠️ Não deu pra ler a conta <b>${_esc(f.conta)}</b> agora.</div>`).join('')}
+    ${temMent ? `<div class="camp-fchips">${GRUPOS.map(([k, t]) => _chip(`data-grupo="${k}"`, t, _grupo === k)).join('')}</div>` : ''}
     ${_chipsPeriodo()}
-    ${donos.size ? `<div class="camp-fchips">${_chip('data-dono=""', 'Todas', !_dono)}${[...donos].map(([k, n]) => _chip(`data-dono="${_esc(k)}"`, _esc(n), _dono === k)).join('')}${semDono ? _chip('data-dono="nada"', 'Sem mentorado', _dono === 'nada') : ''}</div>` : ''}
+    ${verDonos ? `<div class="camp-fchips">${_chip('data-dono=""', _grupo === 'ment' ? 'Todos' : 'Todas', !_dono)}${[...donos].map(([k, n]) => _chip(`data-dono="${_esc(k)}"`, _esc(n), _dono === k)).join('')}</div>` : ''}
     ${redes.length > 1 ? `<div class="camp-fchips">${_chip('data-rede=""', 'Meta e Google', !_rede)}${redes.map(r => _chip(`data-rede="${r}"`, `${REDES[r].ic} ${REDES[r].nome}`, _rede === r)).join('')}</div>` : ''}
     <div class="mp-res">
       ${lista.length > 1 ? `<div class="mp-res-tit">Somando ${lista.length} campanhas</div>` : ''}
@@ -188,6 +195,7 @@ async function _cliqueGeral(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.per) { if (b.dataset.per !== _periodo) { _periodo = b.dataset.per; _carregar(); } return; }
   if ('rede' in b.dataset) { _rede = b.dataset.rede; _pintarGeral(); return; }
+  if ('grupo' in b.dataset) { _grupo = b.dataset.grupo; _dono = ''; _pintarGeral(); return; }
   if ('dono' in b.dataset) { _dono = b.dataset.dono; _pintarGeral(); return; }
   if ('contas' in b.dataset) return _abrirContas();
   if ('camp' in b.dataset) return _abrirCampanha(_d.campanhas[+b.dataset.camp]);
