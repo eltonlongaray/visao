@@ -77,13 +77,17 @@ window.TRIAGEM = {
   // "Me ajuda a escolher" leva pra triagem ENXUTA (perguntasRapidas). A completa: ?modelo=completa
   ofertas: {
     eyebrow: "Black December · até 31/12",
-    titulo: "Celulite, estrias e medidas 💜",
+    titulo: "Drenagem, celulite e medidas 💜",   // (06/12) drenagem é a busca que mais traz clique no Google
     texto: "Preço de Black December pra quem agenda até 31/12. Tu só paga depois do atendimento.",
     itens: [
+      { grupo: "sessao", nome: "Drenagem linfática", rot: "Drenagem linfática", sub: "45 min",
+        desc: "Massagem leve, com movimentos suaves, pra aliviar o inchaço e a retenção de líquido. Boa pra quem sente as pernas pesadas ou o corpo inchado." },
       { grupo: "sessao", nome: "Sessão para celulite", rot: "Sessão para celulite", sub: "45 min",
         desc: "45 min focados na celulite, com blends de óleos essenciais e cremes naturais. Bom pra começar e sentir o resultado." },
       { grupo: "sessao", nome: "Deusa Grega", rot: "Deusa Grega", sub: "1h15 · celulite e estrias",
         desc: "Massagem com óleos e cremes naturais pra celulite e estrias: modela, reduz medida e deixa a pele lisinha." },
+      { grupo: "tratamento", nome: "Pacote Drenagem linfática", rot: "Drenagem linfática", sub: "5 sessões",
+        desc: "5 sessões de 45 min pra cuidar do inchaço e da retenção com continuidade, em vez de uma vez só." },
       { grupo: "tratamento", nome: "Esculpe Detox", rot: "Esculpe Detox", sub: "5 sessões (avaliação + 4)",
         desc: "5 sessões de 45 min, com avaliação inicial (já com massagem), acompanhamento e avaliação final: desincha, elimina toxinas e modela. Ótimo quando a celulite vem junto com inchaço e gordura localizada." },
       { grupo: "tratamento", nome: "Pacote Deusa Grega", rot: "Deusa Grega", sub: "5 sessões",
