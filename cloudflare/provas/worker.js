@@ -3,6 +3,7 @@
 // BLOCO 2 — QUEM É (token do Supabase) E O QUE PODE VER
 // BLOCO 3 — HANDLER (enviar, baixar, conferir, listar, apagar)
 // BLOCO 4 — ARQUIVOS (fotos do chat, arquivos, fotos do corpo, foto de perfil)
+// BLOCO 5 — FAXINA POR TEMPO (chamada todo dia pelo banco)
 // ─────────────────────────────────────────────────────────────
 // Vídeos e prints das provas dos desafios no R2 (19/10/2026): no Supabase o
 // tráfego de saída grátis é 5 GB/mês e os vídeos estouraram; o R2 não cobra
@@ -74,6 +75,7 @@ export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
     if (new URL(req.url).pathname.startsWith('/a/')) return arquivos(req, env);
+    if (new URL(req.url).pathname === '/faxina') return faxina(req, env);
     const quem = await quemE(req, env);
     if (!quem) return json(req, { erro: 'precisa estar logado' }, 401);
     const url = new URL(req.url);
@@ -244,4 +246,63 @@ async function arquivos(req, env) {
     return json(req, { ok: true });
   }
   return json(req, { erro: 'método' }, 405);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BLOCO 5: FAXINA POR TEMPO (06/12/2026)
+// ═══════════════════════════════════════════════════════════════
+// Antes só saía o que o DONO limpava ao abrir a tela; quem abandonava o app
+// deixava tudo pesando. Agora o banco chama esta rota todo dia (pg_cron,
+// sql/faxina-automatica.sql) com a chave em "x-faxina". O Worker pergunta ao
+// banco o que ainda está em uso e apaga o resto que tem mais de 2 dias.
+// Só mexe em provas/prendas dos desafios e em foto/arquivo do chat: corpo,
+// avatar e depo nunca entram. Sem a resposta certa do banco, não apaga nada.
+const FAXINA_IDADE = 2 * DIA * 1000;
+
+async function rpcFaxina(env, nome, corpo) {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${nome}`, {
+    method: 'POST', headers: { apikey: env.SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+  });
+  if (!r.ok) throw new Error(`banco ${r.status}`);
+  return r.status === 204 ? null : r.json();
+}
+
+async function vencidosDo(balde, podeSair, usados) {
+  const lixo = [];
+  let cursor;
+  do {
+    const r = await balde.list({ limit: 1000, cursor });
+    for (const o of r.objects) {
+      if (podeSair(o.key) && !usados.has(o.key) && Date.now() - new Date(o.uploaded).getTime() > FAXINA_IDADE) lixo.push(o);
+    }
+    cursor = r.truncated ? r.cursor : undefined;
+  } while (cursor);
+  return lixo;
+}
+
+async function faxina(req, env) {
+  if (req.method !== 'POST') return json(req, { erro: 'método' }, 405);
+  const chave = req.headers.get('x-faxina') || '';
+  if (!chave) return json(req, { erro: 'chave' }, 401);
+  const { simular = false } = await req.json().catch(() => ({}));
+  let uso;
+  try { uso = await rpcFaxina(env, 'faxina_em_uso', { p_chave: chave }); } catch { return json(req, { erro: 'sem lista' }, 401); }
+  if (uso?.ok !== true || !Array.isArray(uso.caminhos)) return json(req, { erro: 'sem lista' }, 502);
+
+  const usados = new Set(uso.caminhos);
+  const provas = await vencidosDo(env.PROVAS, c => CAMINHO_OK.test(c), usados);
+  const chat = await vencidosDo(env.ARQUIVOS, c => ARQ_OK.test(c) && ['chat', 'arq'].includes(tipoDo(c)), usados);
+  const total = [...provas, ...chat].reduce((s, o) => s + o.size, 0);
+  if (simular === true) return json(req, { ok: true, simulado: true, provas: provas.length, chat: chat.length, bytes: total });
+
+  let apagados = 0, bytes = 0, erro = null;
+  for (const [balde, lista] of [[env.PROVAS, provas], [env.ARQUIVOS, chat]]) {
+    for (let i = 0; i < lista.length; i += 1000) {
+      const lote = lista.slice(i, i + 1000);
+      try { await balde.delete(lote.map(o => o.key)); apagados += lote.length; bytes += lote.reduce((s, o) => s + o.size, 0); }
+      catch (e) { erro = String(e?.message || e).slice(0, 200); }
+    }
+  }
+  await rpcFaxina(env, 'faxina_registrar', { p_chave: chave, p_onde: 'r2', p_apagados: apagados, p_bytes: bytes, p_erro: erro }).catch(() => {});
+  return json(req, { ok: !erro, apagados, bytes, erro });
 }
