@@ -1,0 +1,10 @@
+name = "visao-push-worker"
+main = "worker.js"
+compatibility_date = "2024-09-23"
+
+[triggers]
+crons = ["* * * * *"]
+
+[[kv_namespaces]]
+binding = "KV"
+id = "b6d2eacf28d44f59a19c2c0e9ef7aeee"

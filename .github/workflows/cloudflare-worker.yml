@@ -10,7 +10,7 @@ name: Publicar Worker do Pet
 on:
   push:
     branches: [main]
-    paths: ['cloudflare/pet-ia/**', 'cloudflare/provas/**']
+    paths: ['cloudflare/pet-ia/**', 'cloudflare/provas/**', 'cloudflare/push/**']
   workflow_dispatch:
 
 jobs:
@@ -69,3 +69,25 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: cloudflare/provas
+
+  # Worker "visao-push-worker" (lembretes e avisos). Os secrets VAPID e API_KEY
+  # já estão na Cloudflare e continuam lá a cada publicação.
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir secrets
+        id: tem
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CONTA: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$CONTA" ]; then echo "ok=1" >> "$GITHUB_OUTPUT";
+          else echo "::warning::Faltam os secrets CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID; Worker dos lembretes não publicado."; fi
+      - name: Publicar
+        if: steps.tem.outputs.ok == '1'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloudflare/push
