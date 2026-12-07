@@ -80,13 +80,13 @@ export async function createUserWithEmailAndPassword(_auth, email, password) {
 }
 // Sair NUNCA pode falhar: se o servidor recusar (sessão vencida, sem rede),
 // limpa a sessão deste aparelho mesmo assim — senão a pessoa fica presa logada.
+// Sai SÓ deste aparelho ('local'): o padrão do Supabase derrubava a conta em todos.
 export async function signOut(_auth) {
   // Antes de sair: este aparelho para de receber os lembretes desta conta
   try { await (await import('./notificacoes.js')).desligarAvisosDoAparelho(); } catch {}
-  const { error } = await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) {
     console.warn('[auth] signOut no servidor falhou, limpando local:', error.message);
-    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     try { Object.keys(localStorage).filter(k => k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch {}
   }
   _currentUser = null;

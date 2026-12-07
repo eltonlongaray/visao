@@ -16,6 +16,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { auth } from './autenticacao.js';
+import { supabase } from './config-supabase.js';
 
 // ── Config ───────────────────────────────────────────────────
 const WORKER_URL    = 'https://visao-push-worker.eltonvisao.workers.dev';
@@ -98,12 +99,15 @@ export async function subscribeToPush() {
       localStorage.setItem(VAPID_KEY_STORE, VAPID_PUBLIC_KEY);
     }
 
-    // Envia assinatura ao Worker
-    await fetch(`${WORKER_URL}/subscribe`, {
+    // Envia assinatura ao Worker. O token prova que a conta é de quem está logado;
+    // `aparelho` deixa cada conta ter vários (celular + computador) sem repetir o mesmo.
+    const { data } = await supabase.auth.getSession();
+    const r = await fetch(`${WORKER_URL}/subscribe`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-API-Key': WORKER_API_KEY },
-      body: JSON.stringify({ userId, subscription: sub.toJSON() }),
+      body: JSON.stringify({ userId, subscription: sub.toJSON(), aparelho: _idAparelho(), token: data?.session?.access_token }),
     });
+    if (!r.ok) throw new Error('cadastro do aparelho recusado: ' + r.status);
     localStorage.setItem(DONO_KEY, userId);
   } catch (err) {
     console.warn('[notif] subscribeToPush:', err.message);
@@ -119,6 +123,13 @@ export async function subscribeToPush() {
 // morre: o Worker recebe 410 e apaga; a próxima conta ganha um endereço novo.
 // ═══════════════════════════════════════════════════════════════
 const DONO_KEY = 'falcon_push_dono';
+
+// Id fixo deste navegador (só um número sorteado, não identifica a pessoa)
+function _idAparelho() {
+  let id = localStorage.getItem('falcon_aparelho');
+  if (!id) { id = crypto.randomUUID?.() || String(Math.random()).slice(2) + Date.now(); localStorage.setItem('falcon_aparelho', id); }
+  return id;
+}
 
 // Nunca lança e nunca passa de 3 s: "Sair" não pode travar por causa disto.
 export async function desligarAvisosDoAparelho() {
@@ -205,7 +216,7 @@ export async function cancelNotif(tag) {
     fetch(`${WORKER_URL}/schedule`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json', 'X-API-Key': WORKER_API_KEY },
-      body: JSON.stringify({ tag }),
+      body: JSON.stringify({ tag, userId }),
     }).catch(() => {});
   }
   // Cancela do SW (se TimestampTrigger ou pushManager)
