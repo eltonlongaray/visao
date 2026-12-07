@@ -153,7 +153,12 @@ export async function renderAgendaPublica(app, slug) {
   _montarDias();
 
   // (28/11) promoção da Agenda: até a data o serviço sai pelo preço dela (o agendamento grava esse preço)
-  const servicos = (Array.isArray(cfg.servicos) ? cfg.servicos : []).map(s => (precoPromo(cfg, s) != null ? { ...s, preco: precoAtual(cfg, s), precoNormal: s.preco } : s));
+  // (07/12) passou a data da promoção → o serviço EM DESTAQUE que era dela some sozinho da agenda
+  // (antes ficava com o selo da Black e o "pagando até" vencido). Pra voltar, é só estender a data.
+  const _promoAcabou = s => !!(s.destaque && cfg.promo?.ate && cfg.promo.precos?.[s.id] != null && precoPromo(cfg, s) == null);
+  const servicos = (Array.isArray(cfg.servicos) ? cfg.servicos : [])
+    .filter(s => !_promoAcabou(s) && !(s.pacoteDe && _promoAcabou(cfg.servicos.find(x => x.id === s.pacoteDe) || {})))
+    .map(s => (precoPromo(cfg, s) != null ? { ...s, preco: precoAtual(cfg, s), precoNormal: s.preco } : s));
 
   // ── Navegação por SEMANA (‹ 07–13 Set ›), igual ao lado do profissional ──
   const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -238,7 +243,7 @@ export async function renderAgendaPublica(app, slug) {
   // Pacote dentro do serviço: o item do pacote (pacoteDe) não aparece na lista, vira opção do serviço.
   const _lista = () => servicos.filter(s => !s.pacoteDe).sort((a, b) => (!!b.destaque) - (!!a.destaque));
   // Veio da triagem com foco num produto só (modelo com focoNoServico): sem lista de outros serviços
-  const FOCO = !!(TRI && TRI.foco && (TRI.servicos || []).length);
+  const FOCO = !!(TRI && TRI.foco && (TRI.servicos || []).some(id => servicos.some(s => s.id === id)));
   const _baseDe = s => (s && s.pacoteDe ? servicos.find(x => x.id === s.pacoteDe) || s : s);
   const _pacoteDe = s => (s ? servicos.find(x => x.pacoteDe === s.id) || null : null);
   const _comboServs = () => combo.map(id => servicos.find(s => s.id === id)).filter(Boolean);
