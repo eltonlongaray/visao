@@ -579,13 +579,13 @@ async function textosGoogle(uid: string, b: any) {
       if (!a || !c) continue;
       const busca = async (query: string) => (await gads(a.token, `customers/${c.id}/googleAds:search`, { query }, c.via)).results || [];
       const [ads, negC, negG, ativos] = await Promise.all([
-        busca(`SELECT ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ad_group_ad.policy_summary.approval_status
+        busca(`SELECT ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ad_group_ad.policy_summary.approval_status, campaign.id, ad_group.status, ad_group_ad.status, ad_group_ad.ad.type
                FROM ad_group_ad WHERE campaign.id = ${camp} AND ad_group_ad.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND ad_group_ad.ad.type = 'RESPONSIVE_SEARCH_AD' LIMIT 20`),
-        busca(`SELECT campaign_criterion.keyword.text FROM campaign_criterion
+        busca(`SELECT campaign_criterion.keyword.text, campaign.id, campaign_criterion.negative, campaign_criterion.type FROM campaign_criterion
                WHERE campaign.id = ${camp} AND campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD' LIMIT 1000`),
-        busca(`SELECT ad_group_criterion.keyword.text FROM ad_group_criterion
+        busca(`SELECT ad_group_criterion.keyword.text, campaign.id, ad_group_criterion.negative, ad_group_criterion.type, ad_group_criterion.status FROM ad_group_criterion
                WHERE campaign.id = ${camp} AND ad_group_criterion.negative = TRUE AND ad_group_criterion.type = 'KEYWORD' AND ad_group_criterion.status != 'REMOVED' LIMIT 1000`),
-        busca(`SELECT asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.sitelink_asset.description2, asset.callout_asset.callout_text
+        busca(`SELECT asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.sitelink_asset.description2, asset.callout_asset.callout_text, campaign.id, campaign_asset.status, campaign_asset.field_type
                FROM campaign_asset WHERE campaign.id = ${camp} AND campaign_asset.status = 'ENABLED' AND campaign_asset.field_type IN ('SITELINK', 'CALLOUT') LIMIT 50`),
       ]);
       const txt = (v: any[]) => (v || []).map((x) => String(x?.text || '')).filter(Boolean);
