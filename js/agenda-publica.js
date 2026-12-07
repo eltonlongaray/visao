@@ -370,14 +370,19 @@ export async function renderAgendaPublica(app, slug) {
       </button>`
       : (_servSel() ? (_baseDe(_servSel()).horarios ? _servCardHorario(_baseDe(_servSel())) : _servCard(_baseDe(_servSel()), true)) + _pacoteHtml() : '');
     if (FOCO || _lista().length <= 1) return `<div class="ap-serv-wrap"><div class="ap-serv-tit">Serviço</div>${escolhido}</div>`;
+    // (07/12) o serviço em destaque abre escolhido, mas as OUTRAS opções ficam sempre
+    // à vista logo abaixo (antes ficavam atrás de um botão e ninguém via).
+    const atual = combo.length <= 1 ? _baseDe(_servSel())?.id : null;
+    const outras = _lista().filter(s => s.id !== atual);
+    const chip = s => `<button class="ap-serv-chip" data-serv="${_esc(s.id)}" type="button">
+        <span class="ap-serv-nm">${s.destaque ? '🖤 ' : ''}${_esc(s.nome)}</span>
+        <span class="ap-serv-mt">${s.duracaoMin || cfg.duracao_min} min${s.preco != null ? ` · R$ ${_precoTxt(s.preco)}` : ''}</span>
+      </button>`;
     return `<div class="ap-serv-wrap">
       <div class="ap-serv-tit">Serviço escolhido</div>
-      <button class="ap-serv-toggle" id="ap-serv-toggle" type="button" aria-expanded="${servAberto}">
-        <span>${servAberto ? '▴ Fechar a lista de serviços' : `▾ Aperte aqui para ver todos os serviços (${_lista().length})`}</span>
-      </button>
-      ${servAberto
-        ? _lista().map(s => _servCard(s, combo.length <= 1 && _baseDe(_servSel())?.id === s.id)).join('')
-        : escolhido}
+      ${escolhido}
+      ${outras.length ? `<div class="ap-serv-outras-tit">👇 Outras opções de atendimento (${outras.length})</div>
+      <div class="ap-serv-chips">${outras.map(chip).join('')}</div>` : ''}
     </div>`;
   }
 

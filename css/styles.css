@@ -8271,6 +8271,9 @@ body.rota-publica .bottom-nav { display: none !important; }
 .ap-serv-op { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; padding: 11px 14px; margin-bottom: 7px; border: 1px solid var(--border); border-radius: 12px; background: var(--card-2); color: var(--text); cursor: pointer; }
 .ap-serv-op.sel { border-color: var(--accent); background: rgba(124,58,237,.12); }
 .ap-serv-toggle { display: flex; align-items: center; justify-content: center; width: 100%; margin: 0 0 9px; padding: 11px 14px; border: 1.5px dashed var(--accent-2); border-radius: 12px; background: transparent; color: var(--accent-2); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.ap-serv-outras-tit { margin: 14px 0 8px; font-size: 15px; font-weight: 800; color: var(--text); }
+.ap-serv-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.ap-serv-chip { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border: 1.5px solid var(--accent-2); border-radius: 12px; background: var(--card-2); color: var(--text); font: inherit; cursor: pointer; }
 .ap-serv-nm { font-size: 14px; font-weight: 700; }
 .ap-serv-mt { font-size: 12px; color: var(--muted); }
 .ap-form-serv { font-size: 13px; color: var(--text); margin-bottom: 12px; }
