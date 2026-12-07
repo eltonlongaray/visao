@@ -9239,6 +9239,15 @@ body.rota-publica .bottom-nav { display: none !important; }
 .fs-trat-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
 .fs-trat-btns .fi-btn { flex: 1; min-width: 140px; }
 .fs-trat-novo { margin-top: 6px; }
+/* (07/12) sessão registrada = botão que abre (antes era um texto apagado) */
+.fs-sess-dica { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 12px 0 6px; }
+.fs-sess-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-bottom: 6px; padding: 12px; min-height: 48px; background: var(--card-2); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; color: var(--text); text-align: left; cursor: pointer; font-family: inherit; }
+.fs-sess-item b { display: block; font-size: 14px; font-weight: 700; }
+.fs-sess-item small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.fs-sess-item i { font-style: normal; font-size: 22px; line-height: 1; color: var(--accent-2); }
+.fs-sess-item:active { border-color: var(--accent); }
+.fs-sess-item.falta { border-left-color: #f59e0b; }
+.fs-sess-item em { display: block; margin-top: 5px; font-style: normal; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--text); }
 .fs-instr { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 4px 0 8px; }
 .fs-instr b { color: var(--text); }
 .fs-fotos { grid-template-columns: repeat(3, 1fr); }
@@ -9295,6 +9304,7 @@ body.rota-publica .bottom-nav { display: none !important; }
 /* ficha por serviço (agenda-ui) e várias fichas no perfil (ficha-ui) */
 .ag-ficha { border: 1px solid var(--border); background: var(--card); color: var(--muted); border-radius: 999px; padding: 6px 10px; font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .ag-ficha.on { color: var(--text); border-color: var(--accent-2); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.fi-perfil-mod { display: flex; flex-direction: column; gap: 12px; }
 .fi-perfil-mod + .fi-perfil-mod { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 .fi-perfil-mod-tit { font-size: 14px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
 
@@ -9845,7 +9855,7 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 /* (03/12) Perfil do cliente: título grande em cada parte (Élton: "títulos grandes bem destacados") */
 .pf-sec { margin: 18px 0 8px; padding-top: 14px; border-top: 2px solid var(--border); }
 .pf-sec-tit { font-size: 19px; font-weight: 800; color: var(--text); line-height: 1.25; }
-.pf-sec-tit small { font-size: 12px; font-weight: 800; background: var(--accent); color: #fff; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 3px; }
+.pf-sec-tit small { font-size: 12px; font-weight: 800; background: var(--accent); color: #fff; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 3px; display: inline-block; white-space: nowrap; }
 .pf-sec-sub { font-size: 13px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
 .pf-status { font-size: 14px; font-weight: 700; padding: 8px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
 .pf-status.pend { color: #f5b942; }

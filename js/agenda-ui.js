@@ -8,6 +8,7 @@ import { getAgendaConfig, salvarAgendaConfig, getAgendamentos, cancelarAgendamen
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
 import { openTimePicker } from './seletor-horario.js';
+import { atendimentoNoHorario } from './proxima-sessao.js';
 import { forceRender } from './roteador.js';
 import { getTriagens, ligarFichaCliente, excluirFicha } from './ficha.js';
 import { respostasEmOrdem } from './triagem-ordem.js';
@@ -326,9 +327,16 @@ function _redesenharFicha() {
 
 // Perfil do cliente (popup): contato + ações + histórico retrátil.
 function _popupCliente(c) {
-  const wa = _waLink(c.contato);
   const ov = document.createElement('div');
   ov.className = 'modal-overlay'; ov.id = 'ag-cliperfil-ov';
+  document.body.appendChild(ov);
+  const close = trapModalBack(() => ov.remove());
+  ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+  _pintarPerfil(ov, c, close);
+}
+// Desenha (ou redesenha no lugar, sem fechar) o perfil dentro do popup.
+function _pintarPerfil(ov, c, close) {
+  const wa = _waLink(c.contato);
   ov.innerHTML = `<div class="modal ag-fmodal"><div class="ag-fcorpo">
     <div class="ag-fhead">${_esc(c.nome)}</div>
     <div class="ag-cli-perfil-sub">${(() => { const e = _etapa(c); return e.txt ? `${e.ic} ${e.txt} · ` : ''; })()}${c.ags.length} atendimento${c.ags.length === 1 ? '' : 's'}${c.contato ? ` · ${_esc(c.contato)}` : ' · sem WhatsApp'}</div>
@@ -354,9 +362,6 @@ function _popupCliente(c) {
     </div>
     <div class="ag-fbtns"><button class="btn-primary" id="agp-ok" type="button">Fechar</button></div>
   </div></div>`;
-  document.body.appendChild(ov);
-  const close = trapModalBack(() => ov.remove());
-  ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
   ov.querySelector('#agp-ok').onclick = () => close();
   // (26/11) abre a próxima tela só depois do "voltar" do perfil (antes ela abria e fechava na hora)
   const _depois = fn => { close(); setTimeout(fn, 250); };
@@ -364,7 +369,13 @@ function _popupCliente(c) {
   ov.querySelector('#agp-juntar').onclick = () => _depois(() => _juntarCliente(c));
   ov.querySelector('#agp-excluir').onclick = () => _depois(() => _excluirCliente(c));
   ov.querySelector('#agp-cupom').onclick = () => gerarCupomCliente(c, { linkAgenda: _cfg?.slug ? _linkPublico() : '' });
-  wirePerfilFicha(ov, _cfg, c, { clientes: _clientes(), redesenhar: _redesenharFicha });
+  wirePerfilFicha(ov, _cfg, c, { clientes: _clientes(), redesenhar: _redesenharFicha,
+    // 📅 Agendar próxima sessão (ou reagendar a que já está marcada): salvou → atualiza o perfil no mesmo tratamento
+    agendar: (ag, sugestao, tratId) => _formAgendamento(ag, { sugestao, onSaved: () => {
+      if (document.querySelector('#agenda-ov .ag-corpo')) desenhar();
+      _pintarPerfil(ov, _clientes().find(x => x.key === c.key) || { ...c, ags: [] }, close);
+      [...ov.querySelectorAll('[data-trat]')].find(x => x.dataset.trat === tratId)?.scrollIntoView({ block: 'center' });
+    } }) });
   wireDepoimentosPerfil(ov, c);
   // compras/pagamentos: depois de salvar, reabre o perfil atualizado
   wirePerfilFinanceiro(ov, c, { servicos: servicosHoje(_cfg), aoMudar: () => {
@@ -1282,30 +1293,32 @@ export async function abrirEdicaoAtendimento(agOrId) {
 async function _formAgendamento(ag, opts = {}) {
   const isEdit = !!ag;
   const servs = _cfg.servicos || [];
-  const _sidIni = (ag?.servico && (servs.find(s => s.nome === ag.servico)?.id)) || '';
+  const sug = (!isEdit && opts.sugestao) || null;   // próxima sessão: cliente, serviço, data e hora já preenchidos
+  const _sidIni = (ag?.servico && (servs.find(s => s.nome === ag.servico)?.id)) || sug?.servicoId || '';
   const st = {
     id: ag?.id || null,
-    data: ag?.data || opts.dataISO || _hojeISO(),
-    hora: ag?.hora || '09:00',
+    data: ag?.data || sug?.data || opts.dataISO || _hojeISO(),
+    hora: ag?.hora || sug?.hora || '09:00',
     servicoId: _sidIni,
     dur: ag?.duracao_min || (servs.find(s => s.id === _sidIni)?.duracaoMin) || 60,
   };
   const ov = document.createElement('div');
   ov.className = 'modal-overlay'; ov.id = 'ag-form-ov';
   ov.innerHTML = `<div class="modal ag-fmodal"><div class="ag-fcorpo">
-    <div class="ag-fhead">${isEdit ? '✏️ Editar agendamento' : '➕ Novo agendamento'}</div>
-    ${!isEdit && _clientes().length ? `<label class="input-field"><div class="input-field-label">Cliente já cadastrado?</div>
+    <div class="ag-fhead">${isEdit ? '✏️ Editar agendamento' : sug ? '📅 Próxima sessão' : '➕ Novo agendamento'}</div>
+    ${!isEdit && !sug && _clientes().length ? `<label class="input-field"><div class="input-field-label">Cliente já cadastrado?</div>
       <select id="agf-cli"><option value="">— novo cliente —</option>
         ${_clientes().map(c => `<option value="${_esc(c.key)}">${_esc(c.nome)}${c.contato ? ` · ${_esc(c.contato)}` : ''}</option>`).join('')}
       </select></label>` : ''}
     <label class="input-field"><div class="input-field-label">Nome do cliente</div>
-      <input id="agf-nome" value="${_esc(ag?.cliente_nome || '')}" placeholder="Nome"></label>
+      <input id="agf-nome" value="${_esc(ag?.cliente_nome || sug?.nome || '')}" placeholder="Nome"></label>
     <label class="input-field"><div class="input-field-label">WhatsApp</div>
-      <input id="agf-zap" inputmode="tel" value="${_esc(ag?.cliente_contato || '')}" placeholder="(DDD) 9 9999-9999"></label>
+      <input id="agf-zap" inputmode="tel" value="${_esc(ag?.cliente_contato || sug?.contato || '')}" placeholder="(DDD) 9 9999-9999"></label>
     ${servs.length ? `<label class="input-field"><div class="input-field-label">Serviço</div>
       <select id="agf-serv"><option value="">— sem serviço —</option>
         ${servs.map(s => `<option value="${_esc(s.id)}" ${st.servicoId === s.id ? 'selected' : ''}>${_esc(s.nome)} · ${s.duracaoMin || 60}min${precoAtual(_cfg, s) != null ? ` · R$ ${_preco(precoAtual(_cfg, s))}` : ''}</option>`).join('')}
       </select></label>` : ''}
+    ${sug?.pacote ? `<div class="ag-cupom-tag" id="agf-pac">📦 Sessão ${sug.pacote.n} de ${sug.pacote.total} do pacote · sem cobrança nova</div>` : ''}
     <div class="ag-frow">
       <label class="input-field" style="flex:1"><div class="input-field-label">Data</div>
         <input id="agf-data" type="date" value="${st.data}"></label>
@@ -1318,6 +1331,7 @@ async function _formAgendamento(ag, opts = {}) {
       <div class="input-field" style="flex:1"><div class="input-field-label">Termina</div>
         <div class="ag-fim-view" id="agf-fim">${_fimHora(st.hora, st.dur) || '—'}</div></div>
     </div>
+    ${sug ? '<div class="fi-aviso" id="agf-choque" hidden></div>' : ''}
     ${isEdit ? '<button class="ag-linkbtn danger" id="agf-cancelar-atend" type="button" style="margin:2px 0 10px">🗑 Cancelar este atendimento</button>' : ''}
     <div class="ag-fbtns">
       <button class="btn-secondary" id="agf-cancelar" type="button">Fechar</button>
@@ -1338,16 +1352,24 @@ async function _formAgendamento(ag, opts = {}) {
     try {
       await cancelarAgendamento(st.id);
       [_ags, _todos] = await Promise.all([getAgendamentos().catch(() => _ags), getAgendamentosTodos().catch(() => _todos)]);
-      close(); desenhar(); showToast('Atendimento cancelado', 'info');
+      close(); if (opts.onSaved) await opts.onSaved(); else desenhar(); showToast('Atendimento cancelado', 'info');
     } catch (e) { showToast('Erro: ' + e.message, 'error'); }
   });
-  const upFim = () => { const el = ov.querySelector('#agf-fim'); if (el) el.textContent = _fimHora(st.hora, st.dur) || '—'; };
+  const upFim = () => { const el = ov.querySelector('#agf-fim'); if (el) el.textContent = _fimHora(st.hora, st.dur) || '—'; verChoque(); };
+  // a data/hora é sugestão do app: avisa se já tem outro atendimento em cima
+  function verChoque() {
+    const el = ov.querySelector('#agf-choque'); if (!el) return;
+    const o = atendimentoNoHorario(_todos, ov.querySelector('#agf-data').value, st.hora, st.dur);
+    el.hidden = !o; el.textContent = o ? `⚠️ Nesse horário já tem ${(o.cliente_nome || 'outra cliente').split(' ')[0]}, às ${o.hora}. Escolhe outro dia ou hora.` : '';
+  }
+  ov.querySelector('#agf-data').addEventListener('change', verChoque); verChoque();
   ov.querySelector('#agf-hora').onclick = async () => {
     const h = await openTimePicker(st.hora, { title: 'Horário de início' });
     if (h) { st.hora = h; ov.querySelector('#agf-hora').textContent = h; upFim(); }
   };
   ov.querySelector('#agf-dur')?.addEventListener('input', (e) => { st.dur = parseInt(e.target.value, 10) || 0; upFim(); });
   ov.querySelector('#agf-serv')?.addEventListener('change', (e) => {
+    const pac = ov.querySelector('#agf-pac'); if (pac) pac.style.display = e.target.value === sug.servicoId ? '' : 'none';   // trocou o serviço: não é mais do pacote
     const s = servs.find(x => x.id === e.target.value);
     if (s && s.duracaoMin) { st.dur = s.duracaoMin; const di = ov.querySelector('#agf-dur'); if (di) di.value = s.duracaoMin; upFim(); }
   });
@@ -1366,7 +1388,8 @@ async function _formAgendamento(ag, opts = {}) {
         id: st.id, data, hora: st.hora, cliente_nome: nome, cliente_contato: zap,
         servico: serv?.nome || null,
         // mexeu só na data/hora: mantém o preço combinado quando agendou
-        preco: !serv ? null : (st.id && ag?.servico === serv.nome && ag.preco != null) ? ag.preco : precoAtual(_cfg, serv), duracao_min: dur,
+        // (sem preço também: é sessão de pacote já comprado)
+        preco: !serv ? null : (st.id && ag?.servico === serv.nome) ? ag.preco : (sug?.pacote && serv.id === sug.servicoId) ? null : precoAtual(_cfg, serv), duracao_min: dur,
       };
       const savedId = await salvarAgendamentoManual(patch);
       marcarAgendamentoVisto(st.id || savedId);   // o dono criou/editou → não é "novo"

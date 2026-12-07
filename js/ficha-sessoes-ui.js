@@ -16,6 +16,7 @@ import { FRENTE, COSTAS, MEDIDAS, MEDIDAS_ALTURA, AREAS_TRATADAS, POSES, sessaoD
 import { subirFotoCorpo, assinarFotos } from './corpo.js';
 import { PROTOCOLOS, posesDe, nomePose, acompDoServico, fichaDoServico, conferirFoto, abrirCameraGuiada, montarAntesDepois, baixarArquivo, compartilharArquivos } from './fotos-guiadas.js';
 import { vendasDoCliente } from './financeiro-ui.js';
+import { proximaDoTratamento, sugestaoProxima } from './proxima-sessao.js';
 import { precoAtual } from './promo.js';
 import { getAgendamentosTodos, salvarAgendamentoManual, sincronizarTaskDoAgendamento } from './agenda.js';
 import { showToast, confirmModal } from './aviso-tela.js';
@@ -87,6 +88,35 @@ const _resumoSess = s => {
 const _temMedida = o => Object.values(o || {}).some(v => v && (v.antes != null || v.depois != null));
 const _temFoto = s => Object.values(s?.extra?.fotos || {}).some(Boolean);
 
+// O que ainda falta registrar na sessão n. Só o que aquele tratamento pede: fora do dia de medir (plano 1ª e a
+// cada 5) não cobra medida nem foto, e quem não autorizou foto não é cobrada. Observações e orientações são opcionais.
+function _faltaNaSessao(s, n, c, ctx) {
+  const t = s.extra?.trat || null, acomp = t?.acomp || null, cs = sessaoDe(t?.ficha || ctx.profissao), f = [];
+  const medir = !(cs.plano && _planoDe(ctx, c, t?.id) === '1e5' && !_diaDeMedir(n));
+  const poses = acomp ? posesDe(acomp) : (cs.fotos ? POSES : []);
+  if (medir && poses.length && ctx.fotos !== 'Não') {
+    const sem = poses.filter(p => !s.extra?.fotos?.[p.k]);
+    if (sem.length === poses.length) f.push('fotos');
+    else if (sem.length) f.push(sem.length === 1 ? `1 foto (${sem[0].nome.toLowerCase()})` : `${sem.length} fotos`);
+  }
+  if (medir && cs.medidas === 'por_altura' && (!acomp || acomp.includes('corpo')) && !_temMedida(s.medidas)) f.push('medidas');
+  if (cs.areas && (!acomp || acomp.includes('corpo') || acomp.includes('celulite')) && !(s.extra?.areas || []).length) f.push('áreas tratadas');
+  if (cs.tecnica && !(s.extra?.tecnica || '').trim()) f.push('técnica usada');
+  if (!f.length && !_resumoSess(s) && !(s.observacoes || '').trim() && !(s.extra?.tecnica || '').trim()) f.push('o que foi feito');
+  return f;
+}
+const _juntar = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l.at(-1)}` : l[0] || '');
+// Sessões registradas, da mais nova pra mais antiga: cada uma é um botão que abre o registro.
+const _listaSessoes = (l, c, ctx) => (l.length ? `<div class="fs-sess-dica">👆 Toque na sessão para visualizar</div>` : '') + l.slice().reverse().map(s => {
+  const r = _resumoSess(s), falta = _faltaNaSessao(s, l.indexOf(s) + 1, c, ctx);
+  return `<button class="fs-sess-item${falta.length ? ' falta' : ''}" data-fi-sess="${_esc(s.id)}" type="button"><span><b>Sessão ${l.indexOf(s) + 1} · ${_dataBr(s.data)}</b>${r ? `<small>${r}</small>` : ''}${falta.length ? `<em>⚠️ Falta: ${_esc(_juntar(falta))}. Toque para completar.</em>` : ''}</span><i aria-hidden="true">›</i></button>`;
+}).join('');
+// (07/12) Já tem a próxima marcada → mostra e deixa reagendar; senão, agenda a partir daqui.
+function _btnProxima(c, t, ctx) {
+  const p = proximaDoTratamento(c, t, ctx.cfg, vendasDoCliente(c));
+  return `<button class="fi-btn" data-trat-prox type="button">${p ? `📅 Próxima: ${_dataBr(p.data).slice(0, 5)} às ${_esc(p.hora)}` : '📅 Agendar próxima sessão'}</button>`;
+}
+
 export function sessoesPerfilHtml(c, ctx = {}) {
   const lista = _doCliente(c);
   const cs = sessaoDe(ctx.profissao);
@@ -95,7 +125,7 @@ export function sessoesPerfilHtml(c, ctx = {}) {
       <div class="pf-sec"><div class="pf-sec-tit">🩺 Ficha de acompanhamento${lista.length ? ` <small>${lista.length}</small>` : ''}</div><div class="pf-sec-sub">Cada sessão registrada, com o que foi feito.</div></div>
       ${_erroSql ? '<div class="fi-aviso">Falta rodar o SQL das sessões (sql/ficha-sessoes.sql).</div>' : ''}
       <button class="fi-btn" id="fi-sess-nova" type="button">➕ Registrar sessão de hoje</button>
-      ${lista.slice().reverse().map(s => { const r = _resumoSess(s); return `<button class="fi-fase" data-fi-sess="${_esc(s.id)}" type="button">Sessão ${lista.indexOf(s) + 1} · ${_dataBr(s.data)}${r ? `<br><small>${r}</small>` : ''}</button>`; }).join('')}
+      ${_listaSessoes(lista, c, ctx)}
     </div>`;
   }
   const grupos = _grupos(lista);
@@ -111,11 +141,12 @@ export function sessoesPerfilHtml(c, ctx = {}) {
         ${medeCorpo || (t.acomp || []).length ? `<div class="fs-abas fs-abas-plano"><button type="button" data-fs-plano="todas" class="${plano === 'todas' ? 'on' : ''}">Medir e fotografar sempre</button><button type="button" data-fs-plano="1e5" class="${plano === '1e5' ? 'on' : ''}">1ª e a cada 5</button></div>` : ''}
         <div class="fs-trat-btns">
           <button class="fi-btn" data-trat-nova type="button">➕ Sessão de hoje</button>
+          ${_btnProxima(c, t, ctx)}
           ${comp >= 2 ? '<button class="fi-btn" data-trat-comp type="button">🖼️ Antes × depois</button>' : ''}
           ${t.id !== '_sem' ? '<button class="fi-btn" data-trat-trocar type="button">🔁 Trocar tratamento</button>' : ''}
         </div>
         ${t.de ? `<div class="fs-trat-sub">Começou como ${_esc(t.de)}</div>` : ''}
-        ${g.sessoes.slice().reverse().map(s => { const r = _resumoSess(s); return `<button class="fi-fase" data-fi-sess="${_esc(s.id)}" type="button">Sessão ${g.sessoes.indexOf(s) + 1} · ${_dataBr(s.data)}${r ? `<br><small>${r}</small>` : ''}</button>`; }).join('')}
+        ${_listaSessoes(g.sessoes, c, ctx)}
       </div>`;
     }).join('')}
     <button class="fi-btn fs-trat-novo" id="fi-trat-novo" type="button">➕ Começar um tratamento</button>
@@ -128,6 +159,12 @@ export function wireSessoesPerfil(ov, c, atualizar, ctx = {}) {
   ov.querySelector('#fi-sess-nova')?.addEventListener('click', () => abrirSessao(c, null, atualizar, ctx));
   ov.querySelector('#fi-trat-novo')?.addEventListener('click', () => _escolherTratamento(c, ctx, t => _novaSessao(c, t, atualizar, ctx)));
   ov.querySelectorAll('[data-trat-nova]').forEach(b => b.addEventListener('click', () => _novaSessao(c, trat(b), atualizar, ctx)));
+  ov.querySelectorAll('[data-trat-prox]').forEach(b => b.addEventListener('click', () => {
+    if (!ctx.agendar) { showToast('Na demonstração não agenda nada 🙂', 'info'); return; }
+    const g = grupos.find(x => x.trat.id === b.closest('[data-trat]')?.dataset.trat); if (!g) return;
+    const vendas = vendasDoCliente(c), p = proximaDoTratamento(c, g.trat, ctx.cfg, vendas);
+    ctx.agendar(p, p ? null : sugestaoProxima(c, g.trat, g.sessoes.at(-1).data, ctx.cfg, vendas), g.trat.id);
+  }));
   ov.querySelectorAll('[data-trat-comp]').forEach(b => b.addEventListener('click', () => abrirComparativo(c, { ...ctx, trat: trat(b) })));
   ov.querySelectorAll('[data-trat-trocar]').forEach(b => b.addEventListener('click', () => {
     const g = grupos.find(x => x.trat.id === b.closest('[data-trat]')?.dataset.trat); if (!g) return;
@@ -244,7 +281,7 @@ async function _trocarTratamento(c, g, novo, ctx, atualizar) {
     let mudou = 0;
     if (sNovo && !_demo) for (const a of futuros) {
       const p = { id: a.id, data: a.data, hora: a.hora, cliente_nome: a.cliente_nome, cliente_contato: a.cliente_contato,
-        servico: sNovo.nome, preco: precoAtual(ctx.cfg, sNovo), duracao_min: sNovo.duracaoMin || a.duracao_min };
+        servico: sNovo.nome, preco: a.preco == null ? null : precoAtual(ctx.cfg, sNovo), duracao_min: sNovo.duracaoMin || a.duracao_min };
       try { await salvarAgendamentoManual(p); await sincronizarTaskDoAgendamento(p, a.data).catch(() => {}); mudou++; } catch { /* segue os outros */ }
     }
     atualizar?.();

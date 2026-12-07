@@ -349,16 +349,16 @@ export async function linkFichaDoCliente(cfg, c) {
   return _linkCliente(cfg, f, _queixasDoCliente(cfg, c));
 }
 
-export function wirePerfilFicha(ov, cfg, c, { clientes, redesenhar } = {}) {
+export function wirePerfilFicha(ov, cfg, c, { clientes, redesenhar, agendar } = {}) {
   if (!fichaAtiva(cfg)) return;
   // redesenha só o pedaço da ficha dentro do perfil (o popup continua aberto)
   const atualizar = () => {
     const box = ov.querySelector('.fi-perfil'); if (!box) return;
     box.outerHTML = perfilFichaHtml(cfg, c);
-    wirePerfilFicha(ov, cfg, c, { clientes, redesenhar });
+    wirePerfilFicha(ov, cfg, c, { clientes, redesenhar, agendar });
     redesenhar?.();
   };
-  wireSessoesPerfil(ov, c, atualizar, _ctxSessao(cfg, _situacao(c, 'estetica').resp || _situacao(c).resp));
+  wireSessoesPerfil(ov, c, atualizar, { ..._ctxSessao(cfg, _situacao(c, 'estetica').resp || _situacao(c).resp), agendar });
   ov.querySelectorAll('.fi-perfil [data-fi-ver]').forEach(b => b.addEventListener('click', () => {
     const f = _fichas.find(x => x.id === b.dataset.fiVer);
     if (f) abrirFicha(f, { cfg, clientes, redesenhar: atualizar, cliente: c });
