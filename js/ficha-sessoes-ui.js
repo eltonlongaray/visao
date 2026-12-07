@@ -126,8 +126,8 @@ export function wireSessoesPerfil(ov, c, atualizar, ctx = {}) {
   const grupos = _grupos(_doCliente(c));
   const trat = el => grupos.find(g => g.trat.id === el.closest('[data-trat]')?.dataset.trat)?.trat || null;
   ov.querySelector('#fi-sess-nova')?.addEventListener('click', () => abrirSessao(c, null, atualizar, ctx));
-  ov.querySelector('#fi-trat-novo')?.addEventListener('click', () => _escolherTratamento(c, ctx, t => abrirSessao(c, null, atualizar, { ...ctx, trat: t })));
-  ov.querySelectorAll('[data-trat-nova]').forEach(b => b.addEventListener('click', () => abrirSessao(c, null, atualizar, { ...ctx, trat: trat(b) })));
+  ov.querySelector('#fi-trat-novo')?.addEventListener('click', () => _escolherTratamento(c, ctx, t => _novaSessao(c, t, atualizar, ctx)));
+  ov.querySelectorAll('[data-trat-nova]').forEach(b => b.addEventListener('click', () => _novaSessao(c, trat(b), atualizar, ctx)));
   ov.querySelectorAll('[data-trat-comp]').forEach(b => b.addEventListener('click', () => abrirComparativo(c, { ...ctx, trat: trat(b) })));
   ov.querySelectorAll('[data-trat-trocar]').forEach(b => b.addEventListener('click', () => {
     const g = grupos.find(x => x.trat.id === b.closest('[data-trat]')?.dataset.trat); if (!g) return;
@@ -146,6 +146,37 @@ export function wireSessoesPerfil(ov, c, atualizar, ctx = {}) {
       showToast(b.dataset.fsPlano === '1e5' ? '📏 Medidas e fotos na 1ª sessão e a cada 5 (5ª, 10ª, 15ª…)' : '📏 Medidas e fotos em todas as sessões', 'success');
     } catch (e) { showToast(e.message, 'error'); }
   }));
+}
+
+// Última sessão do tratamento, dos últimos 6 dias, que devia ter fotos e está sem (07/12: a profissional foi
+// pôr as fotos depois do atendimento e abriu uma sessão nova). 6 dias: quem atende toda semana não é perguntada à toa.
+function _sessaoSemFotos(c, trat, ctx) {
+  if (ctx.fotos === 'Não') return null;
+  const lista = _doCliente(c).filter(x => _tratId(x) === (trat?.id || '_sem')), ult = lista.at(-1);
+  if (!ult || _temFoto(ult)) return null;
+  const temPoses = trat?.acomp ? posesDe(trat.acomp).length : sessaoDe(trat?.ficha || ctx.profissao).fotos;
+  if (!temPoses || (_planoDe(ctx, c, trat?.id) === '1e5' && !_diaDeMedir(lista.length))) return null;
+  const dias = Math.round((new Date(_hoje() + 'T12:00') - new Date(ult.data + 'T12:00')) / 864e5);
+  return dias >= 0 && dias <= 6 ? { s: ult, n: lista.length } : null;
+}
+// Sessão nova; se a última ficou sem fotos, pergunta antes se é pra completar aquela.
+function _novaSessao(c, trat, atualizar, ctx) {
+  const nova = () => abrirSessao(c, null, atualizar, { ...ctx, trat });
+  const falta = _sessaoSemFotos(c, trat, ctx);
+  if (!falta) return nova();
+  const dia = _dataBr(falta.s.data).slice(0, 5);
+  const fundo = document.createElement('div'); fundo.className = 'fin-pick-ov';
+  fundo.innerHTML = `<div class="fin-pick-folha" role="dialog" aria-label="Sessão sem fotos"><div class="fin-pick-tit">A sessão de ${dia} está sem fotos</div>
+    <button type="button" class="fin-pick-op" data-o="fotos"><span class="fin-pick-txt"><b>📷 Colocar as fotos na sessão de ${dia}</b><small>Abre a Sessão ${falta.n}, que já está registrada</small></span></button>
+    <button type="button" class="fin-pick-op" data-o="nova"><span class="fin-pick-txt"><b>➕ Começar uma nova</b><small>Registra a Sessão ${falta.n + 1}</small></span></button></div>`;
+  document.body.appendChild(fundo);
+  fundo.addEventListener('click', e => {
+    if (e.target === fundo) return fundo.remove();
+    const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return; fundo.remove();
+    if (o === 'nova') return nova();
+    abrirSessao(c, falta.s, atualizar, { ...ctx, trat: falta.s.extra?.trat || null });
+    document.querySelector('#fi-sessao-ov #fs-fotos')?.scrollIntoView({ block: 'center' });
+  });
 }
 
 // Escolher o tratamento: pacotes que a cliente comprou + os serviços da agenda.
