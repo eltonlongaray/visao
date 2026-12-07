@@ -6,10 +6,12 @@
 //   - Firebase/CDN → sempre rede (não cacheia)
 // ═══════════════════════════════════════════════════════════════
 
-const CACHE_NAME = 'visao-v1018';
+const CACHE_NAME = 'visao-v1019';
 
 // Estado de mute — atualizado via postMessage do app principal
 let _muted = false;
+// Sobe quando a conta sai do aparelho: lembrete armado antes disso não aparece mais
+let _lote = 0;
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -111,12 +113,15 @@ self.addEventListener('message', (event) => {
     _muted = !!event.data.muted;
     return;
   }
+  if (event.data?.type === 'LIMPAR_NOTIF') { _lote++; return; }
   if (event.data?.type !== 'SCHEDULE_NOTIF') return;
+  const lote = _lote;
   const { title, body, tag, icon, badge, delayMs } = event.data;
   // Mantém o SW vivo durante o delay (até 5 min; além disso o SO pode matar o SW)
   event.waitUntil(
     new Promise(resolve => {
       setTimeout(async () => {
+        if (lote !== _lote) return resolve();
         await self.registration.showNotification(title, {
           body, icon, badge, tag,
           vibrate:            _muted ? [] : [500, 100, 500, 100, 500, 100, 500, 100, 1000],

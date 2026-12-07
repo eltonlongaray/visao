@@ -6,6 +6,7 @@
 // ─── ÍNDICE ──────────────────────────────────────────────────
 // BLOCO 1 — SUPORTE
 // BLOCO 2 — PERMISSÃO + ASSINATURA WEB PUSH
+// BLOCO 2.5 — TROCA DE CONTA NO MESMO APARELHO
 // BLOCO 3 — AGENDAR VIA WORKER
 // BLOCO 3.5 — FALCON CRY — som sintetizado via Web Audio API
 // BLOCO 4 — FALLBACK LOCAL (app aberto)
@@ -76,6 +77,10 @@ export async function subscribeToPush() {
   if (!userId) return;
 
   try {
+    // Outra conta usou este aparelho e não passou pelo "Sair" (sessão vencida)
+    const dono = localStorage.getItem(DONO_KEY);
+    if (dono && dono !== userId) await desligarAvisosDoAparelho();
+
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
 
@@ -99,9 +104,38 @@ export async function subscribeToPush() {
       headers: { 'Content-Type': 'application/json', 'X-API-Key': WORKER_API_KEY },
       body: JSON.stringify({ userId, subscription: sub.toJSON() }),
     });
+    localStorage.setItem(DONO_KEY, userId);
   } catch (err) {
     console.warn('[notif] subscribeToPush:', err.message);
   }
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// BLOCO 2.5: TROCA DE CONTA NO MESMO APARELHO
+// O endereço de push é do APARELHO, não da conta. Sem cancelar ao sair, a conta
+// antiga continuava apontando pra este celular e o lembrete dela aparecia com
+// outra pessoa logada (Élton na conta da Alê, 07/12). Cancelado, o endereço
+// morre: o Worker recebe 410 e apaga; a próxima conta ganha um endereço novo.
+// ═══════════════════════════════════════════════════════════════
+const DONO_KEY = 'falcon_push_dono';
+
+// Nunca lança e nunca passa de 3 s: "Sair" não pode travar por causa disto.
+export async function desligarAvisosDoAparelho() {
+  try { localStorage.removeItem(SCHED_KEY); localStorage.removeItem(DONO_KEY); } catch {}
+  if (!('serviceWorker' in navigator)) return;
+  const limpar = async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return;
+    reg.active?.postMessage({ type: 'LIMPAR_NOTIF' });
+    const sub = await reg.pushManager?.getSubscription();
+    if (sub) await sub.unsubscribe();
+    (await reg.getNotifications()).forEach(n => n.close());
+  };
+  await Promise.race([
+    limpar().catch(err => console.warn('[notif] desligar aparelho:', err.message)),
+    new Promise(r => setTimeout(r, 3000)),
+  ]);
 }
 
 

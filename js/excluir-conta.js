@@ -11,6 +11,7 @@
 import { auth } from './autenticacao.js';
 import { supabase } from './config-supabase.js';
 import * as biometric from './biometria.js';
+import { desligarAvisosDoAparelho } from './notificacoes.js';
 
 // Ordem: filhos antes de pais (por via das dúvidas; RLS + on delete cascade cobrem também)
 const USER_TABLES = ['tasks', 'days', 'week_notes', 'consents', 'activities', 'categories', 'shifts', 'profiles'];
@@ -36,6 +37,7 @@ export async function deleteMyAccount() {
   }
 
   // 3) Desloga. O registro de auth (só email) é removido por Edge Function admin depois.
+  await desligarAvisosDoAparelho();
   await supabase.auth.signOut();
   return { firestore: true, auth: 'signed-out' };
 }
