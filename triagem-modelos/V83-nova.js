@@ -24,7 +24,7 @@ window.TRIAGEM = {
     semDepois: true,   // (25/11) só "Preço da Black: R$ X" — o preço de depois confundia ("só posso agendar até 30/11?")
     // preço de Black (até o prazo) — se não tiver aqui, vale o preço da agenda
     black: { "Esculpe Detox": 597, "Deusa Grega": 197 },
-    depois: { "Sessão para celulite": 140, "Drenagem linfática": 150, "Esculpe Detox": 747, "Deusa Grega": 227, "Pacote Deusa Grega": 997, "Liberação miofascial": 185,
+    depois: { "Sessão para celulite": 140, "Drenagem linfática": 150, "Esculpe Detox": 747, "Deusa Grega": 227, "Pacote Deusa Grega": 997, "Liberação miofascial": 180, "Massagem desportiva": 140,
       "Pacote Massagem terapêutica": 699, "Pacote Liberação miofascial": 829,
       "Pacote Sessão para celulite": 649, "Pacote Drenagem linfática": 559, "Pacote Tratamento para manchas": 699,
       "Pacote Sessão de LED": 559, "Pacote Massagem desportiva": 599, "Pacote Limpeza de pele": 569 }
