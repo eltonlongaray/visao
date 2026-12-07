@@ -52,6 +52,13 @@ export async function ligarFichaCliente(id, { nome, contato }) {
     .eq('id', id);
   if (error) throw new Error(error.message);
 }
+// Pede pra cliente só as perguntas em branco (o link dela passa a mostrar só essas). SQL: sql/ficha-completar.sql
+export async function pedirFalta(id, ids) {
+  const { data, error } = await supabase.from('fichas')
+    .update({ pedir: ids, pedir_em: new Date().toISOString() }).eq('id', id).select('*').single();
+  if (error) throw new Error(error.message);
+  return data;
+}
 export async function excluirFicha(id) {
   const { error } = await supabase.from('fichas').delete().eq('id', id);
   if (error) throw new Error(error.message);

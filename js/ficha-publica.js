@@ -4,6 +4,7 @@
 //   /ficha/<slug>/<codigo>  → link do cliente: já sabe quem é, não pergunta nome/WhatsApp
 //   Pelo link com código, o rascunho vai pro servidor enquanto a pessoa preenche (só grava).
 //   Aberta dentro do Falcon ("Preencher junto"), recebe as respostas já salvas por postMessage.
+//   Com pedido aberto (ou ?completar=1): mostra SÓ as perguntas que ficaram em branco e junta na mesma ficha.
 //   ?demo=1                 → modo demonstração (aberto de dentro do Falcon): sem preencher,
 //                             sem validar, sem salvar; passa as telas arrastando pro lado
 // Lê só o necessário via RPC (ficha_info) e envia via RPC (ficha_enviar).
@@ -11,9 +12,9 @@
 // ─────────────────────────────────────────────────────────────
 import { supabase } from './config-supabase.js';
 import { avisarDonoPush } from './agenda-publica-dados.js';
-import { MODELOS, FRENTE, COSTAS, TIPOS_MARCA, NIVEIS, MOMENTOS, ladoDa, baseDa, nomeDa, temMarca, blocosDe, queixasDoLink, usaFichaUnica } from './ficha-modelo.js';
+import { MODELOS, FRENTE, COSTAS, TIPOS_MARCA, NIVEIS, MOMENTOS, ladoDa, baseDa, nomeDa, temMarca, blocosDe, blocosDoPedido, queixasDoLink, usaFichaUnica } from './ficha-modelo.js';
 // Blocos que valem pras respostas de agora (ficha única: só os das queixas marcadas)
-const BL = () => blocosDe(MODELO, R);
+const BL = () => PEDIDAS ? blocosDoPedido(MODELO, PEDIDAS, R) : blocosDe(MODELO, R);
 
 // === BLOCO 1: ESTADO ===
 const [SLUG, CODIGO] = location.pathname.replace(/^\/ficha\/?/, '').replace(/\/+$/, '').split('/').map(s => decodeURIComponent(s || '').trim());
@@ -28,11 +29,14 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': 
 const primeiro = s => String(s || '').trim().split(/\s+/)[0] || '';
 const proCurto = () => (INFO && INFO.nome ? primeiro(INFO.nome) : 'a profissional');
 let _timerRasc = null, PREENCHIDA = false;
+let PEDIDAS = null;   // completar a ficha: ids das perguntas em branco (null = ficha inteira)
+const chave = () => CHAVE + (PEDIDAS ? '_completar' : '');
 function salvar() {
   if (DEMO) return;
-  try { localStorage.setItem(CHAVE, JSON.stringify({ R, marcas, consentiu, tela })); } catch {}
+  try { localStorage.setItem(chave(), JSON.stringify({ R, marcas, consentiu, tela })); } catch {}
   // link do cliente: guarda o rascunho no servidor (a profissional continua de onde parou na sessão)
-  if (CODIGO) {
+  // (completando: não, o rascunho pela metade tomaria o lugar da ficha no "Preencher junto")
+  if (CODIGO && !PEDIDAS) {
     clearTimeout(_timerRasc);
     _timerRasc = setTimeout(() => {
       supabase.rpc('ficha_rascunho', { p_slug: SLUG, p_codigo: CODIGO, p_dados: { R, marcas } }).then(() => {}, () => {});
@@ -53,8 +57,8 @@ function ouvirPreenchimento() {
 }
 function carregarRascunho() {
   try {
-    const s = JSON.parse(localStorage.getItem(CHAVE) || 'null');
-    if (s) { R = s.R || {}; marcas = s.marcas || {}; consentiu = !!s.consentiu; }
+    const s = JSON.parse(localStorage.getItem(chave()) || 'null');
+    if (s) { R = s.R || {}; marcas = s.marcas || {}; consentiu = PEDIDAS ? true : !!s.consentiu; }
   } catch {}
 }
 
@@ -80,10 +84,23 @@ async function iniciar() {
   if (DEMO) { consentiu = true; ligarArraste(); }
   PRO = INFO.nome || 'sua profissional';
   CLIENTE = INFO.cliente_nome || '';
+  // Fora do Falcon: tem pergunta em branco que a profissional pediu? Então só essas.
+  if (CODIGO && !DEMO && window.parent === window) {
+    const querCompletar = new URLSearchParams(location.search).has('completar');
+    const { data, error } = await supabase.rpc('ficha_pendente', { p_slug: SLUG, p_codigo: CODIGO });
+    if (Array.isArray(data) && data.length && blocosDoPedido(MODELO, data, {}).length) { PEDIDAS = data; consentiu = true; }
+    else if (querCompletar) {   // nunca cai na ficha inteira: uma nova em branco tomaria o lugar da que ela já mandou
+      $('rodape').hidden = true;
+      $('app').innerHTML = error
+        ? '<div class="carregando">Não consegui abrir agora.<br><small>Confere a internet e tenta de novo.</small></div>'
+        : `<div class="carregando">Tudo certo${CLIENTE ? ', ' + esc(primeiro(CLIENTE)) : ''}!<br><small>Sua ficha já chegou até ${esc(proCurto())}. Não falta nada por aqui.</small></div>`;
+      return;
+    }
+  }
   if (!DEMO) carregarRascunho();
   if (CLIENTE && !R.nome) R.nome = CLIENTE;
   // ?q=dor,corpo: a queixa do serviço agendado já vem marcada (ela pode mudar)
-  if (MODELO === MODELOS.geral && !(R.queixas || []).length) {
+  if (!PEDIDAS && MODELO === MODELOS.geral && !(R.queixas || []).length) {
     const q = queixasDoLink(new URLSearchParams(location.search).get('q'));
     if (q.length) R.queixas = q;
   }
@@ -105,7 +122,7 @@ function desenharTela() {
     <div class="topo"><span>Parte ${tela + 1} de ${total}</span><span>${esc(PRO)}</span></div>
     <div class="barra"><i style="width:${((tela + 1) / total) * 100}%"></i></div>
     <h1>${esc(b.nome)}</h1>
-    <p class="sub">${tela === 0 && CODIGO ? 'Já sei quem você é, ' + esc(primeiro(CLIENTE)) + '. Só complete o que faltar.' : 'O que não souber, pode pular. A gente completa junto na sessão.'}</p>
+    <p class="sub">${tela === 0 && CODIGO && !PEDIDAS ? 'Já sei quem você é, ' + esc(primeiro(CLIENTE)) + '. Só complete o que faltar.' : 'O que não souber, pode pular. A gente completa junto na sessão.'}</p>
     <div id="perguntas"></div>
     ${tela > 0 ? '<button class="pular" id="b-pular" type="button">Pular essa parte</button>' : ''}
     <div class="erro-envio" id="erro-envio"></div>`;
@@ -123,6 +140,18 @@ function desenharTela() {
 }
 
 function telaInicio(app) {
+  if (PEDIDAS) {   // já autorizou guardar as informações quando mandou a ficha
+    const n = PEDIDAS.length;
+    app.innerHTML = `<div class="topo"><span>${esc(PRO)}</span></div>
+      <div class="barra"><i style="width:0"></i></div>
+      <h1>${CLIENTE ? 'Oi, ' + esc(primeiro(CLIENTE)) + '!' : esc(MODELO.titulo)}</h1>
+      <p class="sub">${n === 1 ? 'Falta só 1 pergunta' : `Faltam só ${n} perguntas`} da sua ficha. O que você já respondeu está guardado.<br><br>
+      O que você não souber, pode pular. A gente completa junto na sessão.</p>
+      <p class="seguro">🔒 Só ${esc(proCurto())} vê suas respostas.</p>`;
+    $('rodape').hidden = false; $('b-voltar').hidden = true;
+    $('b-seguir').textContent = 'Começar'; $('b-seguir').disabled = false;
+    return;
+  }
   app.innerHTML = `
     ${faixaDemo()}
     <div class="topo"><span>${esc(PRO)}</span></div>
@@ -157,7 +186,7 @@ function telaFinal(app) {
       ${DEMO ? '<p style="margin-top:28px;font-size:13px">👁️ Essa é a tela que o cliente vê no final.<br>Na demonstração nada foi enviado.</p><button class="btn" id="b-recomecar" type="button" style="margin-top:8px">Ver de novo</button>' : ''}
     </div>`;
   if (DEMO) { $('b-recomecar').onclick = () => { tela = -1; desenharTela(); }; return; }
-  try { localStorage.removeItem(CHAVE); } catch {}
+  try { localStorage.removeItem(chave()); } catch {}
 }
 
 // === BLOCO 4: MONTAR CADA PERGUNTA ===
@@ -297,6 +326,10 @@ function mapaLimpo() {
 
 async function enviar() {
   if (enviando) return;
+  if (PEDIDAS && !Object.keys(respostasLimpas()).length && !Object.keys(mapaLimpo()).length) {
+    $('erro-envio').textContent = 'Responde pelo menos uma pergunta pra enviar.';
+    return;
+  }
   enviando = true;
   const b = $('b-seguir'); b.disabled = true; b.textContent = 'Enviando…';
   $('erro-envio').textContent = '';
@@ -306,6 +339,13 @@ async function enviar() {
       p_nome: (R.nome || CLIENTE || '').trim(), p_contato: (R.whatsapp || '').trim(),
       p_respostas: respostasLimpas(), p_mapa: mapaLimpo(),
     };
+    if (PEDIDAS) {
+      const { data, error } = await supabase.rpc('ficha_completar', { p_slug: SLUG, p_codigo: CODIGO, p_respostas: args.p_respostas, p_mapa: args.p_mapa });
+      if (error) throw new Error(error.message);
+      avisarDonoPush(data?.owner_id, '📋 Ficha completada!', `${(CLIENTE || 'Um cliente').trim()} respondeu o que faltava na ficha`, `visao-${new Date().toISOString().slice(0, 10)}-ficha-${Date.now()}`);
+      tela = BL().length; desenharTela();
+      return;
+    }
     // p_modelo só existe depois do sql/ficha-modelos.sql: sem ele, manda como antes
     let { data, error } = await supabase.rpc('ficha_enviar', { ...args, p_modelo: MODELO.profissao });
     if (error && /p_modelo|function|schema cache/i.test(error.message || '')) ({ data, error } = await supabase.rpc('ficha_enviar', args));

@@ -7,7 +7,7 @@
 //   🩺 Sessões do cliente (dor ao pressionar, medidas, observações) → ficha-sessoes-ui.js
 // Dados: ficha.js · Modelos: ficha-modelo.js · Página do cliente: ficha-publica.js
 // ─────────────────────────────────────────────────────────────
-import { getFichas, criarConviteFicha, ligarFichaCliente, excluirFicha, salvarFichaCfg } from './ficha.js';
+import { getFichas, criarConviteFicha, ligarFichaCliente, excluirFicha, salvarFichaCfg, pedirFalta } from './ficha.js';
 import { MODELOS, PROFISSOES, SUGESTOES_TIPOS, fichaTemDor, FRENTE, COSTAS, TIPOS_MARCA, NIVEIS, nomeDa, ladoDa, temMarca, mesmoNumero, faltando } from './ficha-modelo.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
@@ -321,6 +321,8 @@ function _fichaModeloHtml(c, modelo, varias) {
     ${resp
       ? `<button class="fi-perfil-ver${st.falta.length ? ' falta' : ''}${st.saude ? ' saude' : ''}" data-fi-ver="${_esc(resp.id)}" type="button"><span>📋 Ver ficha${resps.length > 1 ? ` · fase ${resps.length}` : ''}</span><small>respondida em ${_dataBr(resp.respondida_em)} · ${st.falta.length ? '⚠️ ' + _txtFalta(st) : '✅ completa'}</small></button>
         ${_fraseFalta(c, st)}
+        ${st.falta.length && c.contato ? `<button class="fi-btn" data-fi-falta="${_esc(resp.id)}" type="button">📤 ${resp.pedir ? 'Pedir de novo' : 'Pedir'} o que falta pelo WhatsApp</button>` : ''}
+        ${st.falta.length && resp.pedir ? `<div class="fi-perfil-pedido">⏳ Pedido em ${_dataBr(resp.pedir_em)}. Ainda não respondeu.</div>` : ''}
         ${resps.length > 1 ? `<div class="fi-fases">${resps.slice(0, -1).reverse().map(f => `<button class="fi-fase" data-fi-ver="${_esc(f.id)}" type="button">Fase ${resps.indexOf(f) + 1} · ${_dataBr(f.respondida_em)} ›</button>`).join('')}</div>` : ''}`
       : `<div class="pf-status pend">⏳ Ainda não respondida</div>`}
     <div class="fi-perfil-acoes">
@@ -375,6 +377,24 @@ export function wirePerfilFicha(ov, cfg, c, { clientes, redesenhar, agendar } = 
       if (w) w.location.href = url; else location.href = url;
     } catch (err) { try { w?.close(); } catch {} showToast('Erro: ' + err.message, 'error'); }
     finally { btn.disabled = false; }
+  }));
+  // Ficha incompleta: a cliente recebe um link só com as perguntas em branco (entra na mesma ficha)
+  ov.querySelectorAll('[data-fi-falta]').forEach(bt => bt.addEventListener('click', async e => {
+    if (_demo) { showToast('Na demonstração não envia nada 🙂', 'info'); return; }
+    const f = _fichas.find(x => x.id === e.currentTarget.dataset.fiFalta); if (!f) return;
+    const btn = e.currentTarget; btn.disabled = true;
+    const w = window.open('', '_blank');   // já no clique, senão o navegador bloqueia
+    try {
+      const r = f.respostas || {};
+      // já tem resposta e mesmo assim falta = marcou "Outro" sem dizer qual
+      const ids = faltando(MODELOS[f.modelo] || MODELOS.massoterapia, r, f.mapa)
+        .map(x => (x.id !== 'mapa' && r[x.id] != null && r[x.id] !== '' && r[x.id].length !== 0) ? x.id + '_outro' : x.id);
+      Object.assign(f, await pedirFalta(f.id, ids));
+      const msg = `Oi ${_primeiro(c.nome)}! Recebi a tua ficha, obrigada 💛 Ficaram só algumas perguntas em branco, e elas me ajudam a te atender com mais segurança. Consegue completar pra mim? É rapidinho: ${location.origin}/ficha/${cfg.slug}/${f.codigo}?completar=1`;
+      const url = _waLink(c.contato, msg);
+      if (w) w.location.href = url; else location.href = url;
+      atualizar();
+    } catch (err) { try { w?.close(); } catch {} showToast('Erro: ' + err.message, 'error'); btn.disabled = false; }
   }));
   ov.querySelectorAll('[data-fi-junto]').forEach(bt => bt.addEventListener('click', async e => {
     const btn = e.currentTarget; btn.disabled = true;

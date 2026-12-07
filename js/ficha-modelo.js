@@ -367,6 +367,32 @@ export function mesmoNumero(a, b) {
   return !!x && x === y;
 }
 
+// === BLOCO 4C: SÓ O QUE FALTA (a cliente completa a ficha que já mandou) ===
+// ids = perguntas pedidas ("x_outro" = marcou "Outro" e não disse qual). A página não conhece as
+// respostas antigas: mostra as pedidas e as que se abrem com o que ela responder agora.
+export function blocosDoPedido(modelo, ids, R) {
+  const pedidas = new Set(ids), postas = new Set(), out = [];
+  for (const b of modelo?.blocos || []) {
+    const daqui = b.perguntas.some(p => pedidas.has(p.id) || pedidas.has(p.id + '_outro'));
+    const vale = (p, r) => (daqui || !b.se || b.se(r)) && (!p.se || p.se(r));
+    const perguntas = [];
+    let mostra = false;
+    for (const p of b.perguntas) {
+      if (p.ident || p.tipo === 'aviso' || postas.has(p.id)) continue;
+      if (pedidas.has(p.id)) { perguntas.push({ ...p, se: undefined, sub: false }); postas.add(p.id); mostra = true; }
+      else if (pedidas.has(p.id + '_outro')) {
+        perguntas.push({ id: p.id + '_outro', tipo: 'texto', q: p.q, aj: 'Você marcou "Outro". Qual?', ph: 'Escreva aqui' });
+        postas.add(p.id); mostra = true;
+      } else if (!vale(p, {})) {
+        perguntas.push({ ...p, se: r => vale(p, r) });
+        if (vale(p, R || {})) { postas.add(p.id); mostra = true; }
+      }
+    }
+    if (mostra) out.push({ ...b, se: undefined, perguntas });
+  }
+  return out;
+}
+
 // === BLOCO 5: MEDIDAS DA SESSÃO (antes/depois; a profissional pode acrescentar outras) ===
 export const MEDIDAS = [
   { k: 'braco_d', nome: 'Braço direito' }, { k: 'braco_e', nome: 'Braço esquerdo' },
