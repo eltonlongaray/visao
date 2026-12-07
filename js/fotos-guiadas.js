@@ -51,7 +51,9 @@ export const ACOMPS = Object.keys(PROTOCOLOS);
 // Poses antigas (sessões de antes de 18/11): continuam aparecendo no antes × depois.
 const POSES_ANTIGAS = { frente: 'Frente', costas: 'Costas', lado_d: 'Lado direito', lado_e: 'Lado esquerdo' };
 export const nomePose = k => Object.values(PROTOCOLOS).flatMap(p => p.poses).find(p => p.k === k)?.nome || POSES_ANTIGAS[k] || k;
-export const posesDe = acomps => (acomps || []).flatMap(a => PROTOCOLOS[a]?.poses || []);
+// (07/12) celulite + corpo juntos (Deusa Grega) = 6 fotos: as de glúteo/coxas já mostram as pernas.
+export const posesDe = acomps => { const l = acomps || [], junto = l.includes('celulite') && l.includes('corpo');
+  return l.flatMap(a => PROTOCOLOS[a]?.poses || []).filter(p => !(junto && p.k.startsWith('pernas_'))); };
 
 // === BLOCO 2: SUGESTÃO PELO NOME DO SERVIÇO ===
 const _n = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
