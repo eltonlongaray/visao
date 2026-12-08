@@ -81,6 +81,11 @@ let _ov = null, _ls = null, _d = null, _teve = false, _periodo = 'mes', _rede = 
 // Separa o que é da própria pessoa do que ela cuida pros mentorados (Élton, 06/12: dois cards)
 const GRUPOS = { minhas: { ic: '🙋', nome: 'Minhas campanhas' }, ment: { ic: '🎓', nome: 'Mentorados' } };
 const _grupoDe = x => !x.agencia && x.dono?.cliente_id ? 'ment' : 'minhas';
+// (08/12, Élton) Cada negócio tem as suas Campanhas. _fonte = { id, nome, icone, tipo, padrao } do negócio aberto.
+// A campanha que o mentor cuida (agencia) é da Agenda da pessoa: entra no Atendimentos principal dela.
+let _fonte = null;
+const _doNegocio = x => x.agencia ? !!(_fonte.tipo === 'atendimentos' && _fonte.padrao) : x.dono?.fonte_id === _fonte.id;
+const _semNegocio = x => !x.agencia && !x.dono?.cliente_id && !x.dono?.fonte_id;
 
 function _tela(id, titulo, aoFechar) {
   const ov = document.createElement('div');
@@ -100,9 +105,18 @@ function _tela(id, titulo, aoFechar) {
 
 export async function abrirAnuncios() {
   if (document.getElementById('anu-ov')) return;
-  _d = null; _teve = false; _periodo = 'mes';
+  _d = null; _teve = false; _periodo = 'mes'; _fonte = null;
   _ov = _tela('anu-ov', '📣 Campanhas', () => { _ov = null; });
   _ov.querySelector('.ag-scroll').addEventListener('click', _clique);
+  await _carregar();
+}
+
+// 📣 Campanhas de UM negócio (abre de dentro dele)
+export async function abrirCampanhasDoNegocio(fonte) {
+  if (!fonte?.id || document.getElementById('anu-ls')) return;
+  _d = null; _teve = false; _periodo = 'mes'; _fonte = fonte; _grupo = 'minhas'; _rede = ''; _dono = '';
+  _ls = _tela('anu-ls', `📣 Campanhas · ${_esc(fonte.nome)}`, () => { _ls = null; _fonte = null; });
+  _ls.querySelector('.ag-scroll').addEventListener('click', _clique);
   await _carregar();
 }
 
@@ -119,10 +133,10 @@ async function _carregar() {
   alvo.innerHTML = `${chips}<div class="ag-load">Buscando suas campanhas…</div>`;
   try {
     const d = await _chamar('geral', { periodo: pedido });
-    if (pedido !== _periodo || !_ov) return;   // trocou no meio
+    if (pedido !== _periodo || !alvo.isConnected) return;   // trocou no meio ou fechou
     _d = d; _teve = _teve || !!d.campanhas?.length; _pintar();
   } catch (e) {
-    if (pedido === _periodo && _ov) alvo.innerHTML = `${chips}<div class="ag-erro">Não deu pra buscar suas campanhas.<br><small>${_esc(e.message)}</small></div>`;
+    if (pedido === _periodo && alvo.isConnected) alvo.innerHTML = `${chips}<div class="ag-erro">Não deu pra buscar suas campanhas.<br><small>${_esc(e.message)}</small></div>`;
   }
 }
 const _pintar = () => { _pintarInicio(); _pintarLista(); };
@@ -153,14 +167,15 @@ function _pintarInicio() {
 
 function _pintarLista() {
   const alvo = _ls?.querySelector('.ag-scroll'); if (!alvo || !_d) return;
-  const todas = _d.campanhas || [], doGrupo = todas.filter(x => _grupoDe(x) === _grupo);
+  const todas = _d.campanhas || [], doGrupo = todas.filter(x => _fonte ? _doNegocio(x) : _grupoDe(x) === _grupo);
+  const soltas = _fonte ? todas.filter(_semNegocio) : [], semConta = _fonte && !(_d.conexoes || []).length && !todas.length && !_teve;
   const redes = [...new Set(doGrupo.map(x => x.provedor))];
   const donos = new Map(doGrupo.filter(x => x.dono).map(x => [_donoKey(x), _donoNome(x)]));
-  const verDonos = donos.size > 1 || (donos.size && doGrupo.some(x => !x.dono));
+  const verDonos = !_fonte && (donos.size > 1 || (donos.size && doGrupo.some(x => !x.dono)));
   if (_rede && !redes.includes(_rede)) _rede = '';
   if (_dono && !donos.has(_dono)) _dono = '';
   const lista = doGrupo.filter(x => (!_rede || x.provedor === _rede) && (!_dono || _donoKey(x) === _dono)), t = somarCampanhas(lista);
-  alvo.innerHTML = `
+  alvo.innerHTML = semConta ? _introHtml() : `
     ${(_d.falhas || []).map(f => `<div class="anu-aviso">⚠️ Não deu pra ler a conta <b>${_esc(f.conta)}</b> agora.</div>`).join('')}
     ${_chipsPeriodo()}
     ${verDonos ? `<div class="camp-fchips">${_chip('data-dono=""', _grupo === 'ment' ? 'Todos' : 'Todas', !_dono)}${[...donos].map(([k, n]) => _chip(`data-dono="${_esc(k)}"`, _esc(n), _dono === k)).join('')}</div>` : ''}
@@ -172,7 +187,11 @@ function _pintarLista() {
       ${t.foraDaSoma ? `<small class="mp-nota">${_pl(t.foraDaSoma, 'campanha em outra moeda ficou', 'campanhas em outra moeda ficaram')} fora da soma.</small>` : ''}
     </div>
     <div class="anu-lista">${lista.map(x => _cardHtml(x, todas.indexOf(x))).join('')}</div>`
-    : `<div class="ag-vazio">Nenhuma campanha rodou nesse período.${_grupo === 'ment' ? '<br><small>Pra uma campanha aparecer aqui, abra ela em Minhas campanhas e toque em "De quem é essa campanha".</small>' : ''}</div>`}`;
+    : `<div class="ag-vazio">${_fonte ? 'Nenhuma campanha desse negócio nesse período.' : 'Nenhuma campanha rodou nesse período.'}${_grupo === 'ment' ? '<br><small>Pra uma campanha aparecer aqui, abra ela em Minhas campanhas e toque em "De quem é essa campanha".</small>' : ''}</div>`}
+    ${soltas.length ? `<div class="mp-cofre-grupo">📌 Ainda sem negócio</div>
+      <small class="mp-nota">Abra a campanha e toque em "De quem é essa campanha" pra ela ficar no negócio certo.</small>
+      <div class="anu-lista">${soltas.map(x => _cardHtml(x, todas.indexOf(x))).join('')}</div>` : ''}
+    ${_fonte?.tipo === 'atendimentos' ? _hub('data-origem', '🧭', 'De onde vieram suas clientes', 'Da página até quem pagou, e o que mudou na campanha') : ''}`;
 }
 
 function _cardHtml(x, i) {

@@ -114,7 +114,7 @@ export async function abrirFonte(id) {
   const f = _fontes.find(x => x.id === id);
   if (!f) return;
   if (f.tipo === 'grupo') return abrirFontesRenda(f.id);
-  if (f.tipo === 'mentoria') return (await import('./mentoria-ui.js')).abrirMentoria();
+  if (f.tipo === 'mentoria') return (await import('./mentoria-ui.js')).abrirMentoria(f);
   if (f.tipo === 'atendimentos') return (await import('./agenda-ui.js')).abrirAgenda({ modo: 'clientes', titulo: `${f.icone} ${f.nome}`, fonteId: f.id, padrao: _atendPadrao()?.id === f.id });
   return abrirClientes(f.id);
 }
@@ -217,6 +217,7 @@ function desenharClientes(ov, fonteId) {
         <div><small>A receber</small><b>${R.reais(aReceber) || 'R$ 0,00'}</b></div>
       </div>
       ${_servicosDa(f).length ? `<button class="rd-agenda" data-agenda type="button"><span>📅 Marcaram pela Agenda</span><small>${_esc(_servicosDa(f).map(x => x.nome).join(', '))}</small><b>›</b></button>` : ''}
+      <button class="rd-agenda" data-camp-neg type="button"><span>📣 Campanhas</span><small>Os anúncios desse negócio</small><b>›</b></button>
       <button class="rd-novo" data-novo type="button">＋ Novo cliente</button>
       ${lista.length ? lista.map(c => `
       <button class="rd-cli" data-cli="${c.id}" type="button">
@@ -227,6 +228,7 @@ function desenharClientes(ov, fonteId) {
     </div>`;
   corpo.querySelector('[data-voltar]').onclick = () => history.back();
   corpo.querySelector('[data-novo]').onclick = () => editarCliente(null, fonteId);
+  corpo.querySelector('[data-camp-neg]').onclick = async () => (await import('./anuncios.js')).abrirCampanhasDoNegocio(f);
   corpo.querySelector('[data-agenda]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda({ modo: 'clientes', titulo: `📅 ${f.nome} · Agenda`, fonteId: f.id, padrao: false }));
   corpo.querySelectorAll('[data-cli]').forEach(b => b.onclick = () => {
     const c = _clientes.find(x => x.id === b.dataset.cli);

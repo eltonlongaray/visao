@@ -767,6 +767,7 @@ function _corpoClientes() {
   const sino = n => (n ? '<span class="lg-sino lg-sino-hub" aria-label="Tem ação pendente">🔔<i></i></span>' : '');
   const card = (attr, ic, tit, sub, tag = '') => `<button class="fr-hubcard" ${attr} type="button"><span class="fr-hub-ic">${ic}</span><span class="fr-hub-tx"><b>${tit}</b><small>${sub}</small></span>${tag}</button>`;
   return `<div class="mt-hub lg-hub">
+    ${_fonteFiltro ? card('id="ag-camp"', '📣', 'Campanhas', 'Os anúncios desse negócio e os contatos que chegaram') : ''}
     ${card('data-lg-sub="leads"', '🧭', 'Gestão de Leads', `${nLeads} a caminho${pLeads ? ` · 🔔 ${pLeads} pra fazer` : ' · do primeiro contato até virar cliente'}`, sino(pLeads))}
     ${card('data-lg-sub="clientes"', '👥', 'Clientes', `${nCli === 1 ? '1 cliente' : nCli + ' clientes'}${pCli ? ` · 🔔 ${pCli} pra fazer` : ' · fichas, tratamentos e histórico'}`, sino(pCli))}
     ${card('data-lg-sub="agenda"', '📅', 'Agenda Online', 'Seu link de agendamento e horários')}
@@ -1025,6 +1026,10 @@ ${_linkTriagemZap()}`;
     }, 320);
   });
   corpo.querySelector('#ag-fin')?.addEventListener('click', () => abrirFinanceiro({ clientes: _clientesVis(), servicos: servicosHoje(_cfg) }));
+  corpo.querySelector('#ag-camp')?.addEventListener('click', async () => {
+    const f = _fontes.find(x => x.id === _fonteFiltro) || { id: _fonteFiltro, nome: 'Atendimentos' };
+    (await import('./anuncios.js')).abrirCampanhasDoNegocio({ ...f, tipo: 'atendimentos', padrao: _fontePadrao });
+  });
   corpo.querySelector('#ag-direct')?.addEventListener('click', () => abrirResponderInstagram(_cfg, {
     aoMudarClientes: async () => { await _recarregarClientes(); desenhar(); } }));
   corpo.querySelector('#ag-prod')?.addEventListener('click', () => abrirProdutos());

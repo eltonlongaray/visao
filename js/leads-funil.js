@@ -27,6 +27,7 @@ const H = 3600000, DIA = 24 * H;
 const NO_KANBAN = 48 * H;             // quem virou cliente ainda aparece 48h no Kanban
 const FEEDBACK_DE = 48 * H, FEEDBACK_ATE = 7 * DIA;   // pergunta "como ficou" de 2 a 7 dias depois
 const REMARCAR_ATE = 30 * DIA;        // cancelou/faltou há mais que isso: vale o "chamar de volta"
+const RETOMAR_DEPOIS = 3;             // chamou há 3 dias e não marcou → retomar uma vez
 const VOLTAR_DEPOIS = 21 * DIA;       // sem horário novo há 21 dias → chamar de volta
 
 const _ini = a => new Date(`${a.data}T${String(a.hora || '00:00').slice(0, 5)}:00`).getTime();
@@ -106,7 +107,11 @@ export function acaoDe(c, opts) {
     if (f?.id && f.falta && !f.pedida && c.contato) cand.push({ id: 'falta', ref: f.id, ic: '📋', txt: `Ficha com ${f.falta} em branco`, ficha: 'falta' });
     if (f?.id && prox.data === hojeIso) cand.push({ id: 'verficha', ref: prox.id, ic: '📋', txt: 'Ver a ficha antes de atender', ficha: 'ver' });
   }
-  const perdeu = _perdido(c, agora);
+  const perdeu = _perdido(c, agora), chamou = feitas[chaveAcao(c, CHAMOU)];
+  if (col === 'negociando' && !perdeu && c.contato && chamou && chamou <= _iso(agora - RETOMAR_DEPOIS * DIA)) {
+    cand.push({ id: 'retomar', ref: chamou, ic: '💬', txt: 'Chamou e ela ainda não marcou',
+      msg: `Oi, ${nome}! Passando pra saber se tu ainda quer marcar teu horário 😊 Se ficou alguma dúvida, me conta que eu te ajudo.` });
+  }
   if (perdeu && col !== 'lead' && (col === 'negociando' || agora - _ini(perdeu) <= REMARCAR_ATE)) {
     cand.push({ id: 'remarcar', ref: perdeu.id, ic: '🔁', txt: perdeu.status === 'faltou' ? 'Faltou: remarcar' : 'Cancelou: remarcar',
       msg: `Oi, ${nome}! Vi que não deu pra vir no teu horário. Quer remarcar? Te passo os horários livres 😊` });

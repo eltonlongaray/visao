@@ -40,8 +40,9 @@ export function abrirRendaExtra() {
 // ═══════════════════════════════════════════════════════════════
 // BLOCO 2: ABRIR A MENTORIA
 // ═══════════════════════════════════════════════════════════════
-export async function abrirMentoria() {
-  _aberto = null;
+let _fonte = null;   // o card do negócio (pras 📣 Campanhas dele)
+export async function abrirMentoria(fonte = null) {
+  _aberto = null; _fonte = fonte;
   const ov = document.createElement('div');
   ov.className = 'modal-overlay'; ov.id = 'mentoria-ov';
   ov.innerHTML = `<div class="modal ag-modal"><div class="ag-corpo mt-corpo"><div class="ag-load">Carregando…</div></div></div>`;
@@ -142,6 +143,7 @@ function desenhar() {
       <div class="ag-title">🎓 Mentoria${_M?.oferta?.nome ? ` · ${_esc(_M.oferta.nome)}` : ''}</div>
     </div>
     <div class="ag-scroll">
+      ${_fonte?.id ? '<button class="rd-agenda" data-camp-neg type="button"><span>📣 Campanhas</span><small>Os anúncios desse negócio</small><b>›</b></button>' : ''}
       <div class="mt-stats">
         <div><b>${colegas.length}</b><small>Colegas</small></div>
         <div><b>${pessoas.length}</b><small>Inscritas</small></div>
@@ -512,6 +514,7 @@ async function _salvar(l, patch) {
 
 function ligar(corpo) {
   corpo.querySelector('[data-voltar]').onclick = () => history.back();
+  corpo.querySelector('[data-camp-neg]')?.addEventListener('click', async () => (await import('./anuncios.js')).abrirCampanhasDoNegocio(_fonte));
   corpo.querySelectorAll('.ag-bloco-tit').forEach(b => b.onclick = () => {
     const id = b.closest('.ag-bloco').dataset.bloco; _blocos[id] = !_blocos[id]; desenhar();
   });

@@ -11,7 +11,7 @@
 // ─────────────────────────────────────────────────────────────
 
 // === BLOCO 1: PROTOCOLOS ===
-// (08/12, Élton) Corpo: só 3 fotos, do pescoço até os joelhos (frente, um lado e costas). Eram 6 e a
+// (08/12, Élton) Corpo: só 3 fotos, do pescoço até os joelhos (frente, lado esquerdo e costas). Eram 6 e a
 // profissional se perdia. Rosto só aparece no protocolo de rosto.
 const ROUPA = 'De <b>biquíni</b> (mulher) ou <b>sunga</b> (homem), descalça(o), num fundo liso.';
 const LUZ = 'Sempre <b>no mesmo lugar e com a mesma luz</b>, sem flash.';
@@ -36,11 +36,11 @@ export const PROTOCOLOS = {
   },
   corpo: {
     nome: 'Corpo e medidas', icone: '📏',
-    instr: `${ROUPA} Enquadre <b>do pescoço até os joelhos</b>, braços um pouco afastados do corpo. ${LUZ} O rosto não aparece: o app corta no pescoço.`,
+    instr: `${ROUPA} São 3 fotos: <b>frente, lado esquerdo e costas</b>, do pescoço até os joelhos. Use sempre o lado <b>esquerdo</b>, pra comparar depois. Braços um pouco afastados do corpo. ${LUZ} O rosto não aparece: o app corta no pescoço.`,
     poses: [
-      { k: 'corpo_frente', nome: 'Corpo de frente', alvo: 'corpo_frente' },
-      { k: 'corpo_lado', nome: 'Corpo de lado', alvo: 'corpo_lado' },
-      { k: 'corpo_costas', nome: 'Corpo de costas', alvo: 'corpo_costas' },
+      { k: 'corpo_frente', nome: 'Frente', alvo: 'corpo_frente' },
+      { k: 'corpo_lado', nome: 'Lado esquerdo', alvo: 'corpo_lado' },
+      { k: 'corpo_costas', nome: 'Costas', alvo: 'corpo_costas' },
     ],
     instrAntiga: `${ROUPA} Braços um pouco afastados do corpo. ${LUZ} O rosto não aparece: o app corta no pescoço.`,
     // Até 08/12: o tratamento que começou com estas continua com elas (senão o "depois" não tem par)
@@ -318,7 +318,8 @@ export function _avaliar(alvo, L, folga = 0) {
     const h = mJ.y - mO.y;
     // o corte vai junto mesmo fora do verde: no botão manual o rosto também não sai
     const corte = { y0: Math.max(0, mO.y - 0.06 * h), y1: Math.min(1, mJ.y + 0.07 * h) };
-    const m = orient(ombro, mQ.y - mO.y, quer) || tamanho(h, 0.52 - folga, 0.76 + folga) || centro(mQ.x)
+    const vira = orient(ombro, mQ.y - mO.y, quer);
+    const m = (vira && quer === 'lado' ? 'Peça pra cliente virar o lado esquerdo pra câmera' : vira) || tamanho(h, 0.52 - folga, 0.76 + folga) || centro(mQ.x)
       || (mO.y < 0.10 - folga ? 'Suba um pouco o celular' : mJ.y > 0.95 ? 'Abaixe um pouco o celular' : '');
     return m ? { ok: false, msg: m, corte } : { ok: true, msg: 'Perfeito! Segura assim…', corte };
   }
