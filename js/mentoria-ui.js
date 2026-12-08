@@ -81,13 +81,15 @@ function _prazoTxt(p = _M?.oferta?.prazo) {
 }
 function _varsGerais() {
   const o = _M?.oferta || {}, pagas = _leads.filter(l => l.pago_em).length;
-  return { link: o.link || '', encontros: o.encontros || '', prazo: _prazoTxt(), preco: _brl(o.precoHoje), parcela: _brl(o.valorParcela),
+  return { link: o.link || '', grupo: o.grupo || '', encontros: o.encontros || '', prazo: _prazoTxt(), preco: _brl(o.precoHoje), parcela: _brl(o.valorParcela),
     parcelas: o.parcelas || '', vagas: o.vagas ? o.vagas - (pagas % o.vagas) : '' };
 }
 function _varsPessoa(l) {
   // Negociando: o prazo da mensagem é o prazo DELA
   const prazo = _M?.oferta?.prazo || colunaDe(l) !== 'negociando' ? {} : { prazo: _prazoTxt(`${prazoDe(l)}T23:59:00`) };
-  return { ..._varsGerais(), ...prazo, ...(_M?.varsPessoa ? _M.varsPessoa(l) : {}), nome: String(l.nome || '').trim().split(/\s+/)[0] };
+  const r = colunaDe(l) === 'reuniao' ? l.funil?.reuniao : '';
+  const reuniao = r ? { hora: r.slice(11, 16), quando: r.slice(0, 10) === isoDia() ? 'hoje' : r.slice(0, 10) === somaDias(isoDia(), 1) ? 'amanhã' : `dia ${_dBR(r)}` } : {};
+  return { ..._varsGerais(), ...prazo, ...reuniao, ...(_M?.varsPessoa ? _M.varsPessoa(l) : {}), nome: String(l.nome || '').trim().split(/\s+/)[0] };
 }
 // Preenche {variáveis}; [[trecho]] some se alguma variável dele estiver vazia.
 function _preencher(txt, v) {
@@ -148,8 +150,8 @@ function desenhar() {
 // ═══════════════════════════════════════════════════════════════
 // Link do WhatsApp com a mensagem pronta do modelo; sem texto pronto, abre a conversa em branco
 function _linkDe(l, k) {
-  const m = (_M?.mensagens || []).find(x => x.k === k);
-  return _wa(l.contato || l.digitos, m ? _preencher(m.txt, _varsPessoa(l)) : '');
+  const m = (_M?.mensagens || []).find(x => x.k === k), v = _varsPessoa(l);
+  return _wa(l.contato || l.digitos, m && (!m.precisa || v[m.precisa]) ? _preencher(m.txt, v) : '');   // precisa: sem esse dado, não manda texto furado
 }
 function _gestao(pessoas) {
   const q = _busca.trim().toLowerCase(), qtd = c => pessoas.filter(l => caminhoDe(l) === c && colunaDe(l)).length;
@@ -196,7 +198,7 @@ function _colegas(colegas) {
 
 // A pessoa inteira: onde ela está, o parecer, prazo/repescagem, mensagens prontas e respostas
 function _detalhe(l) {
-  const f = l.funil || {}, cam = caminhoDe(l), col = colunaDe(l), feito = l.followup || {}, msgs = cam === 'entrada' || l.pago_em ? _M?.mensagens || [] : [];
+  const f = l.funil || {}, cam = caminhoDe(l), col = colunaDe(l), feito = l.followup || {}, msgs = (_M?.mensagens || []).filter(m => l.pago_em ? m.k === 'boas_vindas' : m.k !== 'boas_vindas' && [cam, 'os dois'].includes(m.cam || 'entrada'));
   const zap = _wa(l.contato || l.digitos);
   return `<button class="mk-x" data-x type="button" aria-label="Fechar">✕</button><div class="modal-title mk-tit">${_esc(l.nome || 'Sem nome')}</div>
     <div class="mt-acoes">${zap ? `<a class="btn-secondary mt-zap" href="${zap}" target="_blank" rel="noopener">💬 WhatsApp ${_esc(l.contato || '')}</a>` : ''}</div>

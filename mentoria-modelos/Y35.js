@@ -15,6 +15,7 @@ M.cores = { fundo: "#F4F1ED", tinta: "#050404", texto: "#3F3A38", apoio: "#5f585
 // === BLOCO 2: OFERTA (vem do /castelo/mentoria/config.js — mudou lá, muda aqui) ===
 M.oferta = {
   nome: "Massoterapeuta de Sucesso",
+  grupo: null,            // link do grupo do workshop (sem ele, o botão só abre a conversa)
   link: "https://eltonlongaray.github.io/castelo/mentoria/",
   prazo: null,            // ex: "2026-12-22T23:59:00-03:00"
   vagas: 5,               // por turma
@@ -183,6 +184,23 @@ Quando fizer sentido, é só me chamar. Continua contando comigo por aqui!` },
 Sua vaga tá confirmada. Nos próximos dias eu te mando os detalhes do primeiro encontro e te coloco no grupo da turma.
 
 Tô muito feliz de caminhar com você.` },
+  // Caminho da reunião (aprovadas pelo Élton em 08/12). cam = em qual aba do Kanban aparece.
+  { k: "lead_chamar", cam: "direto", rot: "Chamar o lead", quando: "Assim que chegar",
+    txt: `Oi {nome}! Aqui é a Lari 💛 Vi que você se interessou pela mentoria. Posso te fazer duas perguntas rápidas pra entender o seu momento?` },
+  { k: "reuniao_marcar", cam: "direto", rot: "Convidar pra reunião", quando: "Conversando há 2 dias",
+    txt: `{nome}, que tal a gente marcar uma conversa? Assim eu entendo a sua rotina e te mostro como a mentoria funciona. Qual o melhor dia pra você?` },
+  { k: "reuniao_confirmar", cam: "direto", rot: "Confirmar a reunião", quando: "Na véspera ou no dia", precisa: "hora",
+    txt: `Oi {nome}! Passando pra confirmar a nossa conversa {quando} às {hora} 💛 Tudo certo pra você?` },
+  { k: "reuniao_faltou", cam: "direto", rot: "Não apareceu na reunião", quando: "Depois do horário",
+    txt: `Oi {nome}! Senti sua falta na nossa conversa. Aconteceu alguma coisa? Se quiser, a gente marca outro dia 💛` },
+  { k: "neg_seguinte", cam: "direto", rot: "Dia seguinte à reunião", quando: "Um dia depois",
+    txt: `Oi {nome}! Fiquei pensando na nossa conversa 💛 Ficou alguma dúvida? Me conta que eu te ajudo.` },
+  { k: "neg_ultimo", cam: "direto", rot: "Último dia do prazo", quando: "No último dia",
+    txt: `{nome}, hoje é o último dia da condição que a gente conversou. Quer que eu te mande o link pra garantir a sua vaga?` },
+  { k: "repescagem", cam: "os dois", rot: "Repescagem", quando: "No dia de voltar a falar",
+    txt: `Oi {nome}, tudo bem? Fiquei de voltar a falar com você 💛 Ainda faz sentido pra você entrar na mentoria?` },
+  { k: "entrada_grupo", cam: "entrada", rot: "Comprou a entrada: grupo", quando: "Assim que comprar", precisa: "grupo",
+    txt: `Oi {nome}! Aqui é a Lari 💛 Que bom ter você com a gente! Entra no grupo, é por lá que eu aviso tudo do workshop: {grupo}` },
 ];
 
 // === BLOCO 6: ROTEIRO DA CONVERSA NO PRIVADO (copiar e colar durante a conversa) ===
