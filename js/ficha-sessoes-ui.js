@@ -593,7 +593,7 @@ export function abrirSessao(c, sessao, onSalvo, ctx = {}) {
     } catch (err) { showToast('Não deu pra enviar a foto: ' + err.message, 'error'); }
     desenharFotos();
   }
-  const instrDe = pose => instrDaPose(pose.k);
+  const instrDe = pose => instrDaPose(pose.k, true);
   // Câmera guiada: a partir da pose escolhida, segue pras que faltam (só aprova e vai pra próxima).
   async function sequencia(desde) {
     const ordem = desde ? [desde, ...poses.filter(p => p.k !== desde.k && !st.extra.fotos[p.k])] : poses.filter(p => !st.extra.fotos[p.k]);
@@ -608,7 +608,7 @@ export function abrirSessao(c, sessao, onSalvo, ctx = {}) {
     if (!acomp) { poseGaleria = pose; $('#fs-foto-in').value = ''; $('#fs-foto-in').click(); return; }
     const fundo = document.createElement('div'); fundo.className = 'fin-pick-ov';
     fundo.innerHTML = `<div class="fin-pick-folha"><div class="fin-pick-tit">${_esc(pose.nome)}</div>
-      <button type="button" class="fin-pick-op" data-o="cam"><span class="fin-pick-txt"><b>📷 Câmera com guia</b><small>O app diz como posicionar e tira sozinho</small></span></button>
+      <button type="button" class="fin-pick-op" data-o="cam"><span class="fin-pick-txt"><b>📷 Câmera com guia</b><small>O app diz como posicionar e você toca pra tirar</small></span></button>
       <button type="button" class="fin-pick-op" data-o="gal"><span class="fin-pick-txt"><b>🖼️ Da galeria</b><small>O app confere se a foto ficou boa</small></span></button></div>`;
     document.body.appendChild(fundo);
     fundo.addEventListener('click', e => {

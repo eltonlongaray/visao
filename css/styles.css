@@ -9329,6 +9329,17 @@ body.rota-publica .bottom-nav { display: none !important; }
 .fg-dica { text-align: center; padding: 0 14px 8px; font-size: 15px; color: #fff; background: rgba(0,0,0,.7); }
 .fg-dica b { color: #10b981; }
 .fg-alvo { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px dashed rgba(255,255,255,.8); border-radius: 50%; pointer-events: none; }
+/* (08/12) A pessoa toca no botão: ele não pode cobrir a mensagem, e o texto não pode apertar a imagem */
+.fg-ov > .cam-guia-barra { position: static; flex: none; padding-top: 6px; background: rgba(0,0,0,.7); }
+.fg-instr b { font-size: inherit; }
+/* Lado errado: tela vermelha com a seta pra onde ela tem que ficar de frente */
+.fg-lado { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 24px; text-align: center; background: rgba(185, 28, 28, .62); color: #fff; font-size: 18px; font-weight: 700; line-height: 1.3; }
+.fg-lado[hidden] { display: none; }
+.fg-lado b { font-size: 28px; }
+.fg-lado-seta svg { width: 130px; height: 130px; display: block; animation: fg-seta 1s ease-in-out infinite alternate; }
+@keyframes fg-seta { to { transform: translateX(-18px); } }
+@media (prefers-reduced-motion: reduce) { .fg-lado-seta svg { animation: none; } }
+.cam-guia-shot.fg-pronto { background: #10b981; }
 .fg-ponto { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fbbf24; border: 2px solid #fff; pointer-events: none; transition: left .1s, top .1s; }
 .idv-previa { margin: 6px 0 4px; border-radius: 12px; overflow: hidden; background: var(--card-2); min-height: 120px; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
 .idv-previa img { width: 100%; display: block; }

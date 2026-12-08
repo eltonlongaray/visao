@@ -3,7 +3,7 @@
 //   BLOCO 1 — protocolos (rosto, celulite, corpo e medidas): poses + instruções
 //   BLOCO 2 — sugerir o tipo de acompanhamento pelo nome do serviço
 //   BLOCO 3 — conferir foto da galeria (resolução, tremida, luz, reflexo, posição)
-//   BLOCO 4 — câmera guiada: molde + "aproxime/afaste/vire" e foto AUTOMÁTICA,
+//   BLOCO 4 — câmera guiada: molde + "aproxime/afaste/vire"; quem tira é a pessoa, no botão (08/12),
 //             nível de inclinação na lateral e rosto em oval com o fundo escurecido
 //   BLOCO 5 — montar o antes × depois (com o nome do negócio), baixar e compartilhar
 // A detecção (MediaPipe Pose, Google) roda NO APARELHO: a foto não sai pra análise.
@@ -42,6 +42,7 @@ export const PROTOCOLOS = {
       { k: 'corpo_lado', nome: 'Lado esquerdo', alvo: 'corpo_lado' },
       { k: 'corpo_costas', nome: 'Costas', alvo: 'corpo_costas' },
     ],
+    cam: 'Do <b>pescoço até os joelhos</b>, braços um pouco afastados do corpo.',   // na câmera, só o que importa na hora
     instrAntiga: `${ROUPA} Braços um pouco afastados do corpo. ${LUZ} O rosto não aparece: o app corta no pescoço.`,
     // Até 08/12: o tratamento que começou com estas continua com elas (senão o "depois" não tem par)
     antigas: [
@@ -60,7 +61,7 @@ const POSES_ANTIGAS = { frente: 'Frente', costas: 'Costas', lado_d: 'Lado direit
 const _todas = p => [...(p?.poses || []), ...(p?.antigas || [])];
 export const nomePose = k => Object.values(PROTOCOLOS).flatMap(_todas).find(p => p.k === k)?.nome || POSES_ANTIGAS[k] || k;
 export const protocoloDaPose = k => Object.values(PROTOCOLOS).find(p => _todas(p).some(x => x.k === k)) || null;
-export const instrDaPose = k => { const p = protocoloDaPose(k); return !p ? '' : (p.antigas || []).some(x => x.k === k) ? p.instrAntiga : p.instr; };
+export const instrDaPose = (k, naCamera = false) => { const p = protocoloDaPose(k); return !p ? '' : (p.antigas || []).some(x => x.k === k) ? p.instrAntiga : (naCamera && p.cam) || p.instr; };
 // usadas = poses que o tratamento já tem foto. Corpo + celulite juntos (Deusa Grega) = as 3 do corpo,
 // que já mostram glúteos e coxas.
 export const posesDe = (acomps, usadas = []) => {
@@ -93,14 +94,15 @@ export const FICHAS_NOMES = { estetica: '✨ Estética', massoterapia: '💆 Mas
 
 // === BLOCO 3: CONFERIR FOTO (galeria ou câmera) ===
 // Heurísticas no próprio aparelho. Não bloqueia: devolve avisos com a orientação certa.
-export async function conferirFoto(blob, pose, antesUrl = null) {
+// daCamera: foto do app já recortada (sem o rosto), então o recorte pode ficar mais largo que alto sem estar deitada.
+export async function conferirFoto(blob, pose, antesUrl = null, daCamera = false) {
   const avisos = [];
   let bmp; try { bmp = await createImageBitmap(blob); } catch { return ['Não consegui abrir essa foto.']; }
   const W = bmp.width, H = bmp.height;
   const tipo = String(pose || '').split('_')[0];
   // Rosto sai recortado no oval (26/11): ~700 px já é nítido; corpo continua pedindo 1000
-  if (Math.min(W, H) < (String(pose || '').startsWith('rosto') ? 600 : 1000)) avisos.push('Foto com <b>pouca resolução</b>: o antes × depois fica borrado. Tire pela câmera do app.');
-  if (tipo !== 'rosto' && W > H * 1.05) avisos.push('Foto do corpo deve ser <b>em pé (vertical)</b>, não deitada.');
+  if (Math.min(W, H) < (daCamera || String(pose || '').startsWith('rosto') ? 600 : 1000)) avisos.push('Foto com <b>pouca resolução</b>: o antes × depois fica borrado.' + (daCamera ? '' : ' Tire pela câmera do app.'));
+  if (tipo !== 'rosto' && !daCamera && W > H * 1.05) avisos.push('Foto do corpo deve ser <b>em pé (vertical)</b>, não deitada.');
   const st = _estatisticas(bmp);
   if (st.nitidez < 18) avisos.push('A foto ficou <b>tremida ou desfocada</b>. Apoie o celular e espere focar antes de tirar.');
   if (st.media < 70) avisos.push('Ficou <b>escura</b>. Procure luz natural de frente (janela), sem flash.');
@@ -273,6 +275,13 @@ function _rosto(alvo, L) {
 
 // folga: quando o contorno JÁ está verde, a faixa do centro alarga um pouco (histerese):
 // uma tremidinha na beirada não apaga o verde nem zera o tempo da foto (Élton, 26/11).
+// Pra que lado ela está virada (-1 = esquerda da tela, 1 = direita, 0 = não dá pra saber): nariz × orelhas.
+// Câmera de trás (não espelhada): lado ESQUERDO do corpo pra câmera = virada pra ESQUERDA da tela.
+export function _viradaPra(L, ref) {
+  const nz = L?.[0]; if (!nz || (nz.visibility ?? 0) < 0.5) return 0;
+  const d = (nz.x - (L[7].x + L[8].x) / 2) / Math.max(0.01, ref);
+  return Math.abs(d) < 0.06 ? 0 : Math.sign(d);
+}
 // Cliente alta demais na imagem → SUBIR o celular (a cena desce). Estava ao contrário até 08/12.
 export function _avaliar(alvo, L, folga = 0) {
   if (!L) return { ok: false, msg: 'Enquadre a cliente na tela' };
@@ -319,6 +328,7 @@ export function _avaliar(alvo, L, folga = 0) {
     // o corte vai junto mesmo fora do verde: no botão manual o rosto também não sai
     const corte = { y0: Math.max(0, mO.y - 0.06 * h), y1: Math.min(1, mJ.y + 0.07 * h) };
     const vira = orient(ombro, mQ.y - mO.y, quer);
+    if (!vira && quer === 'lado' && _viradaPra(L, mQ.y - mO.y) > 0) return { ok: false, ladoErrado: true, corte, msg: 'Lado errado: precisa ser o lado esquerdo' };
     const m = (vira && quer === 'lado' ? 'Peça pra cliente virar o lado esquerdo pra câmera' : vira) || tamanho(h, 0.52 - folga, 0.76 + folga) || centro(mQ.x)
       || (mO.y < 0.10 - folga ? 'Suba um pouco o celular' : mJ.y > 0.95 ? 'Abaixe um pouco o celular' : '');
     return m ? { ok: false, msg: m, corte } : { ok: true, msg: 'Perfeito! Segura assim…', corte };
@@ -358,6 +368,7 @@ export function abrirCameraGuiada(pose, { instr = '', fantasma = null, passo = '
         ${fantasma ? `<img class="fg-fantasma" src="${_esc(fantasma)}" alt="">` : ''}
         ${pose.alvo.startsWith('rosto') ? '<div class="fg-mascara" aria-hidden="true"></div>' : ''}
         <div class="fg-molde ${pose.alvo.startsWith('rosto') ? 'oval' : ''}"></div>
+        <div class="fg-lado" hidden><span class="fg-lado-seta" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12H3M10 5l-7 7 7 7"/></svg></span><b>Lado errado</b><span>Peça pra cliente ficar de frente pro outro lado</span></div>
         <div class="fg-alvo"></div><div class="fg-ponto" hidden></div>
         <div class="fg-nivel" hidden aria-label="Nível do celular">
           <div class="fg-nivel-faixa"></div>
@@ -372,15 +383,15 @@ export function abrirCameraGuiada(pose, { instr = '', fantasma = null, passo = '
         <button type="button" class="fg-nivel-ativar" data-fg="nivel" hidden>📐 Ativar nível</button>
       </div>
       <div class="fg-status" id="fg-status">Abrindo a câmera…</div>
-      <div class="fg-dica">Ajuste até o contorno ficar <b>verde</b>: o app tira a foto sozinho.</div>
+      <div class="fg-dica">Ajuste até o contorno ficar <b>verde</b> e toque no botão pra tirar a foto.</div>
       <div class="cam-guia-barra">
         <button type="button" class="cam-guia-btn" data-fg="cancel">Cancelar</button>
-        <button type="button" class="cam-guia-shot" data-fg="shot" aria-label="Tirar foto agora"></button>
+        <button type="button" class="cam-guia-shot" data-fg="shot" aria-label="Tirar foto"></button>
         <button type="button" class="cam-guia-btn" data-fg="fant"${fantasma ? '' : ' hidden'}>Antes ◐</button>
       </div>`;
     document.body.appendChild(ov);
-    const video = ov.querySelector('video'), status = ov.querySelector('#fg-status'), molde = ov.querySelector('.fg-molde');
-    let stream = null, rodando = true, okDesde = 0, ultimo = null, detector = null, suave = null;
+    const video = ov.querySelector('video'), status = ov.querySelector('#fg-status'), molde = ov.querySelector('.fg-molde'), lado = ov.querySelector('.fg-lado'), botao = ov.querySelector('.cam-guia-shot');
+    let stream = null, rodando = true, ultimo = null, corteEm = 0, corteBom = null, erradoDesde = 0, detector = null, suave = null;
     let luz = 'boa', luzEm = 0;   // 'boa' | 'escura' | 'clara' (medida ao vivo)
     const fim = v => { rodando = false; window.removeEventListener('deviceorientation', aoInclinar); window.removeEventListener('devicemotion', aoMover); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); resolve(v); };
 
@@ -407,7 +418,7 @@ export function abrirCameraGuiada(pose, { instr = '', fantasma = null, passo = '
     // Usa a gravidade (acelerômetro): com o celular em pé, o "gamma" fica instável.
     const horiz = ov.querySelector('.fg-horiz'), horizLinha = ov.querySelector('.fg-horiz-linha');
     let roll = null, rollReto = false;
-    // PARADO (Élton, 26/11: foto tremida): a foto automática só sai com o celular firme
+    // PARADO (Élton, 26/11: foto tremida): o verde só aparece com o celular firme
     // por meio segundo. Sem giroscópio, não trava nada (vale como parado).
     let mexendo = null, paradoDesde = 0;
     const PARADO_MS = 500, LIMITE_GIRO = 10;   // graus por segundo
@@ -469,7 +480,7 @@ export function abrirCameraGuiada(pose, { instr = '', fantasma = null, passo = '
     }
     ligarNivel();
     // moldeOk separado: enquadrada mas com o celular torto = contorno verde, mensagem ainda não
-    const msg = (t, ok, moldeOk = ok) => { status.textContent = t; status.classList.toggle('ok', !!ok); molde.classList.toggle('ok', !!moldeOk); };
+    const msg = (t, ok, moldeOk = ok) => { status.textContent = t; status.classList.toggle('ok', !!ok); botao.classList.toggle('fg-pronto', !!ok); molde.classList.toggle('ok', !!moldeOk); };
     // ponto onde a cliente está (rosto: nariz; corpo: meio do tronco/quadril), na posição da imagem na tela
     const ponto = ov.querySelector('.fg-ponto');
     const marcar = L => {
@@ -511,6 +522,7 @@ export function abrirCameraGuiada(pose, { instr = '', fantasma = null, passo = '
       if (!video.videoWidth || capturando) return;
       capturando = true; rodando = false;   // para o loop: nada de segunda captura no meio
       status.textContent = 'Segura firme… 📸';
+      const errado = !lado.hidden; lado.hidden = true;
       const vw = video.videoWidth, vh = video.videoHeight;
       let x0 = 0, x1 = vw, y0 = corte ? Math.round(corte.y0 * vh) : 0, y1 = corte ? Math.round(corte.y1 * vh) : vh;
       if (ehRosto) ({ x0, x1, y0, y1 } = _caixaOval());
@@ -546,22 +558,22 @@ export function abrirCameraGuiada(pose, { instr = '', fantasma = null, passo = '
       }
       const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9)); cv.width = 0; cv.height = 0;
       rodando = false;
-      revisar(blob);
+      revisar(blob, errado);
     }
     // Revisão: aprovar ou tirar de novo (não salva nada sem aprovação).
-    function revisar(blob) {
+    function revisar(blob, errado) {
       const url = URL.createObjectURL(blob);
       const rv = document.createElement('div'); rv.className = 'fg-rev';
       rv.innerHTML = `<img src="${url}" alt=""><div class="fg-rev-avisos" id="fg-avisos"></div>
         <div class="cam-guia-barra"><button type="button" class="cam-guia-btn" data-rv="de-novo">Tirar de novo</button>
         <button type="button" class="btn-primary fg-aprovar" data-rv="ok">✅ Aprovar</button></div>`;
       ov.appendChild(rv);
-      conferirFoto(blob, pose.k).then(av => { const b = rv.querySelector('#fg-avisos'); if (b && av.length) b.innerHTML = av.map(a => `<div>⚠️ ${a}</div>`).join(''); });
+      conferirFoto(blob, pose.k, null, video.videoHeight >= video.videoWidth).then(av => { if (errado) av.unshift('Parece o <b>lado direito</b>. Pra comparar depois, precisa ser sempre o <b>esquerdo</b>.'); const b = rv.querySelector('#fg-avisos'); if (b && av.length) b.innerHTML = av.map(a => `<div>⚠️ ${a}</div>`).join(''); });
       rv.addEventListener('click', e => {
         const a = e.target.closest('[data-rv]')?.dataset.rv; if (!a) return;
         URL.revokeObjectURL(url);
         if (a === 'ok') return fim(blob);
-        rv.remove(); okDesde = 0; capturando = false; rodando = true; loop();
+        rv.remove(); erradoDesde = 0; capturando = false; rodando = true; loop();
       });
     }
     function loop() {
@@ -591,7 +603,11 @@ export function abrirCameraGuiada(pose, { instr = '', fantasma = null, passo = '
           let av = _avaliar(pose.alvo, suave, ultimo?.ok ? 0.05 : 0);
           marcar(suave);
           ultimo = av;   // o botão redondo usa o enquadramento (corte), com ou sem nível
-          // Foto automática também espera o NÍVEL verde (se o sensor estiver ativo)
+          if (av.corte) { corteBom = av.corte; corteEm = performance.now(); }
+          // Máscara vermelha só depois de 0,4 s no lado errado (não pisca enquanto ela vira)
+          erradoDesde = av.ladoErrado ? (erradoDesde || performance.now()) : 0;
+          lado.hidden = !(erradoDesde && performance.now() - erradoDesde > 400);
+          // O verde também espera o NÍVEL (se o sensor estiver ativo)
           // No escuro o detector nem acha a pessoa: diz a causa real (luz), não "Enquadre…"
           if (!av.ok && luz === 'escura' && /^Enquadre/.test(av.msg)) av = { ok: false, msg: '💡 Pouca luz: procure uma janela ou acenda a luz de frente' };
           if (av.ok && luz === 'escura') av = { ok: false, msg: '💡 Pouca luz: procure uma janela ou acenda a luz de frente', enquadrado: true };
@@ -599,12 +615,7 @@ export function abrirCameraGuiada(pose, { instr = '', fantasma = null, passo = '
           else if (av.ok && beta != null && !nivelReto) av = { ok: false, msg: 'Deixe o celular em pé até o nível ficar verde', enquadrado: true };
           else if (av.ok && roll != null && !rollReto) av = { ok: false, msg: 'Endireite o celular: sem pender pro lado', enquadrado: true };
           else if (av.ok && !estaParado()) av = { ok: false, msg: 'Segura firme…', enquadrado: true };
-          if (av.ok) {
-            if (!okDesde) okDesde = performance.now();
-            const falta = Math.max(0, 1200 - (performance.now() - okDesde));
-            msg(falta > 0 ? av.msg : '📸', true);
-            if (falta === 0) { capturar(av.corte); return; }
-          } else { okDesde = 0; msg(av.msg, false, !!av.enquadrado); }
+          msg(av.ok ? 'Perfeito! Toque no botão 📸' : av.msg, av.ok, av.ok || !!av.enquadrado);
         } catch { /* um quadro ruim não para a câmera */ }
       }
       // ~15 leituras/s; se o aparelho for lento (detecção demorada), espaça pra não travar
@@ -613,7 +624,7 @@ export function abrirCameraGuiada(pose, { instr = '', fantasma = null, passo = '
     ov.addEventListener('click', e => {
       const a = e.target.closest('[data-fg]')?.dataset.fg; if (!a) return;
       if (a === 'cancel') return fim(null);
-      if (a === 'shot') return capturar(ultimo?.corte || null);
+      if (a === 'shot') return capturar(ultimo?.corte || (performance.now() - corteEm < 1500 ? corteBom : null));   // perdeu a pessoa no toque: vale o último corte
       if (a === 'fant') ov.querySelector('.fg-fantasma')?.classList.toggle('fora');
       if (a === 'nivel') { btNivel.hidden = true; ligarNivel(); }
     });
