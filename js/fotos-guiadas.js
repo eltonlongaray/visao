@@ -11,8 +11,8 @@
 // ─────────────────────────────────────────────────────────────
 
 // === BLOCO 1: PROTOCOLOS ===
-// Corpo: 6 fotos como na Composição Corporal (3 de cima + 3 de baixo), UM lado só
-// (as medidas por altura já pegam direito e esquerdo). Rosto só aparece no protocolo de rosto.
+// (08/12, Élton) Corpo: só 3 fotos, do pescoço até os joelhos (frente, um lado e costas). Eram 6 e a
+// profissional se perdia. Rosto só aparece no protocolo de rosto.
 const ROUPA = 'De <b>biquíni</b> (mulher) ou <b>sunga</b> (homem), descalça(o), num fundo liso.';
 const LUZ = 'Sempre <b>no mesmo lugar e com a mesma luz</b>, sem flash.';
 export const PROTOCOLOS = {
@@ -36,8 +36,15 @@ export const PROTOCOLOS = {
   },
   corpo: {
     nome: 'Corpo e medidas', icone: '📏',
-    instr: `${ROUPA} Braços um pouco afastados do corpo. ${LUZ} O rosto não aparece: o app corta no pescoço.`,
+    instr: `${ROUPA} Enquadre <b>do pescoço até os joelhos</b>, braços um pouco afastados do corpo. ${LUZ} O rosto não aparece: o app corta no pescoço.`,
     poses: [
+      { k: 'corpo_frente', nome: 'Corpo de frente', alvo: 'corpo_frente' },
+      { k: 'corpo_lado', nome: 'Corpo de lado', alvo: 'corpo_lado' },
+      { k: 'corpo_costas', nome: 'Corpo de costas', alvo: 'corpo_costas' },
+    ],
+    instrAntiga: `${ROUPA} Braços um pouco afastados do corpo. ${LUZ} O rosto não aparece: o app corta no pescoço.`,
+    // Até 08/12: o tratamento que começou com estas continua com elas (senão o "depois" não tem par)
+    antigas: [
       { k: 'tronco_frente', nome: 'Tronco de frente', alvo: 'tronco_frente' },
       { k: 'tronco_lado', nome: 'Tronco de lado', alvo: 'tronco_lado' },
       { k: 'tronco_costas', nome: 'Tronco de costas', alvo: 'tronco_costas' },
@@ -50,10 +57,18 @@ export const PROTOCOLOS = {
 export const ACOMPS = Object.keys(PROTOCOLOS);
 // Poses antigas (sessões de antes de 18/11): continuam aparecendo no antes × depois.
 const POSES_ANTIGAS = { frente: 'Frente', costas: 'Costas', lado_d: 'Lado direito', lado_e: 'Lado esquerdo' };
-export const nomePose = k => Object.values(PROTOCOLOS).flatMap(p => p.poses).find(p => p.k === k)?.nome || POSES_ANTIGAS[k] || k;
-// (07/12) celulite + corpo juntos (Deusa Grega) = 6 fotos: as de glúteo/coxas já mostram as pernas.
-export const posesDe = acomps => { const l = acomps || [], junto = l.includes('celulite') && l.includes('corpo');
-  return l.flatMap(a => PROTOCOLOS[a]?.poses || []).filter(p => !(junto && p.k.startsWith('pernas_'))); };
+const _todas = p => [...(p?.poses || []), ...(p?.antigas || [])];
+export const nomePose = k => Object.values(PROTOCOLOS).flatMap(_todas).find(p => p.k === k)?.nome || POSES_ANTIGAS[k] || k;
+export const protocoloDaPose = k => Object.values(PROTOCOLOS).find(p => _todas(p).some(x => x.k === k)) || null;
+export const instrDaPose = k => { const p = protocoloDaPose(k); return !p ? '' : (p.antigas || []).some(x => x.k === k) ? p.instrAntiga : p.instr; };
+// usadas = poses que o tratamento já tem foto. Corpo + celulite juntos (Deusa Grega) = as 3 do corpo,
+// que já mostram glúteos e coxas.
+export const posesDe = (acomps, usadas = []) => {
+  const l = acomps || [], corpo = l.includes('corpo');
+  if (corpo && PROTOCOLOS.corpo.antigas.some(p => usadas.includes(p.k)))
+    return l.flatMap(a => (a === 'rosto' ? PROTOCOLOS.rosto.poses : _todas(PROTOCOLOS[a]).filter(p => usadas.includes(p.k))));
+  return l.filter(a => !(corpo && a === 'celulite')).flatMap(a => PROTOCOLOS[a]?.poses || []);
+};
 
 // === BLOCO 2: SUGESTÃO PELO NOME DO SERVIÇO ===
 const _n = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -258,7 +273,8 @@ function _rosto(alvo, L) {
 
 // folga: quando o contorno JÁ está verde, a faixa do centro alarga um pouco (histerese):
 // uma tremidinha na beirada não apaga o verde nem zera o tempo da foto (Élton, 26/11).
-function _avaliar(alvo, L, folga = 0) {
+// Cliente alta demais na imagem → SUBIR o celular (a cena desce). Estava ao contrário até 08/12.
+export function _avaliar(alvo, L, folga = 0) {
   if (!L) return { ok: false, msg: 'Enquadre a cliente na tela' };
   const P = i => L[i];
   const meio = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -277,7 +293,7 @@ function _avaliar(alvo, L, folga = 0) {
     if (R.tam < 0.24 - folga) return { ok: false, msg: 'Aproxime-se um pouco' };
     if (R.tam > 0.58 + folga) return { ok: false, msg: 'Afaste-se um pouco' };
     const c = centro(R.x); if (c) return { ok: false, msg: c };
-    if (R.y < 0.28 - folga || R.y > 0.64 + folga) return { ok: false, msg: R.y < 0.28 - folga ? 'Abaixe um pouco o celular' : 'Suba um pouco o celular' };
+    if (R.y < 0.28 - folga || R.y > 0.64 + folga) return { ok: false, msg: R.y < 0.28 - folga ? 'Suba um pouco o celular' : 'Abaixe um pouco o celular' };
     if (alvo === 'rosto_frente' && giro > 0.22) return { ok: false, msg: 'Peça pra cliente olhar reto pra câmera' };
     if (alvo === 'rosto_lado' && giro < 0.45) return { ok: false, msg: 'Peça pra cliente virar mais o rosto de lado' };
     return { ok: true, msg: 'Perfeito! Segura assim…' };
@@ -297,11 +313,20 @@ function _avaliar(alvo, L, folga = 0) {
   const tamanho = (h, min, max) => (h < min ? 'Aproxime-se um pouco' : h > max ? 'Afaste-se um pouco' : '');
   const quer = alvo.endsWith('lado') ? 'lado' : alvo.endsWith('costas') ? 'costas' : 'frente';
 
+  if (alvo.startsWith('corpo')) {   // do pescoço até os joelhos
+    if (!temOmbro || !temQuadril || !temJoelho) return { ok: false, msg: 'Enquadre do pescoço até os joelhos' };
+    const h = mJ.y - mO.y;
+    // o corte vai junto mesmo fora do verde: no botão manual o rosto também não sai
+    const corte = { y0: Math.max(0, mO.y - 0.06 * h), y1: Math.min(1, mJ.y + 0.07 * h) };
+    const m = orient(ombro, mQ.y - mO.y, quer) || tamanho(h, 0.52 - folga, 0.76 + folga) || centro(mQ.x)
+      || (mO.y < 0.10 - folga ? 'Suba um pouco o celular' : mJ.y > 0.95 ? 'Abaixe um pouco o celular' : '');
+    return m ? { ok: false, msg: m, corte } : { ok: true, msg: 'Perfeito! Segura assim…', corte };
+  }
   if (alvo.startsWith('tronco')) {
     if (!temOmbro || !temQuadril) return { ok: false, msg: 'Enquadre dos ombros até o quadril' };
     const h = mQ.y - mO.y;
     const m = orient(ombro, h, quer) || tamanho(h, 0.42, 0.62) || centro(mQ.x)
-      || (mO.y < 0.12 ? 'Abaixe um pouco o celular' : mQ.y > 0.86 ? 'Suba um pouco o celular' : '');
+      || (mO.y < 0.12 ? 'Suba um pouco o celular' : mQ.y > 0.86 ? 'Abaixe um pouco o celular' : '');
     return m ? { ok: false, msg: m } : { ok: true, msg: 'Perfeito! Segura assim…', corte: { y0: Math.max(0, mO.y - 0.03), y1: Math.min(1, mQ.y + 0.14) } };
   }
   if (alvo.startsWith('pernas')) {
@@ -587,7 +612,7 @@ export function abrirCameraGuiada(pose, { instr = '', fantasma = null, passo = '
     ov.addEventListener('click', e => {
       const a = e.target.closest('[data-fg]')?.dataset.fg; if (!a) return;
       if (a === 'cancel') return fim(null);
-      if (a === 'shot') return capturar(ultimo?.ok ? ultimo.corte : null);
+      if (a === 'shot') return capturar(ultimo?.corte || null);
       if (a === 'fant') ov.querySelector('.fg-fantasma')?.classList.toggle('fora');
       if (a === 'nivel') { btNivel.hidden = true; ligarNivel(); }
     });

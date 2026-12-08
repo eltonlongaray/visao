@@ -14,7 +14,7 @@
 import { getSessoes, salvarSessao, excluirSessao } from './ficha.js';
 import { FRENTE, COSTAS, MEDIDAS, MEDIDAS_ALTURA, AREAS_TRATADAS, POSES, sessaoDe, nomeDa, ladoDa, baseDa, mesmoNumero } from './ficha-modelo.js';
 import { subirFotoCorpo, assinarFotos } from './corpo.js';
-import { PROTOCOLOS, posesDe, nomePose, acompDoServico, fichaDoServico, conferirFoto, abrirCameraGuiada, montarAntesDepois, baixarArquivo, compartilharArquivos } from './fotos-guiadas.js';
+import { PROTOCOLOS, posesDe, protocoloDaPose, instrDaPose, nomePose, acompDoServico, fichaDoServico, conferirFoto, abrirCameraGuiada, montarAntesDepois, baixarArquivo, compartilharArquivos } from './fotos-guiadas.js';
 import { vendasDoCliente } from './financeiro-ui.js';
 import { proximaDoTratamento, sugestaoProxima } from './proxima-sessao.js';
 import { precoAtual } from './promo.js';
@@ -87,6 +87,8 @@ const _resumoSess = s => {
     fts ? `${fts} foto${fts > 1 ? 's' : ''}` : '', ars ? `${ars} área${ars > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
 };
 const _temMedida = o => Object.values(o || {}).some(v => v && (v.antes != null || v.depois != null));
+// Poses que o tratamento já tem foto (quem começou com as 6 antigas continua com elas)
+const _usadas = l => [...new Set(l.flatMap(s => Object.entries(s.extra?.fotos || {}).filter(([, v]) => v).map(([k]) => k)))];
 const _temFoto = s => Object.values(s?.extra?.fotos || {}).some(Boolean);
 
 // O que ainda falta registrar na sessão n. Só o que aquele tratamento pede: fora do dia de medir (plano 1ª e a
@@ -94,7 +96,7 @@ const _temFoto = s => Object.values(s?.extra?.fotos || {}).some(Boolean);
 function _faltaNaSessao(s, n, c, ctx) {
   const t = s.extra?.trat || null, acomp = t?.acomp || null, cs = sessaoDe(t?.ficha || ctx.profissao), f = [];
   const medir = !(cs.plano && _planoDe(ctx, c, t?.id) === '1e5' && !_diaDeMedir(n));
-  const poses = acomp ? posesDe(acomp) : (cs.fotos ? POSES : []);
+  const poses = acomp ? posesDe(acomp, _usadas(_doCliente(c).filter(x => _tratId(x) === _tratId(s)))) : (cs.fotos ? POSES : []);
   if (medir && poses.length && ctx.fotos !== 'Não') {
     const sem = poses.filter(p => !s.extra?.fotos?.[p.k]);
     if (sem.length === poses.length) f.push('fotos');
@@ -299,7 +301,7 @@ export function abrirSessao(c, sessao, onSalvo, ctx = {}) {
   // sessões do MESMO tratamento (numeração, "última medida" e fantasma da foto)
   const lista = _doCliente(c).filter(x => !csPerfil.plano || _tratId(x) === (trat?.id || '_sem'));
   const acomp = trat?.acomp || null;
-  const poses = acomp ? posesDe(acomp) : (cs.fotos ? POSES : []);
+  const poses = acomp ? posesDe(acomp, _usadas(lista)) : (cs.fotos ? POSES : []);
   const medeCorpo = !acomp || acomp.includes('corpo');
   const st = {
     extra: JSON.parse(JSON.stringify(sessao?.extra || {})),
@@ -351,7 +353,7 @@ export function abrirSessao(c, sessao, onSalvo, ctx = {}) {
 
       ${poses.length ? `<div class="fi-bloco" id="fs-bl-fotos"${foraDoPlano ? ' hidden' : ''}>
         <div class="fi-bloco-tit">📸 Fotos <small>${poses.length}</small></div>
-        ${(acomp || []).map(a => `<div class="fs-instr">${PROTOCOLOS[a].icone} <b>${PROTOCOLOS[a].nome}:</b> ${PROTOCOLOS[a].instr}</div>`).join('')}
+        ${[...new Set(acomp ? poses.map(p => { const x = protocoloDaPose(p.k); return `<div class="fs-instr">${x.icone} <b>${x.nome}:</b> ${instrDaPose(p.k)}</div>`; }) : [])].join('')}
         ${fotoNegada ? '<div class="fi-aviso">⚠️ Na ficha, a cliente <b>não autorizou</b> fotos.</div>'
           : ctx.insta === 'Sim, pode usar sem o rosto' ? '<div class="fi-secao-sub" style="margin-top:0">✅ Autorizou fotos e uso no Instagram sem o rosto.</div>'
           : ctx.fotos ? '<div class="fi-secao-sub" style="margin-top:0">Autorizou fotos só pro acompanhamento (não pro Instagram).</div>' : ''}
@@ -591,7 +593,7 @@ export function abrirSessao(c, sessao, onSalvo, ctx = {}) {
     } catch (err) { showToast('Não deu pra enviar a foto: ' + err.message, 'error'); }
     desenharFotos();
   }
-  const instrDe = pose => { const a = (acomp || []).find(x => PROTOCOLOS[x].poses.some(p => p.k === pose.k)); return a ? PROTOCOLOS[a].instr : ''; };
+  const instrDe = pose => instrDaPose(pose.k);
   // Câmera guiada: a partir da pose escolhida, segue pras que faltam (só aprova e vai pra próxima).
   async function sequencia(desde) {
     const ordem = desde ? [desde, ...poses.filter(p => p.k !== desde.k && !st.extra.fotos[p.k])] : poses.filter(p => !st.extra.fotos[p.k]);
