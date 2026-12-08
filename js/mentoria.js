@@ -6,6 +6,8 @@
 // ─────────────────────────────────────────────────────────────
 import { supabase } from './config-supabase.js';
 import { auth } from './autenticacao.js';
+import { addDayTask, deleteDayTask, getShifts } from './banco-dados.js';
+import { scheduleNotif, cancelNotif, notifTag } from './notificacoes.js';
 
 const _uid = () => auth.currentUser?.uid || null;
 export const digitosDe = s => {
@@ -30,13 +32,13 @@ export async function salvarLead(id, patch) {
   if (error) throw new Error(error.message);
 }
 
-export async function criarLeadManual({ nome, contato }) {
+export async function criarLeadManual({ nome, contato, funil = null }) {
   const uid = _uid(); if (!uid) throw new Error('Sessão expirada');
   const digitos = digitosDe(contato);
   if (String(nome || '').trim().length < 2) throw new Error('Coloque o nome');
   if (digitos.length < 10) throw new Error('Confira o WhatsApp com DDD');
   const { data, error } = await supabase.from('mentoria_leads')
-    .insert({ owner_id: uid, nome: nome.trim(), contato: contato.trim(), digitos, origem: 'manual' })
+    .insert({ owner_id: uid, nome: nome.trim(), contato: contato.trim(), digitos, origem: 'manual', ...(funil ? { funil } : {}) })
     .select('*').single();
   if (error) throw new Error(error.message);
   return data;
@@ -59,6 +61,26 @@ export function carregarModelo(slug) {
     s.onerror = () => res(null);
     document.head.appendChild(s);
   });
+}
+
+// === BLOCO 3.5: LEMBRETE DO KANBAN (08/12) ===
+// A reunião marcada e o dia de voltar a falar viram compromisso no Ritual + aviso no celular.
+// Devolve { dia, id, tag } pra guardar em funil.lembrete e conseguir tirar depois.
+export async function porLembrete({ dia, hora, titulo, desc, icon = '🎓' }) {
+  const ts = new Date(`${dia}T${hora}:00`).getTime();
+  if (!ts || ts <= Date.now()) return null;
+  const shifts = await getShifts().catch(() => []);
+  const h = Number(hora.slice(0, 2)), nome = h >= 5 && h < 12 ? 'Manhã' : h >= 12 && h < 19 ? 'Tarde' : 'Noite';
+  const id = await addDayTask(dia, { title: titulo, desc, kind: 'commitment', startTime: hora, icon, categoryId: null,
+    shiftId: (shifts.find(s => s.name === nome) || shifts[0])?.id || null, reminderEnabled: true, done: false, order: 99 });
+  const tag = notifTag(dia, 'mentoria-' + id);
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') scheduleNotif({ title: titulo, body: desc, tag, timestamp: ts }).catch(() => {});
+  return { dia, id, tag };
+}
+export async function tirarLembrete(x) {
+  if (!x?.id) return;
+  await deleteDayTask(x.dia, x.id).catch(() => {});
+  if (x.tag) cancelNotif(x.tag).catch(() => {});
 }
 
 // === BLOCO 4: PERMUTA (Élton, 27/11) ===
