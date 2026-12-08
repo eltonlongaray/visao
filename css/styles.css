@@ -9870,9 +9870,6 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 
 /* ═══ 🎯 Gestão de Leads (04/12): hub, Lista | Funil e o sininho ═══ */
 .lg-hub { margin-top: 4px; }
-.lg-modos { display: flex; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 4px; margin: 2px 0 12px; position: sticky; top: 0; z-index: 2; }
-.lg-modo { flex: 1; background: none; border: 0; border-radius: 9px; padding: 10px 6px; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; }
-.lg-modo.on { background: var(--accent); color: #fff; }
 .lg-sino { position: relative; flex: none; font-size: 16px; line-height: 1; }
 .lg-sino i { position: absolute; top: -2px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; border: 2px solid var(--card); }
 .lg-sino-hub { font-size: 20px; }
@@ -9887,7 +9884,12 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 .lg-col-lead .lg-card { border-left-color: #64748b; }
 .lg-col-negociando .lg-card { border-left-color: #f59e0b; }
 .lg-col-cliente .lg-card { border-left-color: #16a34a; }
-.lg-col-posvenda .lg-card { border-left-color: var(--accent-2); }
+.lg-col-agendou .lg-card { border-left-color: var(--accent-2); }
+.lg-card-saude { color: var(--red); font-size: 12.5px; font-weight: 700; line-height: 1.35; }
+.lg-ver-ficha, .lg-mais { background: none; color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.lg-ver-ficha { margin-top: 4px; }
+.lg-acao-zap.ver { background: var(--accent); }
+.lg-hoje { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
 .lg-card-top { display: flex; align-items: center; gap: 8px; }
 .lg-card-top b { flex: 1; min-width: 0; color: var(--text); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lg-card-sub { color: var(--muted); font-size: 12.5px; line-height: 1.35; }

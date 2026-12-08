@@ -117,6 +117,17 @@ export async function getAgendamentosTodos() {
   return data || [];
 }
 
+// (08/12) Cancelados dos últimos 30 dias pra frente: só pra Gestão de Leads oferecer o "remarcar".
+export async function getCancelados() {
+  const uid = _uid(); if (!uid) return [];
+  const d = new Date(Date.now() - 30 * 864e5);
+  const desde = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const { data, error } = await supabase.from('agendamentos').select('*')
+    .eq('owner_id', uid).eq('status', 'cancelado').gte('data', desde).order('data', { ascending: true });
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
 // Um agendamento pelo id (pro detalhe aberto a partir do Ritual).
 export async function getAgendamentoById(id) {
   const { data, error } = await supabase.from('agendamentos').select('*').eq('id', id).maybeSingle();

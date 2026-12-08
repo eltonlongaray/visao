@@ -38,6 +38,7 @@ function _doCliente(c) {
     ? mesmoNumero(s.cliente_digitos || s.cliente_contato, c.contato)
     : (!s.cliente_digitos && (s.cliente_nome || '').trim().toLowerCase() === (c.nome || '').trim().toLowerCase()));
 }
+export const datasSessoes = c => _doCliente(c).map(s => s.data);   // Gestão de Leads: tem sessão = é cliente
 // Sessão imediatamente anterior a uma data (pra comparar).
 function _anterior(lista, s) {
   const antes = lista.filter(x => x.id !== s?.id && (x.data < (s?.data || _hoje()) || (x.data === s?.data && x.created_at < (s?.created_at || '9'))));

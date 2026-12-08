@@ -351,6 +351,51 @@ export async function linkFichaDoCliente(cfg, c) {
   return _linkCliente(cfg, f, _queixasDoCliente(cfg, c));
 }
 
+// (08/12) Resumo da ficha pro Kanban da Gestão de Leads: null = não usa ficha
+export function resumoFicha(cfg, c) {
+  if (!fichaAtiva(cfg) || _erroSql) return null;
+  const { resp, rasc, falta } = _situacao(c), r = resp?.respostas || {};
+  return { id: resp?.id || null, comecou: !!rasc, falta: falta.length, pedida: !!resp?.pedir, alerta: resp ? _alertaSaude(r) : [] };
+}
+// O que a profissional precisa saber antes de atender (cirurgia, gestação, alergia, remédio…)
+const _alertaSaude = r => [...[].concat(r.saude || []).filter(x => x && x !== 'Nenhuma dessas'),
+  ...(r.alergia === 'Sim' ? [`Alergia${r.alergia_qual ? `: ${r.alergia_qual}` : ''}`] : []),
+  ...(r.remedio === 'Sim' ? [`Toma remédio${r.remedio_qual ? `: ${r.remedio_qual}` : ''}`] : [])];
+export function verFichaDoCliente(cfg, c, { clientes, redesenhar } = {}) {
+  const f = _situacao(c).resp;
+  if (f) abrirFicha(f, { cfg, clientes, redesenhar, cliente: c });
+}
+// Abre o WhatsApp já com o link. A janela abre JÁ no clique (senão o navegador bloqueia depois do await).
+async function _mandarZap(c, btn, montar) {
+  if (_demo) { showToast('Na demonstração não envia nada 🙂', 'info'); return false; }
+  btn.disabled = true;
+  const w = window.open('', '_blank');
+  try {
+    const url = _waLink(c.contato, await montar());
+    if (w) w.location.href = url; else location.href = url;
+    return true;
+  } catch (err) { try { w?.close(); } catch {} showToast('Erro: ' + err.message, 'error'); return false; }
+  finally { btn.disabled = false; }
+}
+export function enviarFichaZap(cfg, c, btn, modelo = null) {
+  return _mandarZap(c, btn, async () => {
+    const f = await _fichaDoClienteOuNova(cfg, c, modelo);
+    return `Oi ${_primeiro(c.nome)}! Pra eu te receber já sabendo o que você precisa e deixar tudo pronto, responde essa fichinha por gentileza (leva uns 5 minutos): ${_linkCliente(cfg, f, _queixasDoCliente(cfg, c))}`;
+  });
+}
+export function pedirFaltaZap(cfg, c, btn, fichaId = null) {
+  const f = fichaId ? _fichas.find(x => x.id === fichaId) : _situacao(c).resp;
+  if (!f) return Promise.resolve(false);
+  return _mandarZap(c, btn, async () => {
+    const r = f.respostas || {};
+    // já tem resposta e mesmo assim falta = marcou "Outro" sem dizer qual
+    const ids = faltando(MODELOS[f.modelo] || MODELOS.massoterapia, r, f.mapa)
+      .map(x => (x.id !== 'mapa' && r[x.id] != null && r[x.id] !== '' && r[x.id].length !== 0) ? x.id + '_outro' : x.id);
+    Object.assign(f, await pedirFalta(f.id, ids));
+    return `Oi ${_primeiro(c.nome)}! Recebi a tua ficha, obrigada 💛 Ficaram só algumas perguntas em branco, e elas me ajudam a te atender com mais segurança. Consegue completar pra mim? É rapidinho: ${location.origin}/ficha/${cfg.slug}/${f.codigo}?completar=1`;
+  });
+}
+
 export function wirePerfilFicha(ov, cfg, c, { clientes, redesenhar, agendar } = {}) {
   if (!fichaAtiva(cfg)) return;
   // redesenha só o pedaço da ficha dentro do perfil (o popup continua aberto)
@@ -365,36 +410,10 @@ export function wirePerfilFicha(ov, cfg, c, { clientes, redesenhar, agendar } = 
     const f = _fichas.find(x => x.id === b.dataset.fiVer);
     if (f) abrirFicha(f, { cfg, clientes, redesenhar: atualizar, cliente: c });
   }));
-  ov.querySelectorAll('[data-fi-enviar]').forEach(bt => bt.addEventListener('click', async e => {
-    if (_demo) { showToast('Na demonstração não envia nada 🙂', 'info'); return; }
-    const btn = e.currentTarget; btn.disabled = true;
-    // abre a janela JÁ no clique (senão o navegador bloqueia o pop-up depois do await)
-    const w = window.open('', '_blank');
-    try {
-      const f = await _fichaDoClienteOuNova(cfg, c, btn.dataset.fiEnviar);
-      const msg = `Oi ${_primeiro(c.nome)}! Pra eu te receber já sabendo o que você precisa e deixar tudo pronto, responde essa fichinha por gentileza (leva uns 5 minutos): ${_linkCliente(cfg, f, _queixasDoCliente(cfg, c))}`;
-      const url = _waLink(c.contato, msg);
-      if (w) w.location.href = url; else location.href = url;
-    } catch (err) { try { w?.close(); } catch {} showToast('Erro: ' + err.message, 'error'); }
-    finally { btn.disabled = false; }
-  }));
+  ov.querySelectorAll('[data-fi-enviar]').forEach(bt => bt.addEventListener('click', e => enviarFichaZap(cfg, c, e.currentTarget, bt.dataset.fiEnviar)));
   // Ficha incompleta: a cliente recebe um link só com as perguntas em branco (entra na mesma ficha)
   ov.querySelectorAll('[data-fi-falta]').forEach(bt => bt.addEventListener('click', async e => {
-    if (_demo) { showToast('Na demonstração não envia nada 🙂', 'info'); return; }
-    const f = _fichas.find(x => x.id === e.currentTarget.dataset.fiFalta); if (!f) return;
-    const btn = e.currentTarget; btn.disabled = true;
-    const w = window.open('', '_blank');   // já no clique, senão o navegador bloqueia
-    try {
-      const r = f.respostas || {};
-      // já tem resposta e mesmo assim falta = marcou "Outro" sem dizer qual
-      const ids = faltando(MODELOS[f.modelo] || MODELOS.massoterapia, r, f.mapa)
-        .map(x => (x.id !== 'mapa' && r[x.id] != null && r[x.id] !== '' && r[x.id].length !== 0) ? x.id + '_outro' : x.id);
-      Object.assign(f, await pedirFalta(f.id, ids));
-      const msg = `Oi ${_primeiro(c.nome)}! Recebi a tua ficha, obrigada 💛 Ficaram só algumas perguntas em branco, e elas me ajudam a te atender com mais segurança. Consegue completar pra mim? É rapidinho: ${location.origin}/ficha/${cfg.slug}/${f.codigo}?completar=1`;
-      const url = _waLink(c.contato, msg);
-      if (w) w.location.href = url; else location.href = url;
-      atualizar();
-    } catch (err) { try { w?.close(); } catch {} showToast('Erro: ' + err.message, 'error'); btn.disabled = false; }
+    if (await pedirFaltaZap(cfg, c, e.currentTarget, bt.dataset.fiFalta)) atualizar();
   }));
   ov.querySelectorAll('[data-fi-junto]').forEach(bt => bt.addEventListener('click', async e => {
     const btn = e.currentTarget; btn.disabled = true;

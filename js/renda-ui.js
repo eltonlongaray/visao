@@ -21,7 +21,7 @@ const _lerServicosAgenda = () => import('./agenda.js').then(A => A.getAgendaConf
 const _recarregar = async () => { [_fontes, _clientes, _servAg] = await Promise.all([R.lerFontes(), R.lerClientes().catch(() => []), _lerServicosAgenda()]); };
 const _servicosDa = (f) => _servAg.filter(x => x.fonteId === f.id);
 const _atendPadrao = () => _fontes.find(x => x.tipo === 'atendimentos') || null;
-// (05/12, Élton) Com a 🎯 Gestão de Leads criada, a Agenda Online mora DENTRO dela (sai da raiz do Negócios)
+// (05/12, Élton) Com o card 💆 Atendimentos criado, a Agenda Online mora DENTRO dele (sai da raiz do Negócios)
 const _redesenhos = new Set();   // telas abertas (uma por nível) se repintam juntas
 const _repintar = () => _redesenhos.forEach(fn => fn());
 
@@ -64,7 +64,7 @@ function _sub(f) {
     const l = _clientes.filter(c => c.fonte_id === f.id);
     return l.length ? `${l.length} ${l.length === 1 ? 'cliente' : 'clientes'}` : 'Nenhum cliente ainda';
   }
-  if (f.tipo === 'atendimentos') { const sv = _servicosDa(f); return sv.length ? `Agenda: ${sv.map(x => x.nome).join(', ')}` : 'Clientes, agenda, funil e financeiro'; }
+  if (f.tipo === 'atendimentos') { const sv = _servicosDa(f); return sv.length ? `Agenda: ${sv.map(x => x.nome).join(', ')}` : 'Leads, clientes, agenda e financeiro'; }
   return 'Inscritas, alunas e formulários';
 }
 
@@ -127,7 +127,7 @@ export async function abrirAtendimentos() {
   // Já tem serviço da agenda ligado a alguma fonte: só mostra as Fontes de renda
   if (!f && _servAg.some(x => x.fonteId && _fontes.some(y => y.id === x.fonteId))) return;
   if (!f && _fontes.length) {
-    try { f = await R.criarFonte({ nome: 'Gestão de Leads', icone: '🎯', tipo: 'atendimentos' }, _fontes); _fontes.push(f); _repintar(); }
+    try { f = await R.criarFonte({ nome: 'Atendimentos', icone: '💆', tipo: 'atendimentos' }, _fontes); _fontes.push(f); _repintar(); }
     catch (e) { console.warn('[renda] Atendimentos:', e.message); f = null; }
   }
   if (f) return abrirFonte(f.id);

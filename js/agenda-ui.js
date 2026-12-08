@@ -4,7 +4,7 @@
 // pode repetir o dia na semana toda, copia o link público e vê/cancela
 // os agendamentos. A página pública (cliente agenda) é a Fase B.
 // ─────────────────────────────────────────────────────────────
-import { getAgendaConfig, salvarAgendaConfig, getAgendamentos, cancelarAgendamento, sincronizarCompromissos, salvarAgendamentoManual, getAgendamentosTodos, atualizarStatusAgendamento, getAgendamentoById, excluirAtendimento, sincronizarTaskDoAgendamento, atualizarContatoCliente, atualizarCliente, getSlotsOcupados, estaOcupado } from './agenda.js';
+import { getCancelados, getAgendaConfig, salvarAgendaConfig, getAgendamentos, cancelarAgendamento, sincronizarCompromissos, salvarAgendamentoManual, getAgendamentosTodos, atualizarStatusAgendamento, getAgendamentoById, excluirAtendimento, sincronizarTaskDoAgendamento, atualizarContatoCliente, atualizarCliente, getSlotsOcupados, estaOcupado } from './agenda.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
 import { openTimePicker } from './seletor-horario.js';
@@ -21,8 +21,9 @@ import { carregarFinanceiro, perfilFinanceiroHtml, wirePerfilFinanceiro, aoFinal
 import { temDirect, abrirResponderInstagram, clientesDoInstagram } from './direct-instagram.js';
 import { precoAtual, promoAtiva, dataCurta, servicosHoje } from './promo.js';
 import * as LF from './leads-funil.js';
-import { interesseDe } from './financeiro-ui.js';
-import { carregarFichas, secaoFichaHtml, wireSecaoFicha, perfilFichaHtml, wirePerfilFicha, statusFichaClienteHtml, oferecerFichaAposAgendar } from './ficha-ui.js';
+import { interesseDe, vendasDoCliente } from './financeiro-ui.js';
+import { datasSessoes } from './ficha-sessoes-ui.js';
+import { carregarFichas, secaoFichaHtml, wireSecaoFicha, perfilFichaHtml, wirePerfilFicha, statusFichaClienteHtml, oferecerFichaAposAgendar, resumoFicha, verFichaDoCliente, enviarFichaZap, pedirFaltaZap } from './ficha-ui.js';
 
 const DOWS = [
   { k: 1, lbl: 'Seg', full: 'Segunda' }, { k: 2, lbl: 'Ter', full: 'Terça' },
@@ -35,21 +36,26 @@ let _ocupados = new Map();   // intervalos ocupados por dia (agendamentos + comp
 let _triagens = [];          // triagens (/triagem/<slug>) — quem só fez a triagem também é cliente
 // (27/11) Clientes num lugar só (Élton): a Agenda Online fica só com os HORÁRIOS; clientes, ficha e
 // financeiro abrem pelas Fontes de renda › 💆 Atendimentos. Mesma tela, modo 'clientes'.
-let _modo = 'agenda', _tituloClientes = '🎯 Gestão de Leads';
-// (04/12, Élton) Gestão de Leads: os cards abrem telas inteiras por cima (_sub), com o voltar do celular.
-// 👥 Clientes tem duas vistas no topo: 📋 Lista (fichas, tratamentos, histórico) e 🧭 Funil (ações por etapa).
+let _modo = 'agenda', _tituloClientes = '💆 Atendimentos';
+// (04/12, Élton) Os cards abrem telas inteiras por cima (_sub), com o voltar do celular.
+// (08/12, Élton) 🧭 Gestão de Leads (Kanban, da captação à venda) separada de 👥 Clientes (ações de quem já é cliente).
 let _sub = null, _fecharSub = null;
-// (05/12, Élton) A Agenda Online também abre DENTRO da Gestão de Leads (_sub = 'agenda'), com o voltar do celular
+// (05/12, Élton) A Agenda Online também abre DENTRO de Atendimentos (_sub = 'agenda'), com o voltar do celular
 const _verAgenda = () => _modo === 'agenda' || _sub === 'agenda';
-// (05/12) 💆 Serviços saiu da Agenda e virou card próprio na Gestão de Leads (abaixo de Produtos).
-// Agenda aberta sozinha (sem Gestão de Leads) continua mostrando os serviços dentro dela.
+// (05/12) 💆 Serviços saiu da Agenda e virou card próprio em Atendimentos (abaixo de Produtos).
+// Agenda aberta sozinha (fora de Atendimentos) continua mostrando os serviços dentro dela.
 const _verServicos = () => _sub === 'servicos';
 const _servNaAgenda = () => _modo === 'agenda';
-let _vistaCli = (() => { try { return localStorage.getItem('falcon_leads_vista') || 'funil'; } catch { return 'funil'; } })();
+let _hojeAberto = false;   // 🔔 Pra fazer hoje: false = só as 3 mais urgentes
+let _canc = [];            // horários cancelados dos últimos 30 dias (pro "remarcar")
 const _feitasLocal = () => { try { return JSON.parse(localStorage.getItem('falcon_leads_feitas') || '{}'); } catch { return {}; } };
 const _optsFunil = () => ({
   feitas: { ..._feitasLocal(), ...(_cfg?.crm?.feitas || {}) },
   interesseDe: c => { try { return interesseDe(c, _cfg?.servicos || []).itens.map(i => i.nome); } catch { return []; } },
+  // sessão registrada ou compra também faz da pessoa uma cliente, mesmo sem horário na Agenda
+  datasDe: c => [...datasSessoes(c), ...vendasDoCliente(c).map(v => v.data)],
+  sessaoDe: c => datasSessoes(c).length > 0,
+  fichaDe: c => resumoFicha(_cfg, c),
   waLink: _waLink,
 });
 // Cada serviço diz de qual fonte de renda é (servico.fonteId). No modo 'clientes' aberto por uma
@@ -71,7 +77,7 @@ function _clientesVis() {
   if (_modo !== 'clientes' || !_fonteFiltro) return cs;
   const fontesOk = new Set(_fontes.map(f => f.id));
   return cs.filter(c => {
-    const fs = (c.ags || []).map(a => _fonteDoServicoNome(a.servico)).map(f => (f && fontesOk.has(f) ? f : null));
+    const fs = [...(c.ags || []), ...(c.cancelados || [])].map(a => _fonteDoServicoNome(a.servico)).map(f => (f && fontesOk.has(f) ? f : null));
     if (fs.includes(_fonteFiltro)) return true;
     return _fontePadrao && (fs.length === 0 || fs.every(f => !f));
   });
@@ -138,18 +144,17 @@ function _clientes() {
     if (!c.contato && d.contato) c.contato = d.contato;
     c.instagram = d.instagram || c.instagram; c.direct = d;
   }
+  // (08/12) Cancelados recentes, separados de c.ags (histórico e financeiro não contam cancelado).
+  // Quem foi excluída da lista não volta por causa de um horário cancelado antes da exclusão.
+  const excl = _cfg?.crm?.excluidos || {};
+  for (const a of _canc) {
+    const nk = _numChave(a.cliente_contato) || _nomeChave(a.cliente_nome);
+    if (!nk || _cfg?.crm?.apagados?.[a.id] || (excl[nk] && Date.parse(a.created_at) <= Date.parse(excl[nk]))) continue;
+    let c = map.get(nk) || [...map.values()].find(x => _numChave(x.contato) === nk || (!a.cliente_contato && _nomeChave(x.nome) === nk));
+    if (!c) { c = { key: (a.cliente_contato || '').replace(/\D/g, '') || nk, nome: a.cliente_nome, contato: a.cliente_contato, ags: [] }; map.set(nk, c); }
+    (c.cancelados = c.cancelados || []).push(a);
+  }
   return [...map.values()].sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
-}
-
-// Etapa do cliente (automática): Só triagem → Agendou → Atendida · Faltou/Cancelou
-function _etapa(c) {
-  const ags = c.ags || [];
-  if (ags.some(a => a.status === 'finalizado')) return { ic: '✅', txt: 'Atendida' };
-  if (ags.some(a => a.status === 'confirmado')) return { ic: '📅', txt: 'Agendou' };
-  if (ags.length) return { ic: '⚠️', txt: ags.some(a => a.status === 'faltou') ? 'Faltou' : 'Cancelou' };
-  if ((c.triagens || []).length) return { ic: '📝', txt: 'Só triagem' };
-  if (c.direct) return { ic: '📸', txt: 'Instagram' };
-  return { ic: '', txt: '' };
 }
 
 // Triagem no perfil: indicação, o que vai agendar, 💡 interesse e as respostas
@@ -215,6 +220,16 @@ async function _recarregarClientes() {
   _todos = await getAgendamentosTodos().catch(() => _todos);
   _triagens = await getTriagens().catch(() => _triagens);
   _doInsta = await clientesDoInstagram().catch(() => _doInsta);
+  _canc = await getCancelados().catch(() => _canc);
+}
+
+// Atendimento EXCLUÍDO (lançado errado) também fica "cancelado" no banco: anota pra não pedir pra remarcar.
+async function _anotarApagado(id) {
+  if (!_cfg) return;
+  const lim = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
+  const apagados = Object.fromEntries(Object.entries({ ...(_cfg.crm?.apagados || {}), [id]: _hojeISO() }).filter(([, d]) => d >= lim));
+  _cfg.crm = { ...(_cfg.crm || {}), apagados };
+  await salvarAgendaConfig({ crm: _cfg.crm }).catch(e => console.warn('[leads] crm:', e.message));
 }
 
 // (26/11) Excluir a cliente: cancela os atendimentos dela e apaga as triagens.
@@ -229,6 +244,8 @@ async function _excluirCliente(c) {
   try {
     for (const a of c.ags) await excluirAtendimento(a);
     for (const x of (c.triagens || [])) await excluirFicha(x.id);
+    const nk = _numChave(c.contato) || _nomeChave(c.nome);
+    if (nk) { _cfg.crm = { ...(_cfg.crm || {}), excluidos: { ...(_cfg.crm?.excluidos || {}), [nk]: new Date().toISOString() } }; await salvarAgendaConfig({ crm: _cfg.crm }); }
     await _recarregarClientes(); desenhar(); showToast('🗑️ Cliente excluída', 'success');
   } catch (e) { showToast('Erro: ' + e.message, 'error'); }
 }
@@ -292,7 +309,7 @@ async function _editarZapCliente(c) {
     if (nome.length < 2) { showToast('Escreva o nome do cliente', 'info'); return; }
     const btn = ov.querySelector('#agz-salvar'); btn.disabled = true; btn.textContent = 'Salvando…';
     try {
-      await atualizarCliente(c.ags.map(a => a.id), { nome, contato: num });
+      await atualizarCliente([...c.ags, ...(c.cancelados || [])].map(a => a.id), { nome, contato: num });
       for (const t of (c.triagens || [])) await ligarFichaCliente(t.id, { nome, contato: num });   // quem só fez triagem também
       await _recarregarClientes();
       close(); desenhar(); showToast('✅ Contato atualizado', 'success');
@@ -300,21 +317,27 @@ async function _editarZapCliente(c) {
   };
 }
 
+// 👥 Clientes: a lista mostra quem já é cliente; a busca acha todo mundo (com a etapa de cada uma).
 function _clientesHtml() {
-  const cs = _clientesVis().slice().sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt', { sensitivity: 'base' }));
-  if (!cs.length) return '<div class="ag-vazio">Nenhum cliente ainda. Os clientes aparecem aqui quando você agenda um atendimento (pelo Ritual ou pelo link) ou quando alguém faz a triagem.</div>';
+  const o = _optsFunil();
+  const cs = _clientesVis().sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt', { sensitivity: 'base' }));
+  if (!cs.length) return '<div class="ag-vazio">Nenhum cliente ainda. Quem for atendido pela primeira vez ou comprar algo aparece aqui.</div>';
+  const pend = new Set(LF.pendentesClientes(cs, o).map(x => x.c.key));
+  const linhas = cs.map(c => ({ c, cli: LF.ehCliente(c, o) })), n = linhas.filter(x => x.cli).length;
   return `
+    ${LF.praFazerHtml(cs, o, _hojeAberto)}
+    <div class="lg-col-tit"><span>📋 Lista completa</span><span class="lg-col-n">${n}</span></div>
     <div class="ag-cli-busca">
       <span class="ag-cli-lupa">🔍</span>
-      <input id="ag-cli-search" placeholder="Buscar cliente…" autocomplete="off">
+      <input id="ag-cli-search" placeholder="Buscar cliente ou lead…" autocomplete="off">
     </div>
     <div class="ag-cli-lista" id="ag-cli-lista">
-      ${cs.map(c => `<button class="ag-cli-row" data-cli-open="${_esc(c.key)}" data-nome="${_esc((c.nome || '').toLowerCase())}" type="button">
+      ${linhas.map(({ c, cli }) => `<button class="ag-cli-row" data-cli-open="${_esc(c.key)}" data-nome="${_esc((c.nome || '').toLowerCase())}"${cli ? '' : ' data-so-busca style="display:none"'} type="button">
         <div class="ag-cli-row-info"><b>${_esc(c.nome)}</b>
-          <small>${_modo === 'clientes' ? (() => { const k = LF.colunaDe(c); const col = LF.COLUNAS.find(x => x.k === k); return `${col.ic} ${col.nome} · `; })() : (() => { const e = _etapa(c); return e.txt ? `${e.ic} ${e.txt} · ` : ''; })()}${c.ags.length} atend.${c.contato ? '' : ' · <span class="ag-sem-zap">sem WhatsApp</span>'}${_TRIAGEM_ZAP[_cfg?.slug] ? ((c.triagens || []).length ? ' · 📝 triagem ✅' : ' · 📝 sem triagem') : ''}${statusFichaClienteHtml(_cfg, c)}</small></div>
-        ${_modo === 'clientes' && LF.acaoDe(c, { ..._optsFunil(), interesse: _optsFunil().interesseDe(c) }) ? '<span class="lg-sino" aria-label="Tem ação pendente">🔔<i></i></span>' : ''}<span class="ag-cli-row-ch">›</span>
+          <small>${LF.etapaDe(c, o)} · ${c.ags.length} atend.${c.contato ? '' : ' · <span class="ag-sem-zap">sem WhatsApp</span>'}${_TRIAGEM_ZAP[_cfg?.slug] ? ((c.triagens || []).length ? ' · 📝 triagem ✅' : ' · 📝 sem triagem') : ''}${statusFichaClienteHtml(_cfg, c)}</small></div>
+        ${pend.has(c.key) ? '<span class="lg-sino" aria-label="Tem ação pendente">🔔<i></i></span>' : ''}<span class="ag-cli-row-ch">›</span>
       </button>`).join('')}
-      <div class="ag-cli-vazio-busca" id="ag-cli-nada" hidden>Nenhum cliente com esse nome.</div>
+      <div class="ag-cli-vazio-busca" id="ag-cli-nada"${n ? ' hidden' : ''}>${n ? 'Ninguém com esse nome.' : 'Ninguém virou cliente ainda. Quem está a caminho fica na 🧭 Gestão de Leads.'}</div>
     </div>`;
 }
 
@@ -339,7 +362,7 @@ function _pintarPerfil(ov, c, close) {
   const wa = _waLink(c.contato);
   ov.innerHTML = `<div class="modal ag-fmodal"><div class="ag-fcorpo">
     <div class="ag-fhead">${_esc(c.nome)}</div>
-    <div class="ag-cli-perfil-sub">${(() => { const e = _etapa(c); return e.txt ? `${e.ic} ${e.txt} · ` : ''; })()}${c.ags.length} atendimento${c.ags.length === 1 ? '' : 's'}${c.contato ? ` · ${_esc(c.contato)}` : ' · sem WhatsApp'}</div>
+    <div class="ag-cli-perfil-sub">${LF.etapaDe(c, _optsFunil())} · ${c.ags.length} atendimento${c.ags.length === 1 ? '' : 's'}${c.contato ? ` · ${_esc(c.contato)}` : ' · sem WhatsApp'}</div>
     <div class="pf-sec"><div class="pf-sec-tit">⚙️ Ações do cliente</div></div>
     <div class="ag-cli-acoes" style="margin:8px 0 8px">
       ${wa ? `<a class="ag-cli-wa" href="${wa}" target="_blank" rel="noopener">${WA_SVG} Chamar no WhatsApp</a>` : ''}
@@ -592,6 +615,7 @@ export async function abrirAgenda(opts) {
     await carregarFichas(_cfg);  // fichas de atendimento (se a profissão estiver escolhida)
     _triagens = await getTriagens().catch(() => []);   // quem fez a triagem (/triagem/<slug>)
     _doInsta = await clientesDoInstagram().catch(() => []);   // quem chegou pelo Direct e foi salva
+    _canc = await getCancelados().catch(() => []);     // cancelou há pouco: oferecer remarcar
     await carregarFinanceiro().catch(() => {});        // vendas, custos e campanhas
     _fontes = await import('./renda.js').then(R => R.lerFontes()).then(fs => fs.filter(f => f.tipo !== 'grupo')).catch(() => []);
   } catch (e) {
@@ -636,15 +660,14 @@ function _wireBlocos(corpo) {
 function desenhar() {
   const corpo = document.querySelector('#agenda-ov .ag-corpo');
   if (!corpo) return;
-  const clientesHtml = _clientesHtml();
 
   corpo.innerHTML = `
     <div class="ag-header">
       <button class="fr-voltar" id="ag-back" type="button" aria-label="Voltar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg></button>
-      <div class="ag-title">${_verServicos() ? '💆 Serviços' : _sub === 'promo' ? '🏷️ Promoção' :!_verAgenda() ? (_sub === 'clientes' ? '👥 Clientes' : _sub === 'ficha' ? '📋 Ficha de atendimento' : _esc(_tituloClientes)) : '📅 Agenda Online'}</div>
+      <div class="ag-title">${_verServicos() ? '💆 Serviços' : _sub === 'promo' ? '🏷️ Promoção' :!_verAgenda() ? (_sub === 'leads' ? '🧭 Gestão de Leads' : _sub === 'clientes' ? '👥 Clientes' : _sub === 'ficha' ? '📋 Ficha de atendimento' : _esc(_tituloClientes)) : '📅 Agenda Online'}</div>
     </div>
     <div class="ag-scroll">
-      ${_verServicos() ? _servicosHtml() : _sub === 'promo' ? `<div data-bloco="promo">${_promoHtml()}</div>` : !_verAgenda() ? _corpoClientes(clientesHtml) : `${_bloco('dados', '⚙️ Dados da agenda', `
+      ${_verServicos() ? _servicosHtml() : _sub === 'promo' ? `<div data-bloco="promo">${_promoHtml()}</div>` : !_verAgenda() ? _corpoClientes() : `${_bloco('dados', '⚙️ Dados da agenda', `
       <label class="input-field"><div class="input-field-label">Título (o que o cliente vê)</div>
         <input id="ag-titulo" value="${_esc(_cfg.titulo || '')}" placeholder="Ex: Agende sua sessão"></label>
       <label class="input-field"><div class="input-field-label">📍 Endereço de atendimento <span class="ag-lbl-opt">— aparece pro cliente ao agendar</span></div>
@@ -733,14 +756,19 @@ function _servicosHtml() {
       <button class="ag-serv-add-btn" id="ag-serv-add" type="button">➕ Adicionar serviço</button>`;
 }
 
-// Modo 'clientes' (Fontes de renda › Atendimentos): ficha + clientes, os dois abertos.
-function _corpoClientes(clientesHtml) {
-  if (_sub === 'clientes') return _telaClientes(clientesHtml);
+// Modo 'clientes' (Negócios › 💆 Atendimentos): os cards e as telas que eles abrem.
+function _corpoClientes() {
+  if (_sub === 'leads') return LF.funilHtml(_clientesVis(), _optsFunil());
+  if (_sub === 'clientes') return `<div class="ag-lista">${_clientesHtml()}</div>`;
   if (_sub === 'ficha') return secaoFichaHtml(_cfg, _clientes());
-  const cs = _clientesVis(), pend = LF.contarPendentes(cs, _optsFunil());
+  const cs = _clientesVis(), o = _optsFunil();
+  const nLeads = cs.filter(c => ![null, 'cliente'].includes(LF.colunaDe(c, o))).length, pLeads = LF.pendentesLeads(cs, o).length;
+  const nCli = cs.filter(c => LF.ehCliente(c, o)).length, pCli = LF.pendentesClientes(cs, o).length;
+  const sino = n => (n ? '<span class="lg-sino lg-sino-hub" aria-label="Tem ação pendente">🔔<i></i></span>' : '');
   const card = (attr, ic, tit, sub, tag = '') => `<button class="fr-hubcard" ${attr} type="button"><span class="fr-hub-ic">${ic}</span><span class="fr-hub-tx"><b>${tit}</b><small>${sub}</small></span>${tag}</button>`;
   return `<div class="mt-hub lg-hub">
-    ${card('data-lg-sub="clientes"', '👥', 'Clientes', `${cs.length === 1 ? '1 cliente' : cs.length + ' clientes'}${pend ? ` · 🔔 ${pend} pra fazer` : ''} · lista e funil`, pend ? '<span class="lg-sino lg-sino-hub" aria-label="Tem ação pendente">🔔<i></i></span>' : '')}
+    ${card('data-lg-sub="leads"', '🧭', 'Gestão de Leads', `${nLeads} a caminho${pLeads ? ` · 🔔 ${pLeads} pra fazer` : ' · do primeiro contato até virar cliente'}`, sino(pLeads))}
+    ${card('data-lg-sub="clientes"', '👥', 'Clientes', `${nCli === 1 ? '1 cliente' : nCli + ' clientes'}${pCli ? ` · 🔔 ${pCli} pra fazer` : ' · fichas, tratamentos e histórico'}`, sino(pCli))}
     ${card('data-lg-sub="agenda"', '📅', 'Agenda Online', 'Seu link de agendamento e horários')}
     ${card('id="ag-fin"', '💰', 'Financeiro', 'Vendas, custos e lucro do mês')}
     ${card('id="ag-prod"', '🧴', 'Produtos', 'O que você vende além dos atendimentos')}
@@ -753,16 +781,15 @@ function _corpoClientes(clientesHtml) {
   </div>`;
 }
 
-// 👥 Clientes em tela inteira: 📋 Lista | 🧭 Funil no topo
-function _telaClientes(clientesHtml) {
-  return `<div class="lg-modos" role="tablist">
-      <button class="lg-modo${_vistaCli === 'lista' ? ' on' : ''}" data-vista="lista" role="tab" aria-selected="${_vistaCli === 'lista'}" type="button">📋 Lista</button>
-      <button class="lg-modo${_vistaCli === 'funil' ? ' on' : ''}" data-vista="funil" role="tab" aria-selected="${_vistaCli === 'funil'}" type="button">🧭 Funil</button>
-    </div>
-    ${_vistaCli === 'funil' ? LF.funilHtml(_clientesVis(), _optsFunil()) : `<div class="ag-lista">${clientesHtml}</div>`}`;
+// Redesenha sem perder o lugar (a coluna do Kanban e a rolagem)
+function _redesenharNoLugar() {
+  const q = x => document.querySelector(`#agenda-ov ${x}`), x = q('.lg-funil')?.scrollLeft || 0, y = q('.ag-scroll')?.scrollTop || 0;
+  desenhar();
+  if (q('.lg-funil')) q('.lg-funil').scrollLeft = x;
+  if (q('.ag-scroll')) q('.ag-scroll').scrollTop = y;
 }
 function _abrirSub(s) {
-  _sub = s;
+  _sub = s; _hojeAberto = false;
   if (s === 'agenda') { _diaSel = new Date().getDay(); _semanaOffset = 0; }
   _fecharSub = trapModalBack(() => { _sub = null; _fecharSub = null; desenhar(); });
   desenhar();
@@ -775,7 +802,7 @@ async function _marcarFeita(k) {
   for (const [kk, v] of Object.entries(feitas)) if (v < lim) delete feitas[kk];
   _cfg.crm = { ...(_cfg.crm || {}), feitas };
   try { localStorage.setItem('falcon_leads_feitas', JSON.stringify(feitas)); } catch { /* sem storage */ }
-  desenhar();
+  _redesenharNoLugar();
   try { await salvarAgendaConfig({ crm: _cfg.crm }); } catch (e) { console.warn('[leads] crm:', e.message); }
 }
 
@@ -942,7 +969,7 @@ ${_linkTriagemZap()}`;
       if (!ok) return;
       try {
         await cancelarAgendamento(b.dataset.cancel);
-        _ags = _ags.filter(a => a.id !== b.dataset.cancel);
+        _ags = _ags.filter(a => a.id !== b.dataset.cancel); await _recarregarClientes();
         desenhar();
         showToast('Agendamento cancelado', 'info');
       } catch (e) { showToast('Erro: ' + e.message, 'error'); }
@@ -955,11 +982,14 @@ ${_linkTriagemZap()}`;
   corpo.querySelectorAll('[data-detalhe]').forEach(row => {
     row.addEventListener('click', () => { const a = _todos.find(x => x.id === row.dataset.detalhe); if (a) abrirDetalheAtendimento(a); });
   });
-  // 🎯 Gestão de Leads: cards que abrem tela inteira, Lista | Funil e o ✓ Feito das ações
+  // 💆 Atendimentos: cards que abrem tela inteira, botões da ficha no Kanban e o ✓ Feito das ações
   corpo.querySelectorAll('[data-lg-sub]').forEach(b => b.addEventListener('click', () => _abrirSub(b.dataset.lgSub)));
-  corpo.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', () => {
-    _vistaCli = b.dataset.vista; try { localStorage.setItem('falcon_leads_vista', _vistaCli); } catch { /* sem storage */ }
-    desenhar();
+  corpo.querySelector('[data-lg-mais]')?.addEventListener('click', () => { _hojeAberto = !_hojeAberto; _redesenharNoLugar(); });
+  corpo.querySelectorAll('[data-lg-ficha]').forEach(b => b.addEventListener('click', async () => {
+    const c = _clientes().find(x => x.key === b.dataset.cli); if (!c) return;
+    if (b.dataset.lgFicha === 'ver') return verFichaDoCliente(_cfg, c, { clientes: _clientes(), redesenhar: _redesenharNoLugar });
+    if (b.dataset.lgFicha === 'enviar') return enviarFichaZap(_cfg, c, b);
+    if (await pedirFaltaZap(_cfg, c, b)) _redesenharNoLugar();
   }));
   corpo.querySelectorAll('[data-parar]').forEach(x => x.addEventListener('click', e => e.stopPropagation()));
   corpo.querySelectorAll('[data-acao-feita]').forEach(b => b.addEventListener('click', () => _marcarFeita(b.dataset.acaoFeita)));
@@ -973,7 +1003,7 @@ ${_linkTriagemZap()}`;
     const q = busca.value.trim().toLowerCase();
     let visiveis = 0;
     corpo.querySelectorAll('#ag-cli-lista .ag-cli-row').forEach(row => {
-      const ok = !q || (row.dataset.nome || '').includes(q);
+      const ok = q ? (row.dataset.nome || '').includes(q) : !('soBusca' in row.dataset);
       row.style.display = ok ? '' : 'none';
       if (ok) visiveis++;
     });
@@ -1254,7 +1284,7 @@ export async function abrirDetalheAtendimento(agOrId) {
     ov.querySelector('#agd-excluir').onclick = async () => {
       const ok = await confirmModal({ title: 'Excluir este atendimento?', message: `${ag.cliente_nome || 'Cliente'} · ${_fmtData(ag.data)} às ${ag.hora}. Ele some da agenda e do histórico, e não dá pra desfazer.`, confirmText: 'Sim, excluir', cancelText: 'Voltar', danger: true });
       if (!ok) return;
-      try { await excluirAtendimento(ag); await recarregar(); close(); showToast('Atendimento excluído', 'info'); }
+      try { await excluirAtendimento(ag); await _anotarApagado(ag.id); await recarregar(); close(); showToast('Atendimento excluído', 'info'); }
       catch (e) { showToast('Erro: ' + e.message, 'error'); }
     };
   }
@@ -1351,7 +1381,7 @@ async function _formAgendamento(ag, opts = {}) {
     if (!ok) return;
     try {
       await cancelarAgendamento(st.id);
-      [_ags, _todos] = await Promise.all([getAgendamentos().catch(() => _ags), getAgendamentosTodos().catch(() => _todos)]);
+      [_ags, _todos, _canc] = await Promise.all([getAgendamentos().catch(() => _ags), getAgendamentosTodos().catch(() => _todos), getCancelados().catch(() => _canc)]);
       close(); if (opts.onSaved) await opts.onSaved(); else desenhar(); showToast('Atendimento cancelado', 'info');
     } catch (e) { showToast('Erro: ' + e.message, 'error'); }
   });
