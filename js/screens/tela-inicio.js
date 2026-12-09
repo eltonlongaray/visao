@@ -32,7 +32,6 @@ import { navigate } from '../roteador.js';
 import * as tour from '../tour-guiado.js';
 import { ONBOARDING_STEPS } from '../config-tour.js';
 import { openTimePicker } from '../seletor-horario.js';
-import { openMorningMessages, hasUnreadToday } from '../mensagens-manha.js';
 import { trapModalBack } from '../modal-voltar.js';
 import { abrirEditorAtividade } from '../atividade-editor.js';
 import { t, getLang, LANGS, setLang } from '../idioma.js';
@@ -150,14 +149,13 @@ export async function renderHome(app) {
         </div>
       </button>
 
-      <!-- MENSAGENS DA MANHÃ -->
-      <button class="reminders-card msgs-card" id="morning-msgs-card" type="button">
-        <div class="reminders-icon">💌</div>
+      <!-- FINANCEIRO: saiu das Ferramentas e ficou no lugar das Mensagens, que foram pro Ritual (Élton, 09/12) -->
+      <button class="reminders-card" id="financeiro-card" type="button">
+        <div class="reminders-icon">💰</div>
         <div class="reminders-text">
-          <div class="reminders-title">${t('home.msgs.title')}</div>
-          <div class="reminders-sub">${t('home.msgs.sub')}</div>
+          <div class="reminders-title">Financeiro</div>
+          <div class="reminders-sub">Pessoal e profissional, cada um no seu lugar</div>
         </div>
-        <div class="msgs-dot" id="msgs-dot" ${hasUnreadToday() ? '' : 'style="display:none"'}></div>
       </button>
 
       <!-- CARTÃO DO DIA (por último; um princípio por dia, pra compartilhar) -->
@@ -532,12 +530,9 @@ function attachHandlers() {
   document.getElementById('reminders-card').addEventListener('click', openRemindersModal);
   document.getElementById('avisos-card').addEventListener('click', openAvisosModal);
 
-  // Card de mensagens — abre o modal e marca como lido (some a bolinha do dia)
-  document.getElementById('morning-msgs-card').addEventListener('click', () => {
-    openMorningMessages();
-    const dot = document.getElementById('msgs-dot');
-    if (dot) dot.style.display = 'none';
-  });
+  // Financeiro (a Mensagem do dia agora mora no topo do Ritual)
+  document.getElementById('financeiro-card').addEventListener('click', async () =>
+    (await import('./tela-financeiro.js')).abrirFinanceiroTela());
 
   // Idioma: troca e redesenha a Home já no idioma novo
   document.querySelectorAll('.home-lang .lang-flag-btn').forEach(btn => btn.addEventListener('click', async () => {

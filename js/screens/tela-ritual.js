@@ -43,6 +43,7 @@ import { montarAgendaInline } from '../agenda-ui.js';
 import { cancelarAgendamentoDaTask, getAgendamentoById, moverAgendamento } from '../agenda.js';
 import { scheduleNotif, notifTag } from '../notificacoes.js';
 import { t as tr, getLang } from '../idioma.js';
+import { openMorningMessages, hasUnreadToday } from '../mensagens-manha.js';
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -1320,6 +1321,16 @@ function renderUI(app) {
         <button class="swipe-arrow" data-nav="next-week">›</button>
       </div>
 
+      <!-- MENSAGEM DO DIA: veio da Home (Élton, 09/12); a bolinha some quando ela lê -->
+      <button class="reminders-card msgs-card" id="morning-msgs-card" type="button">
+        <div class="reminders-icon">💌</div>
+        <div class="reminders-text">
+          <div class="reminders-title">${tr('home.msgs.title')}</div>
+          <div class="reminders-sub">${tr('home.msgs.sub')}</div>
+        </div>
+        <div class="msgs-dot" id="msgs-dot" ${hasUnreadToday() ? '' : 'style="display:none"'}></div>
+      </button>
+
       <div class="days-list">
         ${weekData.map(d => dayCard(d)).join('')}
         ${commitmentsCard()}
@@ -1328,6 +1339,11 @@ function renderUI(app) {
     ${bottomNav('ritual')}
   `;
   attachHandlers(app);
+  app.querySelector('#morning-msgs-card')?.addEventListener('click', () => {
+    openMorningMessages();
+    const dot = app.querySelector('#msgs-dot');
+    if (dot) dot.style.display = 'none';
+  });
   initTaskSortables();  // habilita drag-drop em cada task-list
   startOverdueChecker(app); // varre lembretes vencidos a cada 30s
   scheduleAllTodayNotifs();  // auto-agenda tasks com horário de hoje

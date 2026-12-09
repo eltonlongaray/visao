@@ -176,10 +176,6 @@ function telaHub() {
         <span class="fr-hub-ic">💼</span>
         <span class="fr-hub-tx"><b>Negócios</b><small>Agenda Online, mentoria e tudo o que você vende</small></span>
       </button>
-      <button class="fr-hubcard" data-hub-financeiro type="button">
-        <span class="fr-hub-ic">💰</span>
-        <span class="fr-hub-tx"><b>Financeiro</b><small>Pessoal e profissional, cada um no seu lugar</small></span>
-      </button>
       <button class="fr-hubcard" data-hub-rifa type="button">
         <span class="fr-hub-ic">🎟️</span>
         <span class="fr-hub-tx"><b>Rifa Solidária</b><small>Crie sua rifa e compartilhe o link</small></span>
