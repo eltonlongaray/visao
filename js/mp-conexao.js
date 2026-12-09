@@ -64,7 +64,12 @@ export async function lerRecebimentos(mes) {
 export const ehCofreDeConta = nome => /\bdia\s*\d/i.test(String(nome || ''));
 
 // O que saiu, classificado (Élton, 09/12): aporte = cofre ou negócio; investimento = mercado financeiro
-export const CATS = { fixo: '📌 Gasto fixo', variavel: '🛍️ Gasto variável', cofre: '🐷 Aporte no cofre', negocio: '💼 Aporte no negócio', investimento: '📈 Investimento' };
+export const CATS = { fixo: '📌 Gasto fixo', variavel: '🛍️ Gasto variável', cofre: '🐷 Aporte no cofre', negocio: '💼 Aporte no negócio', investimento: '📈 Investimento', conta_negocio: '🏢 Conta do negócio' };
+// Negócio (Élton, 09/12): APORTE = dinheiro teu (guardado, salário CLT) que vai pro negócio crescer → não é gasto
+// teu, é dinheiro que o negócio te deve. CONTA DO NEGÓCIO = conta paga com dinheiro do negócio → fica fora do
+// teu resultado e entra no financeiro do negócio. Os dois guardam valor/data na marca, pra tela do negócio somar.
+export const DO_NEGOCIO = ['negocio', 'conta_negocio'];
+export const DEVOLUCAO = '__dev:';   // marca.fonte de um Pix que é o negócio te devolvendo o aporte
 const _chaveDesc = d => String(d || '').trim().toLowerCase().replace(/\s+/g, ' ');
 // Categoria do movimento: a marca dele; senão, a regra pela descrição
 export function catDe(i, marcas = {}, regras = {}) {
@@ -104,6 +109,10 @@ async function _salvarRegra(desc, cat) {
   return d.mp_regras;
 }
 // Opções de "de qual renda": fontes de renda (Negócios) + rendas do Raio-X, sem repetir
+async function _lerNegocios() {
+  try { const { lerFontes } = await import('./renda.js'); return (await lerFontes()).map(f => ({ id: f.id, nome: `${f.icone || '💼'} ${f.nome}` })); }
+  catch { return []; }
+}
 async function _opcoesRenda() {
   const nomes = new Map();
   try { const { lerFontes } = await import('./renda.js'); (await lerFontes()).forEach(f => nomes.set(String(f.nome).toLowerCase(), `${f.icone || '💼'} ${f.nome}`)); } catch {}
@@ -128,15 +137,17 @@ export function resumoMovimentos(itens = [], marcas = {}, regras = {}) {
     c[i.direcao === 'guardou' ? 'guardou' : 'resgatou'] += i.valor;
   });
   const reservas = Object.values(cofres).filter(c => !c.conta);
-  const ehRenda = i => i.tipo === 'entrada' || (i.tipo === 'transferencia' && marcas[i.id]?.fonte && marcas[i.id].fonte !== SO_TRANSF);
+  const fonteDe = i => marcas[i.id]?.fonte || '';
+  const ehDev = i => i.tipo === 'transferencia' && fonteDe(i).startsWith(DEVOLUCAO);
+  const ehRenda = i => i.tipo === 'entrada' || (i.tipo === 'transferencia' && fonteDe(i) && fonteDe(i) !== SO_TRANSF && !ehDev(i));
   const porCat = {};
   ok.filter(i => i.tipo === 'gasto').forEach(i => { const c = catDe(i, marcas, regras).cat || 'sem'; porCat[c] = (porCat[c] || 0) + i.valor; });
   const taxas = ok.filter(i => i.tipo === 'entrada').reduce((s, i) => s + Math.max(0, i.valor - (i.liquido || i.valor)), 0);
   return {
     entrou: soma(i => i.tipo === 'entrada' || i.tipo === 'transferencia'),
-    deOutraConta: soma(i => i.tipo === 'transferencia'),
+    deOutraConta: soma(i => i.tipo === 'transferencia' && !fonteDe(i)),   // só o que ainda falta dizer de onde veio
     saiu: soma(_saiu), pagou: soma(i => i.tipo === 'gasto' && !_saiu(i)),
-    renda: soma(ehRenda), porCat, taxas, cofres,
+    renda: soma(ehRenda), devolvido: soma(ehDev), porCat, taxas, cofres,
     guardou: reservas.reduce((s, c) => s + c.guardou, 0), resgatou: reservas.reduce((s, c) => s + c.resgatou, 0),
   };
 }
@@ -152,7 +163,7 @@ const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julh
 let _ov = null;
 let _p = periodo('mes', diaISO(new Date()));   // semana (seg→dom) ou mês
 let _cache = {};                                 // AAAA-MM → resposta do MP (não busca o mesmo mês de novo)
-let _j = null, _marcas = {}, _regras = {}, _rendas = [];
+let _j = null, _marcas = {}, _regras = {}, _rendas = [], _negocios = [];
 
 export async function abrirMercadoPago() {
   if (document.getElementById('mp-ov')) return;
@@ -186,8 +197,8 @@ async function _carregar() {
     <div id="mp-per"></div>
     <div id="mp-lista"></div>
     <button class="mp-desc-btn" data-mp-desc type="button">Desconectar Mercado Pago</button>`;
-  const [dados, rendas] = await Promise.all([_lerDados().catch(() => ({ marcas: {}, regras: {} })), _opcoesRenda().catch(() => [])]);
-  _marcas = dados.marcas; _regras = dados.regras; _rendas = rendas;
+  const [dados, rendas, negocios] = await Promise.all([_lerDados().catch(() => ({ marcas: {}, regras: {} })), _opcoesRenda().catch(() => []), _lerNegocios()]);
+  _marcas = dados.marcas; _regras = dados.regras; _rendas = rendas; _negocios = negocios;
   await _carregarPeriodo();
 }
 
@@ -212,7 +223,8 @@ async function _carregarPeriodo() {
   lista.innerHTML = '<div class="ag-load">Buscando no Mercado Pago…</div>';
   const pedido = _p;
   try {
-    const meses = mesesDo(_p);
+    // O resultado do MÊS aparece sempre (Élton, 09/12): na semana, busca também o mês dela (o da quinta-feira)
+    const mesRef = _mesDaSemana(_p), meses = [...new Set([...mesesDo(_p), mesRef])];
     const resp = await Promise.all(meses.map(async m => _cache[m] ||= await lerRecebimentos(m)));
     if (pedido !== _p || !_ov) return;   // trocou de período no meio
     if (resp.some(j => j.connected === false)) { _ov.querySelector('#mp-scroll').innerHTML = _telaConectar(); return; }
@@ -222,11 +234,38 @@ async function _carregarPeriodo() {
       if (vistos.has(i.id) || d < _p.ini || d > _p.fim) return false;
       vistos.add(i.id); return true;
     });
-    _j = { itens, cortado: resp.some(j => j.total > (j.itens || []).length) };
+    const vistosMes = new Set();
+    const mesItens = _p.tipo === 'semana' ? (_cache[mesRef].itens || []).filter(i => diaISO(new Date(i.data)).slice(0, 7) === mesRef && !vistosMes.has(i.id) && vistosMes.add(i.id)) : null;
+    _j = { itens, mesItens, mesRef, cortado: resp.some(j => j.total > (j.itens || []).length) };
     lista.innerHTML = _listaHtml(_j);
+    _guardarDoNegocio(itens);
   } catch (e) {
     if (pedido === _p) lista.innerHTML = `<div class="ag-erro">Não deu pra buscar no Mercado Pago.<br><small>${_esc(e.message)}</small></div>`;
   }
+}
+
+function _mesDaSemana(p) {
+  if (p.tipo === 'mes') return p.ini.slice(0, 7);
+  const [y, m, d] = p.ini.split('-').map(Number);
+  return diaISO(new Date(y, m - 1, d + 3)).slice(0, 7);
+}
+// Item do negócio marcado pela REGRA ainda não tem valor/data guardados: guarda, pra tela do negócio somar
+async function _guardarDoNegocio(itens) {
+  const faltam = itens.filter(i => i.status === 'approved' && i.tipo === 'gasto' && !_marcas[i.id]?.valor && DO_NEGOCIO.includes(catDe(i, _marcas, _regras).cat));
+  if (!faltam.length) return;
+  try {
+    const d = await _mexerDados(d => {
+      const m = { ...(d.mp_marcas || {}) };
+      faltam.forEach(i => { m[i.id] = { ...(m[i.id] || {}), ..._fotoNegocio(i, catDe(i, _marcas, _regras).cat, m[i.id]?.neg) }; });
+      d.mp_marcas = m;
+    });
+    _marcas = d.mp_marcas;
+  } catch (e) { console.warn('[mp] guardar do negócio:', e); }
+}
+// Valor, data e negócio do movimento (só pros do negócio; o resto não precisa guardar nada)
+function _fotoNegocio(i, cat, neg) {
+  if (!DO_NEGOCIO.includes(cat)) return { valor: '', data: '', neg: '', desc: '' };
+  return { valor: i.valor, data: diaISO(new Date(i.data)), desc: String(i.descricao || '').slice(0, 60), neg: neg || (_negocios.length === 1 ? _negocios[0].id : '') };
 }
 
 function _telaConectar() {
@@ -251,6 +290,17 @@ function _marcaSelect(i) {
       <option value=""${!m ? ' selected' : ''}>Escolher…</option>${opts}
       ${m && m !== SO_TRANSF && !_rendas.includes(m) ? `<option value="${_esc(m)}" selected>${_esc(m)}</option>` : ''}
       <option value="${SO_TRANSF}"${m === SO_TRANSF ? ' selected' : ''}>🔁 Só transferência (não é renda)</option>
+      ${_negocios.map(n => `<option value="${DEVOLUCAO}${_esc(n.id)}"${m === DEVOLUCAO + n.id ? ' selected' : ''}>↩️ Devolução de aporte · ${_esc(n.nome)}</option>`).join('')}
+    </select></label>`;
+}
+// Qual negócio (só quando tem mais de um)
+function _negSelect(i, cat) {
+  if (!DO_NEGOCIO.includes(cat) || _negocios.length < 2) return '';
+  const n = _marcas[i.id]?.neg || '';
+  return `<label class="mp-marca"><span>Qual negócio?</span>
+    <select class="rx-sel" data-mp-neg="${_esc(i.id)}" aria-label="De qual negócio">
+      <option value=""${!n ? ' selected' : ''}>Escolher…</option>
+      ${_negocios.map(x => `<option value="${_esc(x.id)}"${n === x.id ? ' selected' : ''}>${_esc(x.nome)}</option>`).join('')}
     </select></label>`;
 }
 
@@ -264,14 +314,19 @@ function _catSelect(i) {
       ${Object.entries(CATS).map(([k, t]) => `<option value="${k}"${cat === k ? ' selected' : ''}>${t}</option>`).join('')}
     </select></label>
     ${!desc ? '' : temRegra ? `<small class="mp-regra">↻ ${regra ? 'Marcado pela regra' : 'Tem regra'}: tudo que vier como “${_esc(desc)}” fica ${_esc(CATS[temRegra])}. <button class="mt-link-mini" data-mp-regra-tirar="${_esc(i.id)}" type="button">Tirar a regra</button></small>`
-      : cat ? `<button class="mt-link-mini mp-regra" data-mp-regra="${_esc(i.id)}" type="button">↻ Marcar sempre assim o que vier como “${_esc(desc)}”</button>` : ''}`;
+      : cat ? `<button class="mt-link-mini mp-regra" data-mp-regra="${_esc(i.id)}" type="button">↻ Marcar sempre assim o que vier como “${_esc(desc)}”</button>` : ''}
+    ${_negSelect(i, cat)}`;
 }
 
 function _linhaItem(i) {
   const marca = _marcas[i.id]?.fonte;
   let rot, cls = '', sinal = '', nome;
   if (i.tipo === 'entrada') { rot = '⬇️ Entrou na conta'; cls = 'mp-v-mais'; sinal = '+'; nome = i.quem || i.descricao || 'Recebimento'; }
-  else if (i.tipo === 'transferencia') { rot = '🔁 De outra conta sua'; nome = marca && marca !== SO_TRANSF ? marca : 'Veio de outra conta sua'; }
+  else if (i.tipo === 'transferencia') {
+    rot = '🔁 De outra conta sua';
+    const dev = marca?.startsWith(DEVOLUCAO) && _negocios.find(n => DEVOLUCAO + n.id === marca);
+    nome = dev ? `↩️ ${dev.nome} te devolveu` : marca && marca !== SO_TRANSF ? marca : 'Veio de outra conta sua';
+  }
   else { rot = _saiu(i) ? '⬆️ Saiu da conta' : '🛒 Pagou pelo MP'; cls = 'mp-v-menos'; sinal = '−'; nome = i.descricao || 'Pagamento'; }
   const ok = i.status === 'approved';
   return `<div class="mp-item${ok ? '' : ' mp-item-off'}${i.tipo === 'transferencia' ? ' mp-item-transf' : ''}">
@@ -307,29 +362,9 @@ function _listaHtml(j) {
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>separou ${brl(c.guardou)}${c.resgatou ? ` · usou ${brl(c.resgatou)}` : ''}</small></div>
       </div>`).join('')}
     </div>` : '';
-  // Resultado (Élton, 09/12): ganhos − gastos. Aporte e investimento NÃO são gasto: é o que sobrou
-  // mudando de lugar (continua teu). Sem classificar conta como gasto até ela dizer o que foi.
-  const fixo = r.porCat.fixo || 0, variavel = r.porCat.variavel || 0, semCat = r.porCat.sem || 0;
-  const gastos = fixo + variavel + semCat, sobrou = r.renda - gastos;
-  const aCofre = r.guardou + (r.porCat.cofre || 0), aInvest = r.porCat.investimento || 0, aNeg = r.porCat.negocio || 0;
-  const naConta = sobrou - aCofre - aInvest - aNeg + r.resgatou;
-  const linha = (t, v, c = '', sinal = '') => `<div class="mp-grupo"><span>${t}</span><b class="${v ? c : 'mp-zero'}">${v ? sinal : ''}${brl(v)}</b></div>`;
-  const doPeriodo = _p.tipo === 'semana' ? 'da semana' : 'do mês';
-  const agrupado = `<div class="mp-res">
-      <div class="mp-res-tit">📊 Resultado ${doPeriodo}</div>
-      ${linha('💰 Ganhos', r.renda, 'mp-v-mais', '+')}
-      ${linha('🛒 Gastos', gastos, 'mp-v-menos', '−')}
-      <small class="mp-detalhe">📌 fixos ${brl(fixo)} · 🛍️ variáveis ${brl(variavel)}${semCat ? ` · ❔ sem classificar ${brl(semCat)}` : ''}</small>
-      <div class="mp-grupo mp-total"><span>${sobrou >= 0 ? '✅ Sobrou' : '⚠️ Gastou mais do que ganhou'}</span><b class="${sobrou >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${sobrou > 0 ? '+' : sobrou < 0 ? '−' : ''}${brl(Math.abs(sobrou))}</b></div>
-      ${aCofre || aInvest || aNeg || r.resgatou ? `<div class="mp-cofre-grupo">Pra onde foi o que sobrou</div>
-      ${linha('🐷 Aporte no cofre', aCofre, 'mp-v-mais')}
-      ${linha('📈 Investimento', aInvest, 'mp-v-mais')}
-      ${linha('💼 Aporte no negócio', aNeg, 'mp-v-mais')}
-      ${r.resgatou ? linha('↩️ Voltou dos cofres', r.resgatou, 'mp-v-neutro', '+') : ''}
-      <div class="mp-grupo"><span>${naConta >= 0 ? '🏦 Ficou na conta' : '🏦 Usou do saldo que já tinha'}</span><b class="mp-v-neutro">${brl(Math.abs(naConta))}</b></div>` : ''}
-      ${semCat ? `<small class="mp-nota">❔ ${brl(semCat)} ainda sem dizer o que foi: entra como gasto até você escolher nas movimentações aqui embaixo.</small>` : ''}
-      <small class="mp-nota">Aporte e investimento não são gasto: é o que sobrou mudando de lugar, e continua sendo seu.</small>
-    </div>`;
+  const agrupado = itens.length ? _resultadoHtml(r, _p.tipo === 'semana' ? 'da semana' : 'do mês') : '';
+  // Na semana, o resultado do mês aparece junto (Élton, 09/12: "tem que aparecer sempre")
+  const doMes = j.mesItens ? _resultadoHtml(resumoMovimentos(j.mesItens, _marcas, _regras), `do mês · ${MESES[Number(j.mesRef.slice(5, 7)) - 1]}`, true) : '';
   const vazio = `Nada entrou nem saiu ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.`;
   return `<div class="mp-res">
       <div class="rx-nums">
@@ -337,13 +372,43 @@ function _listaHtml(j) {
         <div><small>⬆️ Saiu da conta</small><b class="${r.saiu ? 'mp-v-menos' : ''}">${brl(r.saiu)}</b></div>
         <div><small>🛒 Pagou pelo MP</small><b class="${r.pagou ? 'mp-v-menos' : ''}">${brl(r.pagou)}</b></div>
       </div>
-      ${r.deOutraConta ? `<small class="mp-nota">🔁 ${brl(r.deOutraConta)} do que entrou veio de outra conta sua e não conta como renda duas vezes. Se for renda (ex.: Uber que cai no outro banco e você passa pra cá), diga de qual renda é lá embaixo.</small>` : ''}
+      ${r.deOutraConta ? `<small class="mp-nota">🔁 ${brl(r.deOutraConta)} do que entrou veio de outra conta sua e ainda não conta como renda. Se for renda (ex.: Uber que cai no outro banco e você passa pra cá) ou o negócio te devolvendo, diga lá embaixo.</small>` : ''}
       ${r.taxas ? `<small class="mp-nota">Taxas do Mercado Pago nas vendas: ${brl(r.taxas)}.</small>` : ''}
       ${j.cortado ? `<small class="mp-nota">O Mercado Pago mandou só os 500 movimentos mais recentes do mês.</small>` : ''}
     </div>
-    ${itens.length ? agrupado : ''}
+    ${agrupado}
+    ${doMes}
     ${cofresHtml}
     ${linhas ? `<div class="mp-res-tit mp-sub">Movimentações</div>${linhas}` : `<div class="ag-vazio">${vazio}</div>`}`;
+}
+
+// Resultado (Élton, 09/12): ganhos − gastos. Aporte e investimento NÃO são gasto: é o que sobrou mudando de
+// lugar (continua teu). Sem classificar conta como gasto até ela dizer o que foi. Conta do negócio fica fora.
+function _resultadoHtml(r, titulo, curto = false) {
+  const fixo = r.porCat.fixo || 0, variavel = r.porCat.variavel || 0, semCat = r.porCat.sem || 0;
+  const gastos = fixo + variavel + semCat, sobrou = r.renda - gastos;
+  const aCofre = r.guardou + (r.porCat.cofre || 0), aInvest = r.porCat.investimento || 0, aNeg = r.porCat.negocio || 0, cNeg = r.porCat.conta_negocio || 0;
+  const naConta = sobrou - aCofre - aInvest - aNeg - cNeg + r.resgatou + r.devolvido;
+  const linha = (t, v, c = '', sinal = '') => `<div class="mp-grupo"><span>${t}</span><b class="${v ? c : 'mp-zero'}">${v ? sinal : ''}${brl(v)}</b></div>`;
+  const topo = `<div class="mp-res-tit">📊 Resultado ${titulo}</div>
+      ${linha('💰 Ganhos', r.renda, 'mp-v-mais', '+')}
+      ${linha('🛒 Gastos', gastos, 'mp-v-menos', '−')}
+      ${curto ? '' : `<small class="mp-detalhe">📌 fixos ${brl(fixo)} · 🛍️ variáveis ${brl(variavel)}${semCat ? ` · ❔ sem classificar ${brl(semCat)}` : ''}</small>`}
+      <div class="mp-grupo mp-total"><span>${sobrou >= 0 ? '✅ Sobrou' : '⚠️ Gastou mais do que ganhou'}</span><b class="${sobrou >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${sobrou > 0 ? '+' : sobrou < 0 ? '−' : ''}${brl(Math.abs(sobrou))}</b></div>`;
+  if (curto) return `<div class="mp-res mp-res-mes">${topo}</div>`;
+  return `<div class="mp-res">${topo}
+      ${aCofre || aInvest || aNeg || cNeg || r.resgatou || r.devolvido ? `<div class="mp-cofre-grupo">Pra onde foi o que sobrou</div>
+      ${linha('🐷 Aporte no cofre', aCofre, 'mp-v-mais')}
+      ${linha('📈 Investimento', aInvest, 'mp-v-mais')}
+      ${linha('💼 Aporte no negócio', aNeg, 'mp-v-mais')}
+      ${cNeg ? linha('🏢 Contas do negócio', cNeg, 'mp-v-menos', '−') : ''}
+      ${r.resgatou ? linha('↩️ Voltou dos cofres', r.resgatou, 'mp-v-neutro', '+') : ''}
+      ${r.devolvido ? linha('↩️ O negócio te devolveu', r.devolvido, 'mp-v-neutro', '+') : ''}
+      <div class="mp-grupo"><span>${naConta >= 0 ? '🏦 Ficou na conta' : '🏦 Usou do saldo que já tinha'}</span><b class="mp-v-neutro">${brl(Math.abs(naConta))}</b></div>` : ''}
+      ${semCat ? `<small class="mp-nota">❔ ${brl(semCat)} ainda sem dizer o que foi: entra como gasto até você escolher nas movimentações aqui embaixo.</small>` : ''}
+      ${cNeg ? `<small class="mp-nota">🏢 Conta do negócio não entra no teu resultado: ela aparece no Financeiro do negócio.</small>` : ''}
+      <small class="mp-nota">Aporte e investimento não são gasto: é o que sobrou mudando de lugar, e continua sendo seu.</small>
+    </div>`;
 }
 
 function _redesenhar() {
@@ -355,16 +420,20 @@ function _redesenhar() {
 const _item = id => (_j?.itens || []).find(i => i.id === id);
 
 async function _mudou(e) {
-  const sel = e.target.closest('[data-mp-marca], [data-mp-cat]'); if (!sel) return;
+  const sel = e.target.closest('[data-mp-marca], [data-mp-cat], [data-mp-neg]'); if (!sel) return;
   const v = sel.value;
   sel.disabled = true;
   try {
-    if (sel.dataset.mpMarca) {
-      _marcas = await _salvarMarca(sel.dataset.mpMarca, { fonte: v });
-      showToast(v === SO_TRANSF ? 'Marcado como transferência.' : v ? 'Renda anotada ✓' : 'Marcação tirada.', 'success');
+    if (sel.dataset.mpNeg) {
+      _marcas = await _salvarMarca(sel.dataset.mpNeg, { neg: v });
+      showToast(v ? 'Negócio anotado ✓' : 'Marcação tirada.', 'success');
+    } else if (sel.dataset.mpMarca) {
+      const i = _item(sel.dataset.mpMarca), dev = v.startsWith(DEVOLUCAO);
+      _marcas = await _salvarMarca(sel.dataset.mpMarca, { fonte: v, valor: dev && i ? i.valor : '', data: dev && i ? diaISO(new Date(i.data)) : '' });
+      showToast(v === SO_TRANSF ? 'Marcado como transferência.' : dev ? 'Devolução anotada ✓' : v ? 'Renda anotada ✓' : 'Marcação tirada.', 'success');
     } else {
       const i = _item(sel.dataset.mpCat);
-      _marcas = await _salvarMarca(sel.dataset.mpCat, { cat: v });
+      _marcas = await _salvarMarca(sel.dataset.mpCat, { cat: v, ...(i ? _fotoNegocio(i, v, _marcas[i.id]?.neg) : {}) });
       // Voltou pra "Escolher…" num que vinha da regra: tira a regra também
       if (!v && i?.descricao && _regras[_chaveDesc(i.descricao)]) _regras = await _salvarRegra(i.descricao, '');
       showToast(v ? `${CATS[v]} ✓` : 'Marcação tirada.', 'success');

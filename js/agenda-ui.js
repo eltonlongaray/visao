@@ -1025,7 +1025,7 @@ ${_linkTriagemZap()}`;
       catch (e) { abrirAgenda({ modo: 'clientes' }); }
     }, 320);
   });
-  corpo.querySelector('#ag-fin')?.addEventListener('click', () => abrirFinanceiro({ clientes: _clientesVis(), servicos: servicosHoje(_cfg) }));
+  corpo.querySelector('#ag-fin')?.addEventListener('click', () => abrirFinanceiro({ clientes: _clientesVis(), servicos: servicosHoje(_cfg), fonteId: _fonteFiltro }));
   corpo.querySelector('#ag-camp')?.addEventListener('click', async () => {
     const f = _fontes.find(x => x.id === _fonteFiltro) || { id: _fonteFiltro, nome: 'Atendimentos' };
     (await import('./anuncios.js')).abrirCampanhasDoNegocio({ ...f, tipo: 'atendimentos', padrao: _fontePadrao });

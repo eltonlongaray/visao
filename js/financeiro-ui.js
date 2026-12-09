@@ -246,8 +246,8 @@ export async function aoFinalizarAtendimento(ag, { servicos = [], todos = [], ao
 }
 
 // === BLOCO 5: 💰 FINANCEIRO (mês atual + histórico) ===
-export async function abrirFinanceiro({ clientes = [], servicos = [] } = {}) {
-  await carregarFinanceiro().catch(() => {});
+export async function abrirFinanceiro({ clientes = [], servicos = [], fonteId = null } = {}) {
+  const [, aporte] = await Promise.all([carregarFinanceiro().catch(() => {}), _aporteDoNegocio(fonteId).catch(() => null)]);
   const meses = porMes(_vendas);
   const atual = new Date().toISOString().slice(0, 7);
   const mesAtual = meses.find(m => m.mes === atual) || { mes: atual, bruto: 0, custo: 0, lucro: 0, qtd: 0, vendas: [] };
@@ -269,6 +269,7 @@ export async function abrirFinanceiro({ clientes = [], servicos = [] } = {}) {
     </div>
     <div class="fin-sub">${mesAtual.qtd} venda${mesAtual.qtd === 1 ? '' : 's'} · custos ${reais(mesAtual.custo)}${porForma.length ? ' · ' + porForma.map(([l, v]) => `${l} ${reais(v)}`).join(' · ') : ''}${cortesias.length ? ` · 🎁 ${cortesias.length} cortesia${cortesias.length > 1 ? 's' : ''} (custo ${reais(cortesias.reduce((t, v) => t + Number(v.custo || 0), 0))})` : ''}</div>
     ${inter.length ? `<div class="fin-inter">💡 ${interValor ? `<b>${reais(interValor)}</b> em interesse` : 'Interesse'} de <b>${inter.length}</b> cliente${inter.length > 1 ? 's' : ''} que ainda não fech${inter.length > 1 ? 'aram' : 'ou'}: ${inter.slice(0, 6).map(x => _esc(x.c.nome)).join(', ')}${inter.length > 6 ? '…' : ''}</div>` : ''}
+    ${_aporteHtml(aporte, mesAtual, atual)}
     <div class="fin-mes-t" style="margin-top:16px">Meses anteriores</div>
     ${anteriores.length ? anteriores.map(m => `<div class="fin-hist">
       <div class="fin-hist-l"><b>${_nomeMes(m.mes)}</b><small>${m.qtd} venda${m.qtd === 1 ? '' : 's'}</small></div>
@@ -281,6 +282,35 @@ export async function abrirFinanceiro({ clientes = [], servicos = [] } = {}) {
   const close = trapModalBack(() => ov.remove());
   ov.addEventListener('click', e => { if (e.target === ov) close(); });
   ov.querySelector('#fin-ok').onclick = () => close();
+}
+
+// Teu dinheiro no negócio (Élton, 09/12): o que você colocou de dinheiro teu (aporte), o que já voltou
+// e as contas do negócio pagas pelo Mercado Pago. Vem das marcas do Financeiro pessoal (fin_raiox.mp_marcas).
+async function _aporteDoNegocio(fonteId) {
+  const { lerRaioX } = await import('./raio-x.js');
+  const d = (await lerRaioX()) || {}, regras = d.mp_regras || {};
+  // Marcado pela regra (descrição) não tem cat na marca: a regra decide
+  const ms = Object.values(d.mp_marcas || {}).map(m => ({ ...m, cat: m.cat || regras[String(m.desc || '').trim().toLowerCase().replace(/\s+/g, ' ')] || '' }));
+  const doNeg = m => !fonteId || m.neg === fonteId;
+  const soma = l => l.reduce((t, m) => t + (Number(m.valor) || 0), 0);
+  return {
+    colocou: soma(ms.filter(m => m.cat === 'negocio' && doNeg(m))),
+    voltou: soma(ms.filter(m => String(m.fonte || '').startsWith('__dev:') && (!fonteId || m.fonte === '__dev:' + fonteId))),
+    contas: ms.filter(m => m.cat === 'conta_negocio' && doNeg(m)),
+  };
+}
+function _aporteHtml(a, mesAtual, atual) {
+  if (!a) return '';
+  const contasMes = a.contas.filter(m => String(m.data || '').slice(0, 7) === atual).reduce((t, m) => t + (Number(m.valor) || 0), 0);
+  if (!a.colocou && !a.voltou && !contasMes) return `<div class="fin-sub" style="margin-top:12px">💼 Colocou dinheiro teu no negócio? No Mercado Pago do Financeiro pessoal, marque como <b>Aporte no negócio</b>: aqui aparece quanto o negócio te deve.</div>`;
+  const deve = a.colocou - a.voltou;
+  return `<div class="fin-mes-t" style="margin-top:16px">💼 Teu dinheiro no negócio</div>
+    <div class="fin-resumo">
+      <div><small>Você colocou</small><b>${reais(a.colocou)}</b></div>
+      <div><small>Já voltou pra você</small><b>${reais(a.voltou)}</b></div>
+    </div>
+    ${a.colocou ? `<div class="fin-sub">${deve > 0 ? `O negócio ainda te deve <b>${reais(deve)}</b>. O lucro de verdade começa depois de devolver isso.` : '✅ O negócio já te devolveu tudo o que você colocou.'}</div>` : ''}
+    ${contasMes ? `<div class="fin-sub">🏢 Contas do negócio pagas pelo Mercado Pago neste mês: <b>${reais(contasMes)}</b> · sobra do mês depois delas: <b>${mesAtual.lucro - contasMes < 0 ? '−' + reais(contasMes - mesAtual.lucro) : reais(mesAtual.lucro - contasMes)}</b></div>` : ''}`;
 }
 
 // === BLOCO 6: 📣 CAMPANHAS (de onde veio a cliente → quanto voltou) ===

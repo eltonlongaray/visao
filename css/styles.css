@@ -10009,6 +10009,7 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 .mp-zero { color: var(--muted); font-weight: 400; }
 .mp-detalhe { display: block; margin: -2px 0 4px 24px; font-size: 12px; color: var(--muted); }
 .mp-total { font-weight: 700; border-top: 1px solid var(--border); }
+.mp-res-mes { border-left-color: #a78bfa; }
 .rx-nums b.mp-v-mais { color: #16a34a; }
 .rx-nums b.mp-v-menos { color: #ef4444; }
 .mp-regra { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.4; text-align: left; }
