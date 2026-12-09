@@ -136,7 +136,7 @@ export function resumoMovimentos(itens = [], marcas = {}, regras = {}) {
     const c = cofres[i.cofre || 'Cofrinho'] ||= { guardou: 0, resgatou: 0, conta: ehCofreDeConta(i.cofre) };
     c[i.direcao === 'guardou' ? 'guardou' : 'resgatou'] += i.valor;
   });
-  const reservas = Object.values(cofres).filter(c => !c.conta);
+  const reservas = Object.values(cofres).filter(c => !c.conta), deConta = Object.values(cofres).filter(c => c.conta);
   const fonteDe = i => marcas[i.id]?.fonte || '';
   const ehDev = i => i.tipo === 'transferencia' && fonteDe(i).startsWith(DEVOLUCAO);
   const ehRenda = i => i.tipo === 'entrada' || (i.tipo === 'transferencia' && fonteDe(i) && fonteDe(i) !== SO_TRANSF && !ehDev(i));
@@ -149,6 +149,8 @@ export function resumoMovimentos(itens = [], marcas = {}, regras = {}) {
     saiu: soma(_saiu), pagou: soma(i => i.tipo === 'gasto' && !_saiu(i)),
     renda: soma(ehRenda), devolvido: soma(ehDev), porCat, taxas, cofres,
     guardou: reservas.reduce((s, c) => s + c.guardou, 0), resgatou: reservas.reduce((s, c) => s + c.resgatou, 0),
+    // Cofre de CONTA (Élton, 09/12): separar já é o gasto; pagar com o dinheiro dele não conta de novo
+    separado: deConta.reduce((s, c) => s + c.guardou, 0), usado: deConta.reduce((s, c) => s + c.resgatou, 0),
   };
 }
 
@@ -357,7 +359,7 @@ function _listaHtml(j) {
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · resgatou ${brl(c.resgatou)}</small></div>
         <div class="mp-item-v ${liq >= 0 ? 'mp-v-mais' : 'mp-v-neutro'}">${liq > 0 ? '+' : liq < 0 ? '−' : ''}${brl(Math.abs(liq))}</div>
       </div>`; }).join('')}
-      ${contas.length ? `<div class="mp-cofre-grupo">Contas do mês <small>(separar e depois usar pra pagar é o normal)</small></div>` : ''}
+      ${contas.length ? `<div class="mp-cofre-grupo">Contas do mês <small>(o que você separa já conta como gasto fixo; pagar com ele não conta de novo)</small></div>` : ''}
       ${contas.map(([nome, c]) => `<div class="mp-cofre">
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>separou ${brl(c.guardou)}${c.resgatou ? ` · usou ${brl(c.resgatou)}` : ''}</small></div>
       </div>`).join('')}
@@ -386,14 +388,17 @@ function _listaHtml(j) {
 // lugar (continua teu). Sem classificar conta como gasto até ela dizer o que foi. Conta do negócio fica fora.
 function _resultadoHtml(r, titulo, curto = false) {
   const fixo = r.porCat.fixo || 0, variavel = r.porCat.variavel || 0, semCat = r.porCat.sem || 0;
-  const gastos = fixo + variavel + semCat, sobrou = r.renda - gastos;
+  // A conta conta como gasto quando ela SEPARA no cofre da conta (toda semana um pedaço). No dia de pagar,
+  // o que saiu do cofre da conta abate o pagamento, senão a semana do vencimento fica no vermelho sem motivo.
+  const pagos = fixo + variavel + semCat, abate = Math.min(r.usado, pagos);
+  const gastos = pagos + r.separado - abate, sobrou = r.renda - gastos;
   const aCofre = r.guardou + (r.porCat.cofre || 0), aInvest = r.porCat.investimento || 0, aNeg = r.porCat.negocio || 0, cNeg = r.porCat.conta_negocio || 0;
-  const naConta = sobrou - aCofre - aInvest - aNeg - cNeg + r.resgatou + r.devolvido;
+  const naConta = sobrou - aCofre - aInvest - aNeg - cNeg + r.resgatou + r.devolvido + (r.usado - abate);
   const linha = (t, v, c = '', sinal = '') => `<div class="mp-grupo"><span>${t}</span><b class="${v ? c : 'mp-zero'}">${v ? sinal : ''}${brl(v)}</b></div>`;
   const topo = `<div class="mp-res-tit">📊 Resultado ${titulo}</div>
       ${linha('💰 Ganhos', r.renda, 'mp-v-mais', '+')}
       ${linha('🛒 Gastos', gastos, 'mp-v-menos', '−')}
-      ${curto ? '' : `<small class="mp-detalhe">📌 fixos ${brl(fixo)} · 🛍️ variáveis ${brl(variavel)}${semCat ? ` · ❔ sem classificar ${brl(semCat)}` : ''}</small>`}
+      ${curto ? '' : `<small class="mp-detalhe">📌 fixos ${brl(fixo)} · 🛍️ variáveis ${brl(variavel)}${semCat ? ` · ❔ sem classificar ${brl(semCat)}` : ''}${r.separado ? ` · 🗓️ separado pras contas ${brl(r.separado)}` : ''}${abate ? ` · ✔️ pago com o cofre da conta −${brl(abate)}` : ''}</small>`}
       <div class="mp-grupo mp-total"><span>${sobrou >= 0 ? '✅ Sobrou' : '⚠️ Gastou mais do que ganhou'}</span><b class="${sobrou >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${sobrou > 0 ? '+' : sobrou < 0 ? '−' : ''}${brl(Math.abs(sobrou))}</b></div>`;
   if (curto) return `<div class="mp-res mp-res-mes">${topo}</div>`;
   return `<div class="mp-res">${topo}
@@ -406,6 +411,7 @@ function _resultadoHtml(r, titulo, curto = false) {
       ${r.devolvido ? linha('↩️ O negócio te devolveu', r.devolvido, 'mp-v-neutro', '+') : ''}
       <div class="mp-grupo"><span>${naConta >= 0 ? '🏦 Ficou na conta' : '🏦 Usou do saldo que já tinha'}</span><b class="mp-v-neutro">${brl(Math.abs(naConta))}</b></div>` : ''}
       ${semCat ? `<small class="mp-nota">❔ ${brl(semCat)} ainda sem dizer o que foi: entra como gasto até você escolher nas movimentações aqui embaixo.</small>` : ''}
+      ${abate ? `<small class="mp-nota">✔️ ${brl(abate)} foi pago com o dinheiro do cofre da conta: já contou como gasto nas semanas em que você separou, então não conta de novo.</small>` : ''}
       ${cNeg ? `<small class="mp-nota">🏢 Conta do negócio não entra no teu resultado: ela aparece no Financeiro do negócio.</small>` : ''}
       <small class="mp-nota">Aporte e investimento não são gasto: é o que sobrou mudando de lugar, e continua sendo seu.</small>
     </div>`;
