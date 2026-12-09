@@ -69,6 +69,10 @@ M.pesquisa = {
     { id: "injusto", tipo: "longo", ...INJUSTO },
     { id: "precisa", tipo: "longo", q: "Na sua opinião, o que uma massoterapeuta precisa pra viver bem da massagem?",
       ajuda: "Ex: clientes fixos, saber cobrar, uma técnica que a diferencie, uma rotina organizada…" },
+    // (09/12, Elton) As 3 perguntas das crenças, sem exemplo embaixo pra não induzir a resposta
+    { id: "agenda_constante", tipo: "longo", q: "O que você acha que mais atrapalha pra ter uma agenda constante?" },
+    { id: "saber_ganho", tipo: "longo", q: "O que te impede hoje de saber quanto vai ganhar no fim do mês?" },
+    { id: "nao_volta", tipo: "longo", q: "Quando uma cliente não volta, por que você acha que isso acontece?" },
     { id: "ja_tentou", tipo: "longo", ...JA_TENTOU },
     { id: "rotina_ideal", tipo: "longo", ...REFERENCIA },
   ],
