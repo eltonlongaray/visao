@@ -13,7 +13,7 @@
 // === BLOCO 1: IMPORTS E ESTADO ===
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
-import { periodo, andar, mesesDo, diaISO, lerManuais, fontesUsadas, salvarManual, apagarManual, juntar, SO_TRANSF } from './entradas.js';
+import { periodo, andar, mesesBusca, diaISO, lerManuais, fontesUsadas, salvarManual, apagarManual, juntar, SO_TRANSF } from './entradas.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => 'R$ ' + (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -48,7 +48,7 @@ async function _carregarBase() {
 async function _carregarPeriodo() {
   const [man, mp] = await Promise.all([
     lerManuais(_p.ini, _p.fim).catch(e => { _base.erros.push(`Entradas: ${e.message}`); return []; }),
-    _base.conectado ? Promise.all(mesesDo(_p).map(m => import('./mp-conexao.js').then(x => x.lerRecebimentos(m))))
+    _base.conectado ? Promise.all(mesesBusca(_p).map(m => import('./mp-conexao.js').then(x => x.lerRecebimentos(m))))
       .then(rs => rs.flatMap(r => r.itens || [])).catch(e => { _base.erros.push(`Mercado Pago: ${e.message}`); return []; }) : [],
   ]);
   _manuais = man; _mp = mp;
@@ -226,7 +226,9 @@ async function _marcar(mpId, fonte) {
     const { lerRaioX, salvarRaioX } = await import('./raio-x.js');
     const d = (await lerRaioX()) || {};
     d.mp_marcas = { ...(d.mp_marcas || {}) };
-    if (fonte) d.mp_marcas[mpId] = { fonte }; else delete d.mp_marcas[mpId];
+    // Junta com o que já tem (categoria, ganho no app…): não pode apagar as outras marcações
+    const resto = { ...(d.mp_marcas[mpId] || {}) }; delete resto.fonte;
+    if (fonte || Object.keys(resto).length) d.mp_marcas[mpId] = fonte ? { ...resto, fonte } : resto; else delete d.mp_marcas[mpId];
     await salvarRaioX(d);
     _base.marcas = d.mp_marcas;
     _pintar();

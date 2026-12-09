@@ -12,7 +12,7 @@
 import { supabase } from './config-supabase.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
-import { periodo, andar, mesesDo, diaISO } from './entradas.js';
+import { periodo, andar, mesesDo, mesesBusca, diaISO, dataEfetiva, valorEfetivo } from './entradas.js';
 
 const FN_URL = 'https://snbxaudykjpqqgocgaoz.supabase.co/functions/v1/quick-service';
 
@@ -64,7 +64,7 @@ export async function lerRecebimentos(mes) {
 export const ehCofreDeConta = nome => /\bdia\s*\d/i.test(String(nome || ''));
 
 // O que saiu, classificado (Élton, 09/12): aporte = cofre ou negócio; investimento = mercado financeiro
-export const CATS = { fixo: '📌 Gasto fixo', variavel: '🛍️ Gasto variável', cofre: '🐷 Aporte no cofre', negocio: '💼 Aporte no negócio', investimento: '📈 Investimento', conta_negocio: '🏢 Conta do negócio' };
+export const CATS = { fixo: '📌 Gasto fixo', variavel: '🛍️ Gasto variável', cofre: '🐷 Aporte no cofre', negocio: '💼 Aporte no negócio', investimento: '📈 Investimento', conta_negocio: '🏢 Conta do negócio', trabalho: '⛽ Gasolina e custo do trabalho' };
 // Negócio (Élton, 09/12): APORTE = dinheiro teu (guardado, salário CLT) que vai pro negócio crescer → não é gasto
 // teu, é dinheiro que o negócio te deve. CONTA DO NEGÓCIO = conta paga com dinheiro do negócio → fica fora do
 // teu resultado e entra no financeiro do negócio. Os dois guardam valor/data na marca, pra tela do negócio somar.
@@ -142,12 +142,16 @@ export function resumoMovimentos(itens = [], marcas = {}, regras = {}) {
   const ehRenda = i => i.tipo === 'entrada' || (i.tipo === 'transferencia' && fonteDe(i) && fonteDe(i) !== SO_TRANSF && !ehDev(i));
   const porCat = {};
   ok.filter(i => i.tipo === 'gasto').forEach(i => { const c = catDe(i, marcas, regras).cat || 'sem'; porCat[c] = (porCat[c] || 0) + i.valor; });
+  const rendaItens = ok.filter(ehRenda);
+  // Dinheiro na mão (ganhou no app − caiu na conta); o que foi pra gasolina com ele já é gasto (Élton, 09/12)
+  const gasMao = rendaItens.reduce((s, i) => s + (Number(marcas[i.id]?.gas) || 0), 0);
+  const dinheiro = rendaItens.reduce((s, i) => s + (valorEfetivo(i, marcas) - i.valor), 0) - gasMao;
   const taxas = ok.filter(i => i.tipo === 'entrada').reduce((s, i) => s + Math.max(0, i.valor - (i.liquido || i.valor)), 0);
   return {
     entrou: soma(i => i.tipo === 'entrada' || i.tipo === 'transferencia'),
     deOutraConta: soma(i => i.tipo === 'transferencia' && !fonteDe(i)),   // só o que ainda falta dizer de onde veio
     saiu: soma(_saiu), pagou: soma(i => i.tipo === 'gasto' && !_saiu(i)),
-    renda: soma(ehRenda), devolvido: soma(ehDev), porCat, taxas, cofres,
+    renda: rendaItens.reduce((s, i) => s + valorEfetivo(i, marcas), 0), dinheiro, gasMao, devolvido: soma(ehDev), porCat, taxas, cofres,
     guardou: reservas.reduce((s, c) => s + c.guardou, 0), resgatou: reservas.reduce((s, c) => s + c.resgatou, 0),
     // Cofre de CONTA (Élton, 09/12): separar já é o gasto; pagar com o dinheiro dele não conta de novo
     separado: deConta.reduce((s, c) => s + c.guardou, 0), usado: deConta.reduce((s, c) => s + c.resgatou, 0),
@@ -226,18 +230,18 @@ async function _carregarPeriodo() {
   const pedido = _p;
   try {
     // O resultado do MÊS aparece sempre (Élton, 09/12): na semana, busca também o mês dela (o da quinta-feira)
-    const mesRef = _mesDaSemana(_p), meses = [...new Set([...mesesDo(_p), mesRef])];
+    const mesRef = _mesDaSemana(_p), meses = [...new Set([...mesesBusca(_p), mesRef])];
     const resp = await Promise.all(meses.map(async m => _cache[m] ||= await lerRecebimentos(m)));
     if (pedido !== _p || !_ov) return;   // trocou de período no meio
     if (resp.some(j => j.connected === false)) { _ov.querySelector('#mp-scroll').innerHTML = _telaConectar(); return; }
     const vistos = new Set();
     const itens = resp.flatMap(j => j.itens || []).filter(i => {
-      const d = diaISO(new Date(i.data));
+      const d = dataEfetiva(i, _marcas);   // renda lançada do app conta na semana trabalhada
       if (vistos.has(i.id) || d < _p.ini || d > _p.fim) return false;
       vistos.add(i.id); return true;
     });
     const vistosMes = new Set();
-    const mesItens = _p.tipo === 'semana' ? (_cache[mesRef].itens || []).filter(i => diaISO(new Date(i.data)).slice(0, 7) === mesRef && !vistosMes.has(i.id) && vistosMes.add(i.id)) : null;
+    const mesItens = _p.tipo === 'semana' ? meses.flatMap(m => _cache[m]?.itens || []).filter(i => dataEfetiva(i, _marcas).slice(0, 7) === mesRef && !vistosMes.has(i.id) && vistosMes.add(i.id)) : null;
     _j = { itens, mesItens, mesRef, cortado: resp.some(j => j.total > (j.itens || []).length) };
     lista.innerHTML = _listaHtml(_j);
     _guardarDoNegocio(itens);
@@ -338,8 +342,37 @@ function _linhaItem(i) {
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}${i.tipo === 'entrada' && i.liquido && i.liquido < i.valor ? `<small>caiu ${brl(i.liquido)}</small>` : ''}</div>
       </div>
       ${ok && i.tipo === 'transferencia' ? _marcaSelect(i) : ''}
+      ${ok && _ehRendaItem(i) ? _ganhoHtml(i) : ''}
       ${ok && i.tipo === 'gasto' ? _catSelect(i) : ''}
     </div>`;
+}
+
+// Renda que pode ter "quanto ganhou no app" (entrada, ou Pix de outra conta marcado como renda)
+const _ehRendaItem = i => i.tipo === 'entrada' || (i.tipo === 'transferencia' && _marcas[i.id]?.fonte && _marcas[i.id].fonte !== SO_TRANSF && !_marcas[i.id].fonte.startsWith(DEVOLUCAO));
+let _ganhoAberto = null;   // id do item com o formulário aberto
+// Semana anterior à do pagamento (a Uber paga na segunda o que você rodou na semana passada)
+const _semanaPassada = i => andar(periodo('semana', diaISO(new Date(i.data))), -1);
+function _ganhoHtml(i) {
+  const m = _marcas[i.id] || {}, ganho = Number(m.ganho) || 0;
+  if (_ganhoAberto === i.id) {
+    const sp = _semanaPassada(i);
+    return `<div class="mp-ganho-form">
+      <label class="mp-marca"><span>Quanto ganhou no app?</span><input class="rx-sel" data-mp-ganho-v inputmode="decimal" placeholder="R$ 0,00" value="${ganho ? ganho.toFixed(2).replace('.', ',') : ''}"></label>
+      <label class="mp-marca"><span>⛽ Do dinheiro na mão, quanto foi pra gasolina?</span><input class="rx-sel" data-mp-ganho-gas inputmode="decimal" placeholder="R$ 0,00" value="${Number(m.gas) ? Number(m.gas).toFixed(2).replace('.', ',') : ''}"></label>
+      <button class="mt-link-mini mp-regra" data-mp-gas-tudo="${_esc(i.id)}" type="button">⛽ Foi tudo pra gasolina</button>
+      <small class="mp-nota">Gasolina paga por Pix (ou o Pix pro pai na segunda) não entra aqui: marque o Pix como ⛽ Gasolina nas saídas.</small>
+      <label class="mp-marca"><span>Conta em qual semana?</span><select class="rx-sel" data-mp-ganho-ref>
+        <option value="${sp.fim}"${!m.ref || m.ref === sp.fim ? ' selected' : ''}>Semana passada (${_dataBr(sp.ini)} a ${_dataBr(sp.fim)})</option>
+        <option value=""${m.ganho && !m.ref ? ' selected' : ''}>No dia que caiu (${_dataBr(diaISO(new Date(i.data)))})</option>
+      </select></label>
+      <div class="mp-ganho-bts"><button class="btn-primary" data-mp-ganho-ok="${_esc(i.id)}" type="button">Salvar</button>
+        ${ganho ? `<button class="btn-secondary" data-mp-ganho-tirar="${_esc(i.id)}" type="button">Tirar</button>` : ''}
+        <button class="btn-secondary" data-mp-ganho-x type="button">Cancelar</button></div>
+    </div>`;
+  }
+  if (!ganho) return `<button class="mt-link-mini mp-regra" data-mp-ganho="${_esc(i.id)}" type="button">🧾 Ganhou mais do que caiu? Lançar quanto ganhou no app</button>`;
+  const gas = Number(m.gas) || 0, dif = ganho - i.valor - gas;
+  return `<small class="mp-regra">🧾 Ganhou ${brl(ganho)} no app${m.ref ? ` · conta na semana até ${_dataBr(m.ref)}` : ''} · caiu ${brl(i.valor)}${gas ? ` · ⛽ gasolina ${brl(gas)}` : ''}${dif > 0 ? ` · 💵 na mão ${brl(dif)}` : ''} <button class="mt-link-mini" data-mp-ganho="${_esc(i.id)}" type="button">Editar</button></small>`;
 }
 
 function _listaHtml(j) {
@@ -388,27 +421,30 @@ function _listaHtml(j) {
 // lugar (continua teu). Sem classificar conta como gasto até ela dizer o que foi. Conta do negócio fica fora.
 function _resultadoHtml(r, titulo, curto = false) {
   const fixo = r.porCat.fixo || 0, variavel = r.porCat.variavel || 0, semCat = r.porCat.sem || 0;
+  const trabalho = (r.porCat.trabalho || 0) + (r.gasMao || 0);   // Pix da gasolina + gasolina paga com o dinheiro da mão
   // A conta conta como gasto quando ela SEPARA no cofre da conta (toda semana um pedaço). No dia de pagar,
   // o que saiu do cofre da conta abate o pagamento, senão a semana do vencimento fica no vermelho sem motivo.
-  const pagos = fixo + variavel + semCat, abate = Math.min(r.usado, pagos);
+  const pagos = fixo + variavel + semCat + trabalho, abate = Math.min(r.usado, pagos);
   const gastos = pagos + r.separado - abate, sobrou = r.renda - gastos;
   const aCofre = r.guardou + (r.porCat.cofre || 0), aInvest = r.porCat.investimento || 0, aNeg = r.porCat.negocio || 0, cNeg = r.porCat.conta_negocio || 0;
-  const naConta = sobrou - aCofre - aInvest - aNeg - cNeg + r.resgatou + r.devolvido + (r.usado - abate);
+  const naConta = sobrou - aCofre - aInvest - aNeg - cNeg + r.resgatou + r.devolvido + (r.usado - abate) - r.dinheiro;
   const linha = (t, v, c = '', sinal = '') => `<div class="mp-grupo"><span>${t}</span><b class="${v ? c : 'mp-zero'}">${v ? sinal : ''}${brl(v)}</b></div>`;
   const topo = `<div class="mp-res-tit">📊 Resultado ${titulo}</div>
       ${linha('💰 Ganhos', r.renda, 'mp-v-mais', '+')}
+      ${!curto && r.dinheiro + r.gasMao > 0 ? `<small class="mp-detalhe">💵 ${brl(r.dinheiro + r.gasMao)} disso veio em dinheiro, na mão${r.gasMao ? ` (⛽ ${brl(r.gasMao)} foi pra gasolina)` : ''}</small>` : ''}
       ${linha('🛒 Gastos', gastos, 'mp-v-menos', '−')}
-      ${curto ? '' : `<small class="mp-detalhe">📌 fixos ${brl(fixo)} · 🛍️ variáveis ${brl(variavel)}${semCat ? ` · ❔ sem classificar ${brl(semCat)}` : ''}${r.separado ? ` · 🗓️ separado pras contas ${brl(r.separado)}` : ''}${abate ? ` · ✔️ pago com o cofre da conta −${brl(abate)}` : ''}</small>`}
+      ${curto ? '' : `<small class="mp-detalhe">📌 fixos ${brl(fixo)} · 🛍️ variáveis ${brl(variavel)}${trabalho ? ` · ⛽ gasolina e trabalho ${brl(trabalho)}` : ''}${semCat ? ` · ❔ sem classificar ${brl(semCat)}` : ''}${r.separado ? ` · 🗓️ separado pras contas ${brl(r.separado)}` : ''}${abate ? ` · ✔️ pago com o cofre da conta −${brl(abate)}` : ''}</small>`}
       <div class="mp-grupo mp-total"><span>${sobrou >= 0 ? '✅ Sobrou' : '⚠️ Gastou mais do que ganhou'}</span><b class="${sobrou >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${sobrou > 0 ? '+' : sobrou < 0 ? '−' : ''}${brl(Math.abs(sobrou))}</b></div>`;
   if (curto) return `<div class="mp-res mp-res-mes">${topo}</div>`;
   return `<div class="mp-res">${topo}
-      ${aCofre || aInvest || aNeg || cNeg || r.resgatou || r.devolvido ? `<div class="mp-cofre-grupo">Pra onde foi o que sobrou</div>
+      ${aCofre || aInvest || aNeg || cNeg || r.resgatou || r.devolvido || r.dinheiro > 0 ? `<div class="mp-cofre-grupo">Pra onde foi o que sobrou</div>
       ${linha('🐷 Aporte no cofre', aCofre, 'mp-v-mais')}
       ${linha('📈 Investimento', aInvest, 'mp-v-mais')}
       ${linha('💼 Aporte no negócio', aNeg, 'mp-v-mais')}
       ${cNeg ? linha('🏢 Contas do negócio', cNeg, 'mp-v-menos', '−') : ''}
       ${r.resgatou ? linha('↩️ Voltou dos cofres', r.resgatou, 'mp-v-neutro', '+') : ''}
       ${r.devolvido ? linha('↩️ O negócio te devolveu', r.devolvido, 'mp-v-neutro', '+') : ''}
+      ${r.dinheiro > 0 ? linha('💵 Ficou em dinheiro, na mão', r.dinheiro, 'mp-v-neutro') : ''}
       <div class="mp-grupo"><span>${naConta >= 0 ? '🏦 Ficou na conta' : '🏦 Usou do saldo que já tinha'}</span><b class="mp-v-neutro">${brl(Math.abs(naConta))}</b></div>` : ''}
       ${semCat ? `<small class="mp-nota">❔ ${brl(semCat)} ainda sem dizer o que foi: entra como gasto até você escolher nas movimentações aqui embaixo.</small>` : ''}
       ${abate ? `<small class="mp-nota">✔️ ${brl(abate)} foi pago com o dinheiro do cofre da conta: já contou como gasto nas semanas em que você separou, então não conta de novo.</small>` : ''}
@@ -460,6 +496,34 @@ async function _clique(e) {
     const prox = andar(_p, Number(nav.dataset.mpAndar));
     if (prox.ini > diaISO(new Date())) return;
     _p = prox; _carregarPeriodo(); return;
+  }
+  const gAbrir = e.target.closest('[data-mp-ganho]');
+  if (gAbrir) { _ganhoAberto = gAbrir.dataset.mpGanho; _redesenhar(); return; }
+  if (e.target.closest('[data-mp-ganho-x]')) { _ganhoAberto = null; _redesenhar(); return; }
+  const gTudo = e.target.closest('[data-mp-gas-tudo]');
+  if (gTudo) {
+    const form = gTudo.closest('.mp-ganho-form'), i = _item(gTudo.dataset.mpGasTudo), { valor } = await import('./raio-x.js');
+    const resto = valor(form.querySelector('[data-mp-ganho-v]').value) - (i?.valor || 0);
+    if (!(resto > 0)) return showToast('Primeiro coloque quanto ganhou no app', 'error');
+    form.querySelector('[data-mp-ganho-gas]').value = resto.toFixed(2).replace('.', ',');
+    return;
+  }
+  const gOk = e.target.closest('[data-mp-ganho-ok], [data-mp-ganho-tirar]');
+  if (gOk) {
+    const tirar = !!gOk.dataset.mpGanhoTirar, id = gOk.dataset.mpGanhoOk || gOk.dataset.mpGanhoTirar, form = gOk.closest('.mp-ganho-form');
+    const { valor } = await import('./raio-x.js');
+    const v = tirar ? 0 : valor(form.querySelector('[data-mp-ganho-v]').value);
+    const gas = tirar ? 0 : valor(form.querySelector('[data-mp-ganho-gas]').value), it = _item(id);
+    if (!tirar && !(v > 0)) return showToast('Coloque quanto você ganhou no app', 'error');
+    if (gas > v - (it?.valor || 0) + 0.005) return showToast('A gasolina com o dinheiro da mão não pode passar do que veio na mão', 'error');
+    gOk.disabled = true;
+    try {
+      _marcas = await _salvarMarca(id, { ganho: v || '', gas: gas || '', ref: tirar ? '' : form.querySelector('[data-mp-ganho-ref]').value });
+      _ganhoAberto = null;
+      showToast(tirar ? 'Tirado.' : 'Anotado ✓', 'success');
+      _carregarPeriodo();   // a data pode ter mudado de semana
+    } catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); gOk.disabled = false; }
+    return;
   }
   const rg = e.target.closest('[data-mp-regra], [data-mp-regra-tirar]');
   if (rg) {

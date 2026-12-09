@@ -36,6 +36,16 @@ export function andar(p, n) {
 }
 // Meses (AAAA-MM) que o período toca — pra buscar no Mercado Pago
 export const mesesDo = p => [...new Set([p.ini.slice(0, 7), p.fim.slice(0, 7)])];
+// Pra buscar no MP: o período + até 8 dias depois (a Uber paga na segunda a semana passada), sem mês futuro
+export function mesesBusca(p) {
+  const d = _dia(p.fim); d.setDate(d.getDate() + 8);
+  const hoje = diaISO(new Date()).slice(0, 7);
+  return [...new Set([...mesesDo(p), diaISO(d).slice(0, 7)])].filter(m => m <= hoje);
+}
+// Renda lançada pelo app (Élton, 09/12): ex. Uber paga na segunda a semana passada, já descontando o que
+// ele recebeu em dinheiro. marca.ganho = quanto ganhou de verdade; marca.ref = último dia da semana trabalhada.
+export const dataEfetiva = (m, marcas = {}) => marcas[m.id]?.ref || _diaLocal(m.data);
+export const valorEfetivo = (m, marcas = {}) => Number(marcas[m.id]?.ganho) || m.valor;
 
 // === BLOCO 2: BANCO ===
 const _erro = e => new Error(/fin_entradas/.test(e?.message || '') && /does not exist|schema cache/i.test(e?.message || '')
@@ -87,13 +97,13 @@ export function juntar({ registros = [], mp = [], marcas = {}, p }) {
   const conferir = [];
   for (const m of mp) {
     if (m.status !== 'approved' || !['entrada', 'transferencia'].includes(m.tipo)) continue;
-    const data = _diaLocal(m.data); if (!dentro(data)) continue;
+    const data = dataEfetiva(m, marcas), val = valorEfetivo(m, marcas); if (!dentro(data)) continue;
     // Já tem registro com o mesmo valor até 2 dias de diferença? É o mesmo dinheiro.
-    const par = itens.find(r => !usados.has(r) && Math.abs(r.valor - m.valor) < 0.01 && _diasEntre(r.data, data) <= 2);
+    const par = itens.find(r => !usados.has(r) && Math.abs(r.valor - val) < 0.01 && _diasEntre(r.data, data) <= 2);
     if (par) { usados.add(par); par.noMp = true; continue; }
     const marca = marcas[m.id]?.fonte;
-    if (marca === SO_TRANSF) continue;
-    if (marca) { itens.push({ id: 'mp-' + m.id, origem: 'mp', fonte: marca, valor: m.valor, data, titulo: m.quem || (m.tipo === 'transferencia' ? 'Veio de outra conta sua' : 'Mercado Pago'), sub: '🔗 Mercado Pago', mpId: m.id }); continue; }
+    if (marca === SO_TRANSF || String(marca || '').startsWith('__dev:')) continue;   // transferência ou devolução de aporte: não é renda
+    if (marca) { itens.push({ id: 'mp-' + m.id, origem: 'mp', fonte: marca, valor: val, data, titulo: m.quem || (m.tipo === 'transferencia' ? 'Veio de outra conta sua' : 'Mercado Pago'), sub: '🔗 Mercado Pago', mpId: m.id }); continue; }
     conferir.push({ ...m, dataLocal: data });
   }
   const porFonte = new Map();
