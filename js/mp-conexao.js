@@ -307,29 +307,35 @@ function _listaHtml(j) {
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>separou ${brl(c.guardou)}${c.resgatou ? ` · usou ${brl(c.resgatou)}` : ''}</small></div>
       </div>`).join('')}
     </div>` : '';
-  // Pra onde foi o dinheiro (agrupado)
-  const aporteCofre = r.guardou + (r.porCat.cofre || 0);
-  const grupos = [
-    ['💰 Renda', r.renda, 'mp-v-mais'],
-    ['📌 Gastos fixos', r.porCat.fixo || 0, ''],
-    ['🛍️ Gastos variáveis', r.porCat.variavel || 0, ''],
-    ['🐷 Aporte no cofre', aporteCofre, 'mp-v-mais'],
-    ['💼 Aporte no negócio', r.porCat.negocio || 0, ''],
-    ['📈 Investimento', r.porCat.investimento || 0, ''],
-  ];
-  const semCat = r.porCat.sem || 0;
+  // Resultado (Élton, 09/12): ganhos − gastos. Aporte e investimento NÃO são gasto: é o que sobrou
+  // mudando de lugar (continua teu). Sem classificar conta como gasto até ela dizer o que foi.
+  const fixo = r.porCat.fixo || 0, variavel = r.porCat.variavel || 0, semCat = r.porCat.sem || 0;
+  const gastos = fixo + variavel + semCat, sobrou = r.renda - gastos;
+  const aCofre = r.guardou + (r.porCat.cofre || 0), aInvest = r.porCat.investimento || 0, aNeg = r.porCat.negocio || 0;
+  const naConta = sobrou - aCofre - aInvest - aNeg + r.resgatou;
+  const linha = (t, v, c = '', sinal = '') => `<div class="mp-grupo"><span>${t}</span><b class="${v ? c : 'mp-zero'}">${v ? sinal : ''}${brl(v)}</b></div>`;
+  const doPeriodo = _p.tipo === 'semana' ? 'da semana' : 'do mês';
   const agrupado = `<div class="mp-res">
-      <div class="mp-res-tit">📊 Pra onde foi o dinheiro</div>
-      ${grupos.map(([t, v, c]) => `<div class="mp-grupo"><span>${t}</span><b class="${v ? c : 'mp-zero'}">${brl(v)}</b></div>`).join('')}
-      ${r.resgatou ? `<div class="mp-grupo"><span>↩️ Resgatou dos cofres</span><b>${brl(r.resgatou)}</b></div>` : ''}
-      ${semCat ? `<small class="mp-nota">❔ ${brl(semCat)} ainda sem dizer o que foi. Escolha nas movimentações aqui embaixo.</small>` : ''}
+      <div class="mp-res-tit">📊 Resultado ${doPeriodo}</div>
+      ${linha('💰 Ganhos', r.renda, 'mp-v-mais', '+')}
+      ${linha('🛒 Gastos', gastos, 'mp-v-menos', '−')}
+      <small class="mp-detalhe">📌 fixos ${brl(fixo)} · 🛍️ variáveis ${brl(variavel)}${semCat ? ` · ❔ sem classificar ${brl(semCat)}` : ''}</small>
+      <div class="mp-grupo mp-total"><span>${sobrou >= 0 ? '✅ Sobrou' : '⚠️ Gastou mais do que ganhou'}</span><b class="${sobrou >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${sobrou > 0 ? '+' : sobrou < 0 ? '−' : ''}${brl(Math.abs(sobrou))}</b></div>
+      ${aCofre || aInvest || aNeg || r.resgatou ? `<div class="mp-cofre-grupo">Pra onde foi o que sobrou</div>
+      ${linha('🐷 Aporte no cofre', aCofre, 'mp-v-mais')}
+      ${linha('📈 Investimento', aInvest, 'mp-v-mais')}
+      ${linha('💼 Aporte no negócio', aNeg, 'mp-v-mais')}
+      ${r.resgatou ? linha('↩️ Voltou dos cofres', r.resgatou, 'mp-v-neutro', '+') : ''}
+      <div class="mp-grupo"><span>${naConta >= 0 ? '🏦 Ficou na conta' : '🏦 Usou do saldo que já tinha'}</span><b class="mp-v-neutro">${brl(Math.abs(naConta))}</b></div>` : ''}
+      ${semCat ? `<small class="mp-nota">❔ ${brl(semCat)} ainda sem dizer o que foi: entra como gasto até você escolher nas movimentações aqui embaixo.</small>` : ''}
+      <small class="mp-nota">Aporte e investimento não são gasto: é o que sobrou mudando de lugar, e continua sendo seu.</small>
     </div>`;
   const vazio = `Nada entrou nem saiu ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.`;
   return `<div class="mp-res">
       <div class="rx-nums">
-        <div><small>⬇️ Entrou na conta</small><b>${brl(r.entrou)}</b></div>
-        <div><small>⬆️ Saiu da conta</small><b>${brl(r.saiu)}</b></div>
-        <div><small>🛒 Pagou pelo MP</small><b>${brl(r.pagou)}</b></div>
+        <div><small>⬇️ Entrou na conta</small><b class="${r.entrou ? 'mp-v-mais' : ''}">${brl(r.entrou)}</b></div>
+        <div><small>⬆️ Saiu da conta</small><b class="${r.saiu ? 'mp-v-menos' : ''}">${brl(r.saiu)}</b></div>
+        <div><small>🛒 Pagou pelo MP</small><b class="${r.pagou ? 'mp-v-menos' : ''}">${brl(r.pagou)}</b></div>
       </div>
       ${r.deOutraConta ? `<small class="mp-nota">🔁 ${brl(r.deOutraConta)} do que entrou veio de outra conta sua e não conta como renda duas vezes. Se for renda (ex.: Uber que cai no outro banco e você passa pra cá), diga de qual renda é lá embaixo.</small>` : ''}
       ${r.taxas ? `<small class="mp-nota">Taxas do Mercado Pago nas vendas: ${brl(r.taxas)}.</small>` : ''}
