@@ -10001,6 +10001,13 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 /* Mercado Pago: tipos de movimento + cofrinhos (04/12) */
 .mp-v-mais { color: #16a34a; }
 .mp-v-menos { color: #ef4444; }
+.mp-v-neutro { color: var(--text); }   /* resgate de cofre: branco, nunca vermelho (Élton 09/12) */
+.mp-tipo { margin-bottom: 8px; }
+.mp-grupo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px dashed var(--border); font-size: 14px; }
+.mp-grupo:first-of-type { border-top: 0; }
+.mp-grupo b { white-space: nowrap; }
+.mp-zero { color: var(--muted); font-weight: 400; }
+.mp-regra { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.4; text-align: left; }
 .mp-cofre { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--border); }
 .mp-nota-top { margin: 0 0 6px; }
 .mp-sub { margin: 4px 2px 0; }

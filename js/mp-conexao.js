@@ -2,8 +2,8 @@
 // mp-conexao.js — 🔗 Mercado Pago no Financeiro (Élton, 04/12/2026)
 // ─── ÍNDICE ──────────────────────────────────────────────────
 // BLOCO 1: CONEXÃO (está conectado? conectar, desconectar) — mesma conexão da Rifa
-// BLOCO 2: RECEBIMENTOS (o que entrou na conta, via Edge Function quick-service)
-// BLOCO 3: TELA (conectar / lista dos últimos 30 dias)
+// BLOCO 2: MOVIMENTOS, MARCAS E REGRAS (via Edge Function quick-service; marcas no fin_raiox)
+// BLOCO 3: TELA (conectar · semana ou mês · pra onde foi o dinheiro · cofres · movimentações)
 // ─────────────────────────────────────────────────────────────
 // Decisão do Élton: o Mercado Pago é o "banco central" da pessoa: os cofres ficam lá e o
 // dinheiro das outras contas vai pra lá. O Falcon só LÊ (nunca move dinheiro).
@@ -12,6 +12,7 @@
 import { supabase } from './config-supabase.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
+import { periodo, andar, mesesDo, diaISO } from './entradas.js';
 
 const FN_URL = 'https://snbxaudykjpqqgocgaoz.supabase.co/functions/v1/quick-service';
 
@@ -52,29 +53,55 @@ export async function desconectarMp() {
   if (error) throw new Error(error.message);
 }
 
-// === BLOCO 2: RECEBIMENTOS ===
+// === BLOCO 2: MOVIMENTOS, MARCAS E REGRAS ===
 // mes = 'AAAA-MM' (mês inteiro)
 export async function lerRecebimentos(mes) {
   return await _chamar('recebimentos', { mes });
 }
 
-// Cofrinho de CONTA (ex.: "Internet Casa - Dia 10"): guardar e usar pra pagar é o normal, sem vermelho.
-// Reserva/objetivo: o saldo do mês (guardou − resgatou) importa.
+// Cofrinho de CONTA (ex.: "Internet Casa - Dia 10"): guardar e usar pra pagar é o normal.
+// Reserva/objetivo: o saldo do período (guardou − resgatou) importa.
 export const ehCofreDeConta = nome => /\bdia\s*\d/i.test(String(nome || ''));
 
-// Marcas que a pessoa põe nos movimentos (ex.: "esse Pix de outra conta é a renda Uber")
-// ficam em fin_raiox.dados.mp_marcas = { [id do pagamento]: { fonte, nome } }
-async function _lerMarcas() {
-  const { lerRaioX } = await import('./raio-x.js');
-  return (await lerRaioX())?.mp_marcas || {};
+// O que saiu, classificado (Élton, 09/12): aporte = cofre ou negócio; investimento = mercado financeiro
+export const CATS = { fixo: '📌 Gasto fixo', variavel: '🛍️ Gasto variável', cofre: '🐷 Aporte no cofre', negocio: '💼 Aporte no negócio', investimento: '📈 Investimento' };
+const _chaveDesc = d => String(d || '').trim().toLowerCase().replace(/\s+/g, ' ');
+// Categoria do movimento: a marca dele; senão, a regra pela descrição
+export function catDe(i, marcas = {}, regras = {}) {
+  if (marcas[i.id]?.cat) return { cat: marcas[i.id].cat, regra: false };
+  const r = i.descricao ? regras[_chaveDesc(i.descricao)] : '';
+  return { cat: r || '', regra: !!r };
 }
-async function _salvarMarca(id, marca) {
+
+// Tudo fica em fin_raiox.dados: mp_marcas = { [id]: { fonte?, cat? } } · mp_regras = { [descrição]: cat }
+async function _mexerDados(fn) {
   const { lerRaioX, salvarRaioX } = await import('./raio-x.js');
   const d = (await lerRaioX()) || {};
-  d.mp_marcas = { ...(d.mp_marcas || {}) };
-  if (marca) d.mp_marcas[id] = marca; else delete d.mp_marcas[id];
+  fn(d);
   await salvarRaioX(d);
+  return d;
+}
+async function _lerDados() {
+  const { lerRaioX } = await import('./raio-x.js');
+  const d = (await lerRaioX()) || {};
+  return { marcas: d.mp_marcas || {}, regras: d.mp_regras || {} };
+}
+async function _salvarMarca(id, campos) {
+  const d = await _mexerDados(d => {
+    const m = { ...(d.mp_marcas || {}) }, novo = { ...(m[id] || {}), ...campos };
+    Object.keys(novo).forEach(k => { if (!novo[k]) delete novo[k]; });
+    if (Object.keys(novo).length) m[id] = novo; else delete m[id];
+    d.mp_marcas = m;
+  });
   return d.mp_marcas;
+}
+async function _salvarRegra(desc, cat) {
+  const d = await _mexerDados(d => {
+    const r = { ...(d.mp_regras || {}) };
+    if (cat) r[_chaveDesc(desc)] = cat; else delete r[_chaveDesc(desc)];
+    d.mp_regras = r;
+  });
+  return d.mp_regras;
 }
 // Opções de "de qual renda": fontes de renda (Negócios) + rendas do Raio-X, sem repetir
 async function _opcoesRenda() {
@@ -86,35 +113,46 @@ async function _opcoesRenda() {
 
 const METODO = { bank_transfer: '⚡ Pix', account_money: '💙 Saldo MP', credit_card: '💳 Crédito', debit_card: '💳 Débito', ticket: '🧾 Boleto', prepaid_card: '💳 Pré-pago' };
 const STATUS = { approved: '', pending: '⏳ pendente', in_process: '⏳ em análise', rejected: '✖ recusado', cancelled: '✖ cancelado', refunded: '↩ devolvido', charged_back: '↩ contestado' };
+const SO_TRANSF = '__transf';
+// Pix mandado pra alguém = saiu da conta; o resto (cartão, boleto, saldo) = pagou pelo MP
+const _saiu = i => i.tipo === 'gasto' && i.metodo === 'bank_transfer';
 
-// tipo vem da função: 'entrada' (dinheiro novo), 'transferencia' (de outra conta da própria pessoa),
-// 'gasto' (pagou com o saldo do MP), 'cofre' (guardou/resgatou nos cofrinhos — não é renda nem gasto)
-export function resumoMovimentos(itens = []) {
+// tipo vem da função: 'entrada' (alguém te pagou), 'transferencia' (de outra conta tua),
+// 'gasto' (saiu com o saldo do MP), 'cofre' (guardou/resgatou nos cofrinhos: não é renda nem gasto)
+export function resumoMovimentos(itens = [], marcas = {}, regras = {}) {
   const ok = itens.filter(i => i.status === 'approved');
-  const soma = t => ok.filter(i => i.tipo === t).reduce((s, i) => s + i.valor, 0);
+  const soma = f => ok.filter(f).reduce((s, i) => s + i.valor, 0);
   const cofres = {};
   ok.filter(i => i.tipo === 'cofre').forEach(i => {
     const c = cofres[i.cofre || 'Cofrinho'] ||= { guardou: 0, resgatou: 0, conta: ehCofreDeConta(i.cofre) };
     c[i.direcao === 'guardou' ? 'guardou' : 'resgatou'] += i.valor;
   });
-  const entradas = ok.filter(i => i.tipo === 'entrada');
-  const taxas = entradas.reduce((s, i) => s + Math.max(0, i.valor - (i.liquido || i.valor)), 0);
-  return { entrada: soma('entrada'), transferencia: soma('transferencia'), gasto: soma('gasto'), taxas, cofres };
+  const reservas = Object.values(cofres).filter(c => !c.conta);
+  const ehRenda = i => i.tipo === 'entrada' || (i.tipo === 'transferencia' && marcas[i.id]?.fonte && marcas[i.id].fonte !== SO_TRANSF);
+  const porCat = {};
+  ok.filter(i => i.tipo === 'gasto').forEach(i => { const c = catDe(i, marcas, regras).cat || 'sem'; porCat[c] = (porCat[c] || 0) + i.valor; });
+  const taxas = ok.filter(i => i.tipo === 'entrada').reduce((s, i) => s + Math.max(0, i.valor - (i.liquido || i.valor)), 0);
+  return {
+    entrou: soma(i => i.tipo === 'entrada' || i.tipo === 'transferencia'),
+    deOutraConta: soma(i => i.tipo === 'transferencia'),
+    saiu: soma(_saiu), pagou: soma(i => i.tipo === 'gasto' && !_saiu(i)),
+    renda: soma(ehRenda), porCat, taxas, cofres,
+    guardou: reservas.reduce((s, c) => s + c.guardou, 0), resgatou: reservas.reduce((s, c) => s + c.resgatou, 0),
+  };
 }
 
 // === BLOCO 3: TELA ===
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => 'R$ ' + (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const _data = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+const _dataBr = s => s.slice(8, 10) + '/' + s.slice(5, 7);
 const SVG_VOLTAR = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg>';
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 let _ov = null;
-const _mesDe = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-let _mes = _mesDe(new Date());
-let _j = null, _marcas = {}, _rendas = [];
-const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-const _nomeMes = m => { const [y, mm] = m.split('-').map(Number); return `${MESES[mm - 1]} ${y}`; };
-const _somaMes = (m, n) => { const [y, mm] = m.split('-').map(Number); return _mesDe(new Date(y, mm - 1 + n, 1)); };
+let _p = periodo('mes', diaISO(new Date()));   // semana (seg→dom) ou mês
+let _cache = {};                                 // AAAA-MM → resposta do MP (não busca o mesmo mês de novo)
+let _j = null, _marcas = {}, _regras = {}, _rendas = [];
 
 export async function abrirMercadoPago() {
   if (document.getElementById('mp-ov')) return;
@@ -131,8 +169,9 @@ export async function abrirMercadoPago() {
   trapModalBack(() => { _ov?.remove(); _ov = null; });
   _ov.querySelector('[data-mp-voltar]').addEventListener('click', () => history.back());
   _ov.querySelector('#mp-scroll').addEventListener('click', _clique);
-  _ov.querySelector('#mp-scroll').addEventListener('change', _mudouMarca);
-  _mes = _mesDe(new Date());
+  _ov.querySelector('#mp-scroll').addEventListener('change', _mudou);
+  _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
+  _cache = {};
   await _carregar();
 }
 
@@ -144,29 +183,49 @@ async function _carregar() {
   catch (e) { box.innerHTML = `<div class="ag-erro">Não deu pra ver a conexão.<br><small>${_esc(e.message)}</small></div>`; return; }
   if (!conectado) { box.innerHTML = _telaConectar(); return; }
   box.innerHTML = `<div class="mp-ok">✅ <b>Mercado Pago conectado.</b> O Falcon só lê o que entra: quem mexe no dinheiro é só você.</div>
-    <div class="mp-meses" id="mp-meses"></div>
+    <div id="mp-per"></div>
     <div id="mp-lista"></div>
     <button class="mp-desc-btn" data-mp-desc type="button">Desconectar Mercado Pago</button>`;
-  [_marcas, _rendas] = await Promise.all([_lerMarcas().catch(() => ({})), _opcoesRenda().catch(() => [])]);
-  await _carregarMes();
+  const [dados, rendas] = await Promise.all([_lerDados().catch(() => ({ marcas: {}, regras: {} })), _opcoesRenda().catch(() => [])]);
+  _marcas = dados.marcas; _regras = dados.regras; _rendas = rendas;
+  await _carregarPeriodo();
 }
 
-async function _carregarMes() {
-  const nav = _ov?.querySelector('#mp-meses'), lista = _ov?.querySelector('#mp-lista'); if (!nav || !lista) return;
-  const atual = _mesDe(new Date());
-  nav.innerHTML = `<button class="mp-mes-btn" data-mp-mes="-1" type="button" aria-label="Mês anterior">‹</button>
-    <b>${_mes === atual ? 'Este mês' : _nomeMes(_mes)}</b>
-    <button class="mp-mes-btn" data-mp-mes="1" type="button" aria-label="Próximo mês" ${_mes >= atual ? 'disabled' : ''}>›</button>`;
+function _rotuloPeriodo() {
+  const hoje = diaISO(new Date()), agora = hoje >= _p.ini && hoje <= _p.fim;
+  if (_p.tipo === 'mes') { const [y, m] = _p.ini.split('-').map(Number); return agora ? 'Este mês' : `${MESES[m - 1]} ${y}`; }
+  return agora ? 'Esta semana' : `${_dataBr(_p.ini)} a ${_dataBr(_p.fim)}`;
+}
+
+async function _carregarPeriodo() {
+  const nav = _ov?.querySelector('#mp-per'), lista = _ov?.querySelector('#mp-lista'); if (!nav || !lista) return;
+  const hoje = diaISO(new Date());
+  nav.innerHTML = `<div class="tab-switch mp-tipo">
+      <button class="tab-btn ${_p.tipo === 'semana' ? 'active' : ''}" data-mp-tipo="semana" type="button">Semana</button>
+      <button class="tab-btn ${_p.tipo === 'mes' ? 'active' : ''}" data-mp-tipo="mes" type="button">Mês</button>
+    </div>
+    <div class="mp-meses">
+      <button class="mp-mes-btn" data-mp-andar="-1" type="button" aria-label="Anterior">‹</button>
+      <b>${_rotuloPeriodo()}</b>
+      <button class="mp-mes-btn" data-mp-andar="1" type="button" aria-label="Próximo" ${_p.fim >= hoje ? 'disabled' : ''}>›</button>
+    </div>`;
   lista.innerHTML = '<div class="ag-load">Buscando no Mercado Pago…</div>';
-  const pedido = _mes;
+  const pedido = _p;
   try {
-    const j = await lerRecebimentos(_mes);
-    if (pedido !== _mes || !_ov) return;   // trocou de mês no meio
-    if (j.connected === false) { _ov.querySelector('#mp-scroll').innerHTML = _telaConectar(); return; }
-    _j = j;
-    lista.innerHTML = _listaHtml(j);
+    const meses = mesesDo(_p);
+    const resp = await Promise.all(meses.map(async m => _cache[m] ||= await lerRecebimentos(m)));
+    if (pedido !== _p || !_ov) return;   // trocou de período no meio
+    if (resp.some(j => j.connected === false)) { _ov.querySelector('#mp-scroll').innerHTML = _telaConectar(); return; }
+    const vistos = new Set();
+    const itens = resp.flatMap(j => j.itens || []).filter(i => {
+      const d = diaISO(new Date(i.data));
+      if (vistos.has(i.id) || d < _p.ini || d > _p.fim) return false;
+      vistos.add(i.id); return true;
+    });
+    _j = { itens, cortado: resp.some(j => j.total > (j.itens || []).length) };
+    lista.innerHTML = _listaHtml(_j);
   } catch (e) {
-    if (pedido === _mes) lista.innerHTML = `<div class="ag-erro">Não deu pra buscar no Mercado Pago.<br><small>${_esc(e.message)}</small></div>`;
+    if (pedido === _p) lista.innerHTML = `<div class="ag-erro">Não deu pra buscar no Mercado Pago.<br><small>${_esc(e.message)}</small></div>`;
   }
 }
 
@@ -184,14 +243,6 @@ function _telaConectar() {
     </div>`;
 }
 
-const TIPO = {
-  entrada: { rot: '💰 Dinheiro novo', sinal: '+', cls: 'mp-v-mais' },
-  transferencia: { rot: '🔁 De outra conta sua', sinal: '', cls: '' },
-  gasto: { rot: '🛒 Pagou pelo MP', sinal: '−', cls: 'mp-v-menos' },
-};
-
-const SO_TRANSF = '__transf';
-
 function _marcaSelect(i) {
   const m = _marcas[i.id]?.fonte || '';
   const opts = _rendas.map(n => `<option value="${_esc(n)}"${m === n ? ' selected' : ''}>${_esc(n)}</option>`).join('');
@@ -203,27 +254,42 @@ function _marcaSelect(i) {
     </select></label>`;
 }
 
-function _listaHtml(j) {
-  const itens = j.itens || [];
-  const r = resumoMovimentos(itens);
-  // Pix de outra conta sua que ela marcou como renda conta como dinheiro novo (ex.: Uber via Next)
-  const transfRenda = itens.filter(i => i.tipo === 'transferencia' && i.status === 'approved' && _marcas[i.id]?.fonte && _marcas[i.id].fonte !== SO_TRANSF)
-    .reduce((s, i) => s + i.valor, 0);
-  const linhas = itens.filter(i => i.tipo !== 'cofre').map(i => {
-    const t = TIPO[i.tipo] || TIPO.gasto;
-    const marca = _marcas[i.id]?.fonte;
-    const nome = i.tipo === 'entrada' ? (i.quem || i.descricao || 'Recebimento')
-      : i.tipo === 'transferencia' ? (marca && marca !== SO_TRANSF ? marca : 'Veio de outra conta sua')
-      : (i.descricao || 'Pagamento');
-    return `<div class="mp-item${i.status !== 'approved' ? ' mp-item-off' : ''}${i.tipo === 'transferencia' ? ' mp-item-transf' : ''}">
+// O que foi esse gasto? + regra pela descrição
+function _catSelect(i) {
+  const { cat, regra } = catDe(i, _marcas, _regras), desc = String(i.descricao || '').trim();
+  const temRegra = desc && _regras[_chaveDesc(desc)];
+  return `<label class="mp-marca"><span>O que foi?</span>
+    <select class="rx-sel" data-mp-cat="${_esc(i.id)}" aria-label="O que foi esse gasto">
+      <option value=""${!cat ? ' selected' : ''}>Escolher…</option>
+      ${Object.entries(CATS).map(([k, t]) => `<option value="${k}"${cat === k ? ' selected' : ''}>${t}</option>`).join('')}
+    </select></label>
+    ${!desc ? '' : temRegra ? `<small class="mp-regra">↻ ${regra ? 'Marcado pela regra' : 'Tem regra'}: tudo que vier como “${_esc(desc)}” fica ${_esc(CATS[temRegra])}. <button class="mt-link-mini" data-mp-regra-tirar="${_esc(i.id)}" type="button">Tirar a regra</button></small>`
+      : cat ? `<button class="mt-link-mini mp-regra" data-mp-regra="${_esc(i.id)}" type="button">↻ Marcar sempre assim o que vier como “${_esc(desc)}”</button>` : ''}`;
+}
+
+function _linhaItem(i) {
+  const marca = _marcas[i.id]?.fonte;
+  let rot, cls = '', sinal = '', nome;
+  if (i.tipo === 'entrada') { rot = '⬇️ Entrou na conta'; cls = 'mp-v-mais'; sinal = '+'; nome = i.quem || i.descricao || 'Recebimento'; }
+  else if (i.tipo === 'transferencia') { rot = '🔁 De outra conta sua'; nome = marca && marca !== SO_TRANSF ? marca : 'Veio de outra conta sua'; }
+  else { rot = _saiu(i) ? '⬆️ Saiu da conta' : '🛒 Pagou pelo MP'; cls = 'mp-v-menos'; sinal = '−'; nome = i.descricao || 'Pagamento'; }
+  const ok = i.status === 'approved';
+  return `<div class="mp-item${ok ? '' : ' mp-item-off'}${i.tipo === 'transferencia' ? ' mp-item-transf' : ''}">
       <div class="mp-item-linha">
         <div class="mp-item-tx"><b>${_esc(nome)}</b>
-          <small>${t.rot} · ${_esc(METODO[i.metodo] || '')} · ${_esc(_data(i.data))}${STATUS[i.status] ? ` · ${STATUS[i.status]}` : ''}</small></div>
-        <div class="mp-item-v ${t.cls}">${t.sinal}${brl(i.valor)}${i.tipo === 'entrada' && i.liquido && i.liquido < i.valor ? `<small>caiu ${brl(i.liquido)}</small>` : ''}</div>
+          <small>${rot} · ${_esc(METODO[i.metodo] || '')} · ${_esc(_data(i.data))}${STATUS[i.status] ? ` · ${STATUS[i.status]}` : ''}</small></div>
+        <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}${i.tipo === 'entrada' && i.liquido && i.liquido < i.valor ? `<small>caiu ${brl(i.liquido)}</small>` : ''}</div>
       </div>
-      ${i.tipo === 'transferencia' && i.status === 'approved' ? _marcaSelect(i) : ''}
+      ${ok && i.tipo === 'transferencia' ? _marcaSelect(i) : ''}
+      ${ok && i.tipo === 'gasto' ? _catSelect(i) : ''}
     </div>`;
-  }).join('');
+}
+
+function _listaHtml(j) {
+  const itens = j.itens || [];
+  const r = resumoMovimentos(itens, _marcas, _regras);
+  const linhas = itens.filter(i => i.tipo !== 'cofre').map(_linhaItem).join('');
+  // Cofres: guardar em verde, resgatar em branco (nada de vermelho: resgatar não é erro, Élton 09/12)
   const ordena = (a, b) => (b[1].guardou - b[1].resgatou) - (a[1].guardou - a[1].resgatou);
   const todos = Object.entries(r.cofres);
   const reservas = todos.filter(([, c]) => !c.conta).sort(ordena);
@@ -233,46 +299,97 @@ function _listaHtml(j) {
       <small class="mp-nota mp-nota-top">Guardar e resgatar não é ganho nem gasto: é o seu dinheiro mudando de lugar.</small>
       ${reservas.length ? `<div class="mp-cofre-grupo">Reservas e objetivos</div>` : ''}
       ${reservas.map(([nome, c]) => { const liq = c.guardou - c.resgatou; return `<div class="mp-cofre">
-        <div class="mp-item-tx"><b>${_esc(nome)}</b><small>guardou ${brl(c.guardou)} · resgatou ${brl(c.resgatou)}</small></div>
-        <div class="mp-item-v ${liq >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${liq >= 0 ? '+' : '−'}${brl(Math.abs(liq))}</div>
+        <div class="mp-item-tx"><b>${_esc(nome)}</b><small>guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · resgatou ${brl(c.resgatou)}</small></div>
+        <div class="mp-item-v ${liq >= 0 ? 'mp-v-mais' : 'mp-v-neutro'}">${liq > 0 ? '+' : liq < 0 ? '−' : ''}${brl(Math.abs(liq))}</div>
       </div>`; }).join('')}
       ${contas.length ? `<div class="mp-cofre-grupo">Contas do mês <small>(separar e depois usar pra pagar é o normal)</small></div>` : ''}
       ${contas.map(([nome, c]) => `<div class="mp-cofre">
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>separou ${brl(c.guardou)}${c.resgatou ? ` · usou ${brl(c.resgatou)}` : ''}</small></div>
       </div>`).join('')}
     </div>` : '';
-  const vazio = _mes === _mesDe(new Date()) ? 'Nada entrou nem saiu neste mês ainda.' : 'Nada entrou nem saiu nesse mês.';
+  // Pra onde foi o dinheiro (agrupado)
+  const aporteCofre = r.guardou + (r.porCat.cofre || 0);
+  const grupos = [
+    ['💰 Renda', r.renda, 'mp-v-mais'],
+    ['📌 Gastos fixos', r.porCat.fixo || 0, ''],
+    ['🛍️ Gastos variáveis', r.porCat.variavel || 0, ''],
+    ['🐷 Aporte no cofre', aporteCofre, 'mp-v-mais'],
+    ['💼 Aporte no negócio', r.porCat.negocio || 0, ''],
+    ['📈 Investimento', r.porCat.investimento || 0, ''],
+  ];
+  const semCat = r.porCat.sem || 0;
+  const agrupado = `<div class="mp-res">
+      <div class="mp-res-tit">📊 Pra onde foi o dinheiro</div>
+      ${grupos.map(([t, v, c]) => `<div class="mp-grupo"><span>${t}</span><b class="${v ? c : 'mp-zero'}">${brl(v)}</b></div>`).join('')}
+      ${r.resgatou ? `<div class="mp-grupo"><span>↩️ Resgatou dos cofres</span><b>${brl(r.resgatou)}</b></div>` : ''}
+      ${semCat ? `<small class="mp-nota">❔ ${brl(semCat)} ainda sem dizer o que foi. Escolha nas movimentações aqui embaixo.</small>` : ''}
+    </div>`;
+  const vazio = `Nada entrou nem saiu ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.`;
   return `<div class="mp-res">
       <div class="rx-nums">
-        <div><small>💰 Dinheiro novo</small><b>${brl(r.entrada + transfRenda)}</b></div>
-        <div><small>🔁 De contas suas</small><b>${brl(r.transferencia - transfRenda)}</b></div>
-        <div><small>🛒 Pagou pelo MP</small><b>${brl(r.gasto)}</b></div>
+        <div><small>⬇️ Entrou na conta</small><b>${brl(r.entrou)}</b></div>
+        <div><small>⬆️ Saiu da conta</small><b>${brl(r.saiu)}</b></div>
+        <div><small>🛒 Pagou pelo MP</small><b>${brl(r.pagou)}</b></div>
       </div>
-      ${r.transferencia ? `<small class="mp-nota">🔁 O que veio de outra conta sua não conta duas vezes. Se for renda (ex.: Uber que cai no outro banco e você passa pra cá), diga de qual renda é lá embaixo: ela passa pro dinheiro novo.</small>` : ''}
+      ${r.deOutraConta ? `<small class="mp-nota">🔁 ${brl(r.deOutraConta)} do que entrou veio de outra conta sua e não conta como renda duas vezes. Se for renda (ex.: Uber que cai no outro banco e você passa pra cá), diga de qual renda é lá embaixo.</small>` : ''}
       ${r.taxas ? `<small class="mp-nota">Taxas do Mercado Pago nas vendas: ${brl(r.taxas)}.</small>` : ''}
-      ${j.total > (j.itens || []).length ? `<small class="mp-nota">Mostrando os ${(j.itens || []).length} movimentos mais recentes de ${j.total}.</small>` : ''}
+      ${j.cortado ? `<small class="mp-nota">O Mercado Pago mandou só os 500 movimentos mais recentes do mês.</small>` : ''}
     </div>
+    ${itens.length ? agrupado : ''}
     ${cofresHtml}
     ${linhas ? `<div class="mp-res-tit mp-sub">Movimentações</div>${linhas}` : `<div class="ag-vazio">${vazio}</div>`}`;
 }
 
-async function _mudouMarca(e) {
-  const sel = e.target.closest('[data-mp-marca]'); if (!sel) return;
-  const id = sel.dataset.mpMarca, v = sel.value;
+function _redesenhar() {
+  if (!_j || !_ov) return;
+  const sc = _ov.querySelector('#mp-scroll'), top = sc?.scrollTop || 0;
+  _ov.querySelector('#mp-lista').innerHTML = _listaHtml(_j);
+  if (sc) sc.scrollTop = top;
+}
+const _item = id => (_j?.itens || []).find(i => i.id === id);
+
+async function _mudou(e) {
+  const sel = e.target.closest('[data-mp-marca], [data-mp-cat]'); if (!sel) return;
+  const v = sel.value;
   sel.disabled = true;
   try {
-    _marcas = await _salvarMarca(id, v ? { fonte: v } : null);
-    if (_j) { const sc = _ov?.querySelector('#mp-scroll'); const top = sc?.scrollTop || 0; _ov.querySelector('#mp-lista').innerHTML = _listaHtml(_j); if (sc) sc.scrollTop = top; }
-    showToast(v === SO_TRANSF ? 'Marcado como transferência.' : v ? 'Renda anotada ✓' : 'Marcação tirada.', 'success');
+    if (sel.dataset.mpMarca) {
+      _marcas = await _salvarMarca(sel.dataset.mpMarca, { fonte: v });
+      showToast(v === SO_TRANSF ? 'Marcado como transferência.' : v ? 'Renda anotada ✓' : 'Marcação tirada.', 'success');
+    } else {
+      const i = _item(sel.dataset.mpCat);
+      _marcas = await _salvarMarca(sel.dataset.mpCat, { cat: v });
+      // Voltou pra "Escolher…" num que vinha da regra: tira a regra também
+      if (!v && i?.descricao && _regras[_chaveDesc(i.descricao)]) _regras = await _salvarRegra(i.descricao, '');
+      showToast(v ? `${CATS[v]} ✓` : 'Marcação tirada.', 'success');
+    }
+    _redesenhar();
   } catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); sel.disabled = false; }
 }
 
 async function _clique(e) {
-  const nav = e.target.closest('[data-mp-mes]');
+  const tipo = e.target.closest('[data-mp-tipo]');
+  if (tipo) {
+    if (tipo.dataset.mpTipo === _p.tipo) return;
+    localStorage.setItem('falcon_mp_tipo', tipo.dataset.mpTipo);
+    _p = periodo(tipo.dataset.mpTipo, diaISO(new Date())); _carregarPeriodo(); return;
+  }
+  const nav = e.target.closest('[data-mp-andar]');
   if (nav) {
-    const prox = _somaMes(_mes, Number(nav.dataset.mpMes));
-    if (prox > _mesDe(new Date())) return;
-    _mes = prox; _carregarMes(); return;
+    const prox = andar(_p, Number(nav.dataset.mpAndar));
+    if (prox.ini > diaISO(new Date())) return;
+    _p = prox; _carregarPeriodo(); return;
+  }
+  const rg = e.target.closest('[data-mp-regra], [data-mp-regra-tirar]');
+  if (rg) {
+    const tirar = !!rg.dataset.mpRegraTirar, i = _item(rg.dataset.mpRegra || rg.dataset.mpRegraTirar); if (!i) return;
+    rg.disabled = true;
+    try {
+      _regras = await _salvarRegra(i.descricao, tirar ? '' : catDe(i, _marcas, _regras).cat);
+      showToast(tirar ? 'Regra tirada.' : 'Pronto: os próximos já vêm marcados ✓', 'success');
+      _redesenhar();
+    } catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); rg.disabled = false; }
+    return;
   }
   if (e.target.closest('[data-mp-conectar]')) {
     const b = e.target.closest('[data-mp-conectar]'); b.disabled = true; b.textContent = 'Abrindo o Mercado Pago…';
