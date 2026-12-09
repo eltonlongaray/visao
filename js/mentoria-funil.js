@@ -61,13 +61,20 @@ export function acaoDe(l, agora = Date.now()) {
   const desde = _diaDe(f.desde || l.created_at), cand = [];
   if (col === 'lead') cand.push({ key: `chamar|${desde}`, m: 'lead_chamar', ic: '💬', txt: 'Chamar pra conversar', ok: '✓ Já chamei', vai: 'conversando' });
   if (col === 'conversando') {
-    if (f.faltou) cand.push({ key: `faltou|${f.faltou}`, m: 'reuniao_faltou', ic: '🔁', txt: 'Não apareceu: remarcar a reunião' });
-    else if (hoje >= somaDias(desde, 2)) cand.push({ key: `marcar|${desde}`, m: 'reuniao_marcar', ic: '📅', txt: 'Faz 2 dias: convidar pra reunião' });
+    if (f.faltou) {
+      cand.push({ key: `atraso|${f.faltou}`, m: 'reuniao_atraso', ic: '🙏', txt: 'Não apareceu: mandar o recado' });
+      if (hoje > f.faltou) cand.push({ key: `faltou|${f.faltou}`, m: 'reuniao_faltou', ic: '🔁', txt: 'Não respondeu: remarcar a reunião' });
+    } else {
+      cand.push({ key: `problema|${desde}`, m: 'conv_problema', ic: '💬', txt: 'Perguntar o que impede ela' });
+      cand.push({ key: `marcar|${desde}`, m: 'reuniao_marcar', ic: '📅', txt: 'Convidar pra conversa de 30 min' });
+    }
   }
   if (col === 'reuniao') {
     const t = inicioReuniao(l), dia = f.reuniao?.slice(0, 10), hora = f.reuniao?.slice(11, 16);
     if (t && t <= agora) return { key: null, ic: '📝', txt: 'Como foi a reunião?', desfecho: true };
-    if (dia === hoje || dia === somaDias(hoje, 1)) cand.push({ key: `confirmar|${f.reuniao}`, m: 'reuniao_confirmar', ic: '📅', txt: `Confirmar a reunião de ${dia === hoje ? 'hoje' : 'amanhã'} (${hora})` });
+    if (f.reuniao) cand.push({ key: `combinado|${f.reuniao}`, m: 'reuniao_combinado', ic: '🤝', txt: 'Combinar o horário e o aviso de 4h' });
+    if (dia === somaDias(hoje, 1)) cand.push({ key: `confirmar|${f.reuniao}`, m: 'reuniao_confirmar', ic: '📅', txt: `Véspera: confirmar a reunião de amanhã (${hora})` });
+    if (dia === hoje) cand.push({ key: `1h|${f.reuniao}`, m: 'reuniao_1h', ic: '⏰', txt: `Hoje às ${hora}: 1 hora antes, mandar o link` });
   }
   if (col === 'comprou') cand.push({ key: `grupo|${desde}`, m: 'entrada_grupo', ic: '👥', txt: 'Colocar no grupo do workshop', ok: '✓ Já está no grupo', vai: 'grupo' });
   if (col === 'participou') cand.push({ key: 'd0_presente', m: 'd0_presente', ic: '💬', txt: 'Falar com ela sobre o workshop', ok: '✓ Já chamei', vai: 'negociando' });
@@ -77,7 +84,7 @@ export function acaoDe(l, agora = Date.now()) {
     if (l.reservou_em) cand.push({ key: 'abandono', m: 'abandono', ic: '💳', txt: 'Reservou e falta pagar' });
     if (hoje === pz) cand.push({ key: `fim|${pz}`, m: ent ? 'ultimo_dia' : 'neg_ultimo', ic: '⏰', txt: 'Hoje é o último dia do prazo' });
     else if (ent && hoje === somaDias(pz, -1)) cand.push({ key: `vespera|${pz}`, m: 'prazo', ic: '⏳', txt: 'O prazo acaba amanhã' });
-    else if (hoje > somaDias(pz, -CAMINHOS[caminhoDe(l)].prazo)) cand.push({ key: `seguir|${pz}`, m: ent ? 'conversa' : 'neg_seguinte', ic: '💬', txt: 'Ver se ficou alguma dúvida' });
+    else if (hoje > somaDias(pz, -CAMINHOS[caminhoDe(l)].prazo)) cand.push({ key: `seguir|${pz}`, m: ent ? 'conversa' : 'neg_seguinte', ic: '💬', txt: ent ? 'Ver se ficou alguma dúvida' : 'Voltar a falar, como combinado' });
   }
   if (col === 'aluna') cand.push({ key: 'boas_vindas', m: 'boas_vindas', ic: '🎉', txt: 'Dar as boas-vindas' });
   if (col === 'repescagem' && f.retorno && f.retorno <= hoje) cand.push({ key: `voltar|${f.retorno}`, m: 'repescagem', ic: '🔔', txt: f.retorno === hoje ? 'Hoje é o dia de voltar a falar' : `Voltar a falar (era dia ${_dm(f.retorno)})`, ok: '✓ Já chamei' });

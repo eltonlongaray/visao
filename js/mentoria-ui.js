@@ -81,7 +81,7 @@ function _prazoTxt(p = _M?.oferta?.prazo) {
 }
 function _varsGerais() {
   const o = _M?.oferta || {}, pagas = _leads.filter(l => l.pago_em).length;
-  return { link: o.link || '', grupo: o.grupo || '', encontros: o.encontros || '', prazo: _prazoTxt(), preco: _brl(o.precoHoje), parcela: _brl(o.valorParcela),
+  return { link: o.link || '', grupo: o.grupo || '', promessa: o.promessa || '', palavra: o.palavra || '', encontros: o.encontros || '', prazo: _prazoTxt(), preco: _brl(o.precoHoje), parcela: _brl(o.valorParcela),
     parcelas: o.parcelas || '', vagas: o.vagas ? o.vagas - (pagas % o.vagas) : '' };
 }
 function _varsPessoa(l) {

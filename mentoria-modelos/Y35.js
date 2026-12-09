@@ -15,6 +15,8 @@ M.cores = { fundo: "#F4F1ED", tinta: "#050404", texto: "#3F3A38", apoio: "#5f585
 // === BLOCO 2: OFERTA (vem do /castelo/mentoria/config.js — mudou lá, muda aqui) ===
 M.oferta = {
   nome: "Massoterapeuta de Sucesso",
+  promessa: null,         // promessa do post (ainda não definida: aparece [promessa])
+  palavra: "EU QUERO",    // palavra que a pessoa comenta no post
   grupo: null,            // link do grupo do workshop (sem ele, o botão só abre a conversa)
   link: "https://eltonlongaray.github.io/castelo/mentoria/",
   prazo: null,            // ex: "2026-12-22T23:59:00-03:00"
@@ -184,23 +186,36 @@ Quando fizer sentido, é só me chamar. Continua contando comigo por aqui!` },
 Sua vaga tá confirmada. Nos próximos dias eu te mando os detalhes do primeiro encontro e te coloco no grupo da turma.
 
 Tô muito feliz de caminhar com você.` },
-  // Caminho da reunião (aprovadas pelo Élton em 08/12). cam = em qual aba do Kanban aparece.
-  { k: "lead_chamar", cam: "direto", rot: "Chamar o lead", quando: "Assim que chegar",
-    txt: `Oi {nome}! Aqui é a Lari 💛 Vi que você se interessou pela mentoria. Posso te fazer duas perguntas rápidas pra entender o seu momento?` },
-  { k: "reuniao_marcar", cam: "direto", rot: "Convidar pra reunião", quando: "Conversando há 2 dias",
-    txt: `{nome}, que tal a gente marcar uma conversa? Assim eu entendo a sua rotina e te mostro como a mentoria funciona. Qual o melhor dia pra você?` },
-  { k: "reuniao_confirmar", cam: "direto", rot: "Confirmar a reunião", quando: "Na véspera ou no dia", precisa: "hora",
-    txt: `Oi {nome}! Passando pra confirmar a nossa conversa {quando} às {hora} 💛 Tudo certo pra você?` },
-  { k: "reuniao_faltou", cam: "direto", rot: "Não apareceu na reunião", quando: "Depois do horário",
-    txt: `Oi {nome}! Senti sua falta na nossa conversa. Aconteceu alguma coisa? Se quiser, a gente marca outro dia 💛` },
-  { k: "neg_seguinte", cam: "direto", rot: "Dia seguinte à reunião", quando: "Um dia depois",
-    txt: `Oi {nome}! Fiquei pensando na nossa conversa 💛 Ficou alguma dúvida? Me conta que eu te ajudo.` },
-  { k: "neg_ultimo", cam: "direto", rot: "Último dia do prazo", quando: "No último dia",
-    txt: `{nome}, hoje é o último dia da condição que a gente conversou. Quer que eu te mande o link pra garantir a sua vaga?` },
-  { k: "repescagem", cam: "os dois", rot: "Repescagem", quando: "No dia de voltar a falar",
-    txt: `Oi {nome}, tudo bem? Fiquei de voltar a falar com você 💛 Ainda faz sentido pra você entrar na mentoria?` },
-  { k: "entrada_grupo", cam: "entrada", rot: "Comprou a entrada: grupo", quando: "Assim que comprar", precisa: "grupo",
-    txt: `Oi {nome}! Aqui é a Lari 💛 Que bom ter você com a gente! Entra no grupo, é por lá que eu aviso tudo do workshop: {grupo}` },
+  // Caminho da reunião: versão 3, aprovada pelo Élton em 09/12 (base: funil Sessão de Diagnóstico da Lila).
+  // [entre colchetes] = a Lari completa antes de mandar. cam = em qual aba do Kanban aparece.
+  { k: "lead_chamar", cam: "direto", rot: "1 · Direct: comentou a palavra", quando: "Assim que comentar",
+    txt: `Oi {nome}! Aqui é a Lari 💛 Vi que você comentou "{palavra}" no post sobre {promessa}. Me conta: como está a sua agenda de atendimentos hoje?` },
+  { k: "conv_problema", cam: "direto", rot: "2 · Direct: o que impede", quando: "Quando ela responder",
+    txt: `Obrigada por me contar! E o que mais te impede hoje de {promessa}?` },
+  { k: "reuniao_marcar", cam: "direto", rot: "3 · Direct: convite pra conversa", quando: "Quando ela contar a dificuldade",
+    txt: `Entendi, {nome}. Você quer [objetivo dela], e o que mais pesa é [dificuldade dela]. Quero olhar o seu caso com calma, numa conversa online de 30 minutos. Tenho [dia e hora] ou [dia e hora]. Qual fica melhor pra você? Me manda também o seu WhatsApp, que eu te envio o link por lá.` },
+  { k: "reuniao_combinado", cam: "direto", rot: "4 · Horário marcado", quando: "Logo depois de marcar", precisa: "hora",
+    txt: `Combinado, {nome}! Ficou marcado {quando} às {hora} 💛
+
+Compromisso com horário é muito importante pra mim, e como massoterapeuta acredito que seja pra você também. Se acontecer algum imprevisto e você não puder vir, me avisa com pelo menos 4 horas de antecedência, pra dar tempo de eu encaixar outra pessoa no seu lugar. Assim a gente não desperdiça o tempo que estou dedicando pra você. Afinal, tempo é vida.` },
+  { k: "reuniao_confirmar", cam: "direto", rot: "5 · Véspera", quando: "Na véspera", precisa: "hora",
+    txt: `Oi {nome}! Nossa conversa é {quando} às {hora} 💛 Pra eu me preparar: o que você mais quer resolver nela?` },
+  { k: "reuniao_1h", cam: "direto", rot: "6 · 1 hora antes", quando: "1 hora antes",
+    txt: `Oi {nome}, tudo bem? Começamos em 60 minutos 💛 O link é este: [link da reunião]` },
+  { k: "reuniao_atraso", cam: "direto", rot: "7 · Passaram 10 minutos", quando: "10 minutos depois do horário",
+    txt: `Bom, deve ter acontecido algum imprevisto. Espero que não seja nada grave 🙏` },
+  { k: "reuniao_faltou", cam: "direto", rot: "8 · Dia seguinte: remarcar", quando: "No dia seguinte, se não respondeu",
+    txt: `Bom dia, {nome}! Fiquei te aguardando no horário que combinamos. Está tudo bem com você? Espero que sim 💛
+
+Tenho [dia e hora] ou [dia e hora]. Qual fica melhor pra gente remarcar?` },
+  { k: "neg_seguinte", cam: "direto", rot: "9 · Retorno combinado", quando: "No dia combinado na reunião",
+    txt: `Oi {nome}! Como combinamos, voltei 💛 Você me contou que [dificuldade dela]. O que falta pra você se sentir segura pra começar?` },
+  { k: "neg_ultimo", cam: "direto", rot: "10 · Último dia", quando: "No último dia do prazo",
+    txt: `{nome}, a condição que combinamos vai até hoje 💛 Como fica melhor pra você: Pix à vista ou parcelado no cartão?` },
+  { k: "repescagem", cam: "os dois", rot: "11 · Repescagem", quando: "No dia de voltar a falar",
+    txt: `Oi {nome}! Fiquei de voltar a falar com você 💛 Da última vez, você queria [objetivo dela]. O que mudou de lá pra cá?` },
+  { k: "entrada_grupo", cam: "entrada", rot: "Comprou o workshop: grupo", quando: "Assim que comprar", precisa: "grupo",
+    txt: `Oi {nome}! Aqui é a Lari 💛 Que bom ter você com a gente! Entra no grupo, é por lá que eu aviso tudo: {grupo} E me conta: o que você mais quer levar desse workshop?` },
 ];
 
 // === BLOCO 6: ROTEIRO DA CONVERSA NO PRIVADO (copiar e colar durante a conversa) ===
