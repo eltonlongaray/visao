@@ -291,6 +291,8 @@ async function _aporteDoNegocio(fonteId) {
   const d = (await lerRaioX()) || {}, regras = d.mp_regras || {};
   // Marcado pela regra (descrição) não tem cat na marca: a regra decide
   const ms = Object.values(d.mp_marcas || {}).map(m => ({ ...m, cat: m.cat || regras[String(m.desc || '').trim().toLowerCase().replace(/\s+/g, ' ')] || '' }));
+  // + o que foi registrado na mão no Controle financeiro (aporte, devolução, conta do negócio)
+  ms.push(...await (await import('./transacoes.js')).negocioManual().catch(() => []));
   const doNeg = m => !fonteId || m.neg === fonteId;
   const soma = l => l.reduce((t, m) => t + (Number(m.valor) || 0), 0);
   return {

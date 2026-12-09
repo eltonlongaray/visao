@@ -153,8 +153,8 @@ export async function renderHome(app) {
       <button class="reminders-card" id="financeiro-card" type="button">
         <div class="reminders-icon">💰</div>
         <div class="reminders-text">
-          <div class="reminders-title">Financeiro</div>
-          <div class="reminders-sub">Pessoal e profissional, cada um no seu lugar</div>
+          <div class="reminders-title">Organização Financeira</div>
+          <div class="reminders-sub">Controle, planejamento e educação financeira</div>
         </div>
       </button>
 

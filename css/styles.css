@@ -10090,3 +10090,23 @@ button.anu-aviso { width: 100%; margin: 0; border: 0; border-left: 4px solid #f5
 .anu-x { flex: none; background: none; border: 1px solid #ef4444; color: #ef4444; border-radius: 10px; padding: 9px 10px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .anu-toda { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; font-size: 14px; line-height: 1.4; cursor: pointer; }
 .anu-toda input { width: 20px; height: 20px; flex: none; margin: 0; }
+
+/* === Controle financeiro (Élton, 09/12): modalidades no topo, extrato por dia === */
+#cf-ov .cf-abas .tab-btn { font-size: 12.5px; padding-left: 4px; padding-right: 4px; }
+#cf-ov .cf-lista { display: flex; flex-direction: column; gap: 8px; }
+#cf-ov .cf-dia { font-weight: 700; font-size: 13px; color: var(--muted); margin: 16px 2px 8px; }
+#cf-ov .cf-novos { display: flex; gap: 8px; margin: 12px 0; }
+#cf-ov .cf-novos button { flex: 1; margin: 0; padding: 10px 4px; font-size: 13.5px; }
+#cf-ov .cf-add { width: 100%; margin: 12px 0; }
+#cf-ov .cf-form { margin: 12px 0; }
+#cf-ov .cf-form .mp-marca { margin-top: 0; }
+#cf-ov .cf-form-gasto { border-left-color: #f87171; }
+#cf-ov .cf-form-transf { border-left-color: #0ea5e9; }
+#cf-ov .cf-acoes { display: flex; gap: 14px; margin-top: 6px; }
+#cf-ov .cf-item-pend { border-left: 4px solid #f59e0b; }
+#cf-ov .cf-pend { font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--border); border-left: 4px solid #f59e0b; border-radius: 10px; padding: 9px 12px; margin-bottom: 8px; }
+#cf-ov .cf-mp { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-left: 4px solid #0ea5e9; border-radius: 10px; padding: 10px 12px; margin-top: 20px; }
+#cf-ov .cf-mp span { flex: 1; }
+#cf-ov .cf-mp button { flex: 0 0 auto; margin: 0; width: auto; padding: 8px 12px; font-size: 13px; }
+#cf-ov .cf-erro { color: #f59e0b; }
+#cf-ov .cf-carregando { opacity: .55; pointer-events: none; }
