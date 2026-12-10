@@ -369,7 +369,9 @@ async function _imagemPresente(c, { marca = '', cfg = null } = {}) {
 }
 function _textoPresente(c, { marca = '', linkAgenda = '' } = {}) {
   return `🎁 Um presente pra você, ${c.cliente_nome || ''}!\n\n${c.de_nome ? `${c.de_nome} te deu` : 'Você ganhou'} *1 sessão de ${String(c.servico_nome || '').split(' (')[0]}*${marca ? ` no ${marca}` : ''}.\n\n`
-    + `Pra agendar${linkAgenda ? `: ${linkAgenda}` : ''}\nToque em "Tenho um cupom de desconto" e digite: *${c.codigo}*\n\nVálido até ${_dataBr(c.validade)}.`;
+    + (linkAgenda   // (10/12, Élton) o código vai dentro do link: a agenda aplica o presente sozinha
+      ? `É só tocar no link pra agendar, o presente já vai junto:\n${linkAgenda}${linkAgenda.includes('?') ? '&' : '?'}cupom=${encodeURIComponent(c.codigo)}\n\nSe pedir o código, é: *${c.codigo}*\nVálido até ${_dataBr(c.validade)}.`
+      : `Pra agendar, use o código: *${c.codigo}*\n\nVálido até ${_dataBr(c.validade)}.`);
 }
 async function _compartilhar(blob, c, opts) {
   const file = new File([blob], `cartao-presente-${c.codigo}.jpg`, { type: 'image/jpeg' });
