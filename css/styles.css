@@ -10132,7 +10132,29 @@ button.anu-aviso { width: 100%; margin: 0; border: 0; border-left: 4px solid #f5
 .anu-toda input { width: 20px; height: 20px; flex: none; margin: 0; }
 
 /* === Controle financeiro (Élton, 09/12): modalidades no topo, extrato por dia === */
-#cf-ov .cf-abas .tab-btn { font-size: 12.5px; padding-left: 4px; padding-right: 4px; }
+#cf-ov .cf-abas { display: flex; gap: 4px; margin-bottom: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 4px; }
+#cf-ov .cf-aba { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cf-ov .cf-aba span { font-size: 17px; line-height: 1; }
+#cf-ov .cf-aba.active { background: var(--primary, #7c3aed); color: #fff; }
+#cf-ov .cf-filtros { display: flex; gap: 6px; overflow-x: auto; margin: 12px 0 4px; padding-bottom: 2px; scrollbar-width: none; }
+#cf-ov .cf-filtros::-webkit-scrollbar { display: none; }
+#cf-ov .cf-filtro { flex: 0 0 auto; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+#cf-ov .cf-filtro.active { border-color: var(--primary, #7c3aed); background: var(--primary, #7c3aed); color: #fff; }
+#cf-ov .cf-saldo { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 14px; }
+#cf-ov .cf-saldo > span { flex: 1; }
+#cf-ov .cf-saldo > b { font-variant-numeric: tabular-nums; }
+#cf-ov .cf-saldo-total { float: right; font-variant-numeric: tabular-nums; }
+#cf-ov .cf-saldo-form { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+#cf-ov .cf-saldo-form .rx-linha button { flex: 0 0 auto; margin: 0; padding: 8px 12px; }
+#cf-ov .cf-saldo-mov { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#cf-ov .cf-cofre { flex-direction: column; align-items: stretch; }
+#cf-ov .cf-cofre .cf-saldo, #cf-ov .cf-cofre .cf-saldo-form { border-top: 0; padding-bottom: 0; }
+#cf-ov .cf-recado { display: block; font-size: 12px; color: var(--muted); margin: -2px 0 6px; line-height: 1.35; }
+#cf-ov .cf-intro { font-size: 13.5px; color: var(--muted); line-height: 1.45; margin-bottom: 10px; }
+#cf-ov .cf-atalhos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#cf-ov .cf-atalhos small { width: 100%; color: var(--muted); font-size: 12px; }
+#cf-ov .cf-atalho { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg, transparent); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+#cf-ov .cf-atalho.active { border-color: #4ade80; color: #4ade80; }
 #cf-ov .cf-lista { display: flex; flex-direction: column; gap: 8px; }
 #cf-ov .cf-dia { font-weight: 700; font-size: 13px; color: var(--muted); margin: 16px 2px 8px; }
 #cf-ov .cf-novos { display: flex; gap: 8px; margin: 12px 0; }
@@ -10150,3 +10172,10 @@ button.anu-aviso { width: 100%; margin: 0; border: 0; border-left: 4px solid #f5
 #cf-ov .cf-mp button { flex: 0 0 auto; margin: 0; width: auto; padding: 8px 12px; font-size: 13px; }
 #cf-ov .cf-erro { color: #f59e0b; }
 #cf-ov .cf-carregando { opacity: .55; pointer-events: none; }
+
+/* (10/12) cartões-presente já criados */
+.cp-pres-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.cp-pres-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--border); border-left: 4px solid var(--accent-2); background: var(--card); color: var(--text); font-family: inherit; cursor: pointer; }
+.cp-pres-item b { display: block; font-size: 15px; }
+.cp-pres-item small { color: var(--muted); font-size: 12.5px; }
+.cp-pres-item:disabled { opacity: .6; }

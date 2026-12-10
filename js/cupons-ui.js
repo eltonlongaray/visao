@@ -309,6 +309,8 @@ export async function abrirPresente({ servicos = [], marca = '', linkAgenda = ''
   let existentes = [];
   try { existentes = await _listar(); } catch (e) { showToast(e.message, 'error'); return; }
   const servs = servicos.filter(s => (s.nome || '').trim());
+  const hoje = new Date().toISOString().slice(0, 10);
+  const pres = existentes.filter(c => c.tipo === 'presente').sort((a, b) => String(b.created_at || b.validade || '').localeCompare(String(a.created_at || a.validade || ''))).slice(0, 30);
   const ov = document.createElement('div');
   ov.className = 'modal-overlay'; ov.id = 'cup-pres-ov';
   document.body.appendChild(ov);
@@ -327,8 +329,18 @@ export async function abrirPresente({ servicos = [], marca = '', linkAgenda = ''
       <button class="btn-secondary" id="pr-fechar" type="button">Cancelar</button>
       <button class="btn-primary" id="pr-criar" type="button">Gerar cartão</button>
     </div>
+    ${pres.length ? `<div class="fi-secao-sub" style="margin-top:16px"><b>🎁 Cartões que você já criou</b> — toque pra ver e mandar de novo</div>
+    <div class="cp-pres-lista">${pres.map((c, i) => `<button type="button" class="cp-pres-item" data-pres="${i}">
+      <span><b>${_esc(c.cliente_nome || 'Sem nome')}</b><small>${_esc(String(c.servico_nome || '').split(' (')[0])} · ${c.validade < hoje ? 'venceu' : 'até'} ${_dataBr(c.validade)}</small></span><span>📤</span></button>`).join('')}</div>` : ''}
   </div></div>`;
   ov.querySelector('#pr-fechar').onclick = () => close();
+  // (10/12, Élton) reabrir um cartão já criado pra mandar de novo (antes só dava logo depois de gerar)
+  ov.querySelectorAll('[data-pres]').forEach(b => b.onclick = async () => {
+    const c = pres[+b.dataset.pres]; b.disabled = true;
+    try { _telaPresente(await _imagemPresente(c, { marca, linkAgenda, cfg }), c, { marca, linkAgenda, cfg }); }
+    catch (e) { showToast('Não consegui montar o cartão: ' + (e.message || e), 'error'); }
+    b.disabled = false;
+  });
   ov.querySelector('#pr-criar').onclick = async () => {
     const servico = ov.querySelector('#pr-serv').value, para = ov.querySelector('#pr-para').value.trim();
     const de = ov.querySelector('#pr-de').value.trim(), msg = ov.querySelector('#pr-msg').value.trim(), dias = +ov.querySelector('#pr-dias').value;
