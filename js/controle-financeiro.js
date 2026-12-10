@@ -431,10 +431,16 @@ function _abaTransacoes() {
   const itens = [..._j.itens].sort(_ordem);
   const doTipo = itens.filter(i => _filtro === 'todas' || _modal(i) === _filtro);
   const pend = itens.filter(_pendente).length;
-  const botoes = _form ? _formHtml(_form.tipo, _form.t) : `<div class="cf-novos">
-      <button class="btn-secondary" data-cf-novo="gasto" type="button">＋ Gasto</button>
-      <button class="btn-secondary" data-cf-novo="ganho" type="button">＋ Ganho</button>
-      <button class="btn-secondary" data-cf-novo="transf" type="button">＋ Transferência</button>
+  // (10/12, Élton) Botões retráteis: um "＋ Registrar transação" que abre/fecha os 3
+  const botoes = _form ? _formHtml(_form.tipo, _form.t) : `<div class="cf-registrar">
+      <button class="cf-mais" data-cf-mais type="button" aria-expanded="false">
+        <span>＋ Registrar transação</span><b aria-hidden="true">▾</b>
+      </button>
+      <div class="cf-novos" hidden>
+        <button class="btn-secondary" data-cf-novo="gasto" type="button">🔻 Gasto</button>
+        <button class="btn-secondary" data-cf-novo="ganho" type="button">🔺 Ganho</button>
+        <button class="btn-secondary" data-cf-novo="transf" type="button">🔁 Transferência</button>
+      </div>
     </div>`;
   const vazio = `<div class="ag-vazio">Nenhuma transação ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.</div>`;
   return `${_saldosHtml()}${botoes}
@@ -695,6 +701,14 @@ async function _clique(e) {
     }
     f.querySelectorAll('.cf-atalho').forEach(b => b.classList.toggle('active', b === at));
     (a.v ? f.querySelector('[type="submit"]') : f.valor)?.focus();
+    return;
+  }
+  const mais = e.target.closest('[data-cf-mais]');
+  if (mais) {
+    const lista = mais.nextElementSibling, abrir = lista.hidden;
+    lista.hidden = !abrir;
+    mais.setAttribute('aria-expanded', String(abrir));
+    mais.querySelector('b').textContent = abrir ? '▴' : '▾';
     return;
   }
   const novo = e.target.closest('[data-cf-novo]');
