@@ -271,7 +271,7 @@ async function _abrirRelatorio(slug) {
     const R = await import('./renda.js');
     const c = (await R.lerClientes()).find(k => k.jornada?.auto?.slug === slug);
     if (!c) { showToast('Essa campanha ainda não está ligada a um cliente em Fontes de renda', 'error'); return; }
-    (await import('./cliente-relatorio.js?v=6')).abrirRelatorioSimples(c);
+    (await import('./cliente-relatorio.js?v=7')).abrirRelatorioSimples(c);
   } catch (e) { showToast('Não consegui abrir o relatório', 'error'); }
 }
 

@@ -81,7 +81,6 @@ export async function abrirRelatorioSimples(c) {
   ov.innerHTML = `
     <div class="mt-rel-barra no-print">
       <button class="mt-rel-btn" data-voltar type="button" aria-label="Voltar">←</button>
-      <button class="mt-rel-btn on" data-pdf type="button">📄 Salvar em PDF</button>
     </div>
     <article class="mt-rel-folha rs">
       <header class="rs-cab"><div class="rs-tit">Resultado do anúncio</div>
@@ -98,9 +97,29 @@ export async function abrirRelatorioSimples(c) {
       ${r.lista.length ? `<h3 class="rs-h">Quem veio pelo anúncio</h3>
       <table class="rs-tab">${r.lista.map(x => `<tr><td><b>${_esc(x.nome)}</b><small>${_esc(x.servico)}</small></td><td class="rs-v">${_brl(x.contratado)}</td><td class="rs-st">${status(x)}</td></tr>`).join('')}</table>` : ''}
       <footer class="rel-rodape">Feito com 💛 no Falcon</footer>
-    </article>`;
+    </article>
+    <div class="mt-rel-compartilhar no-print"><button class="mt-rel-zap" data-zap type="button">📤 Enviar o PDF no WhatsApp</button>
+      <small>Abre o compartilhar do celular com o arquivo</small></div>`;
   ov.querySelector('[data-voltar]').onclick = () => history.back();
-  ov.querySelector('[data-pdf]').onclick = () => window.print();
+  // (10/12) igual ao relatório da Larissa: PDF de verdade (folha-pdf.js) e o compartilhar do celular (window.print não funciona no app)
+  const { folhaParaPdf, enviarPdf, nomePdf } = await import('./folha-pdf.js?v=3');
+  const arqNome = nomePdf('resultado-anuncio', c.nome);
+  const texto = `${nome ? nome + ', o' : 'O'}lha o resultado do anúncio até agora 💜`;
+  let pdf = null;
+  const montando = new Promise(ok => setTimeout(ok, 150)).then(() => folhaParaPdf(ov.querySelector('.mt-rel-folha'))).then(b => (pdf = b));
+  montando.catch(() => {});
+  const bZap = ov.querySelector('[data-zap]'), rotulo = bZap.textContent;
+  bZap.onclick = async () => {
+    try { navigator.clipboard?.writeText(texto).catch(() => {}); } catch { /* sem área de transferência */ }
+    if (!pdf) {
+      bZap.disabled = true; bZap.textContent = '⏳ Preparando o PDF…';
+      try { await montando; } catch (e) { bZap.disabled = false; bZap.textContent = rotulo; return showToast(e.message || 'Não consegui montar o PDF', 'error'); }
+      bZap.disabled = false;
+    }
+    const res = await enviarPdf(pdf, arqNome, texto);
+    bZap.textContent = res === 'sem-gesto' ? '📤 PDF pronto! Toca pra enviar' : rotulo;
+    if (res === 'baixado') showToast('PDF salvo no celular. Anexa no WhatsApp da cliente.', 'success');
+  };
 }
 
 // === BLOCO 2: FOLHA ===
