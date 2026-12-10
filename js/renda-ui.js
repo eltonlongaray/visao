@@ -232,7 +232,7 @@ function desenharClientes(ov, fonteId) {
   corpo.querySelector('[data-agenda]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda({ modo: 'clientes', titulo: `📅 ${f.nome} · Agenda`, fonteId: f.id, padrao: false }));
   corpo.querySelectorAll('[data-cli]').forEach(b => b.onclick = () => {
     const c = _clientes.find(x => x.id === b.dataset.cli);
-    if (c?.jornada) abrirProposta(c, fonteId); else editarCliente(b.dataset.cli, fonteId);
+    if (c?.jornada) _menuCliente(c, fonteId); else editarCliente(b.dataset.cli, fonteId);
   });
 }
 
@@ -240,8 +240,35 @@ function desenharClientes(ov, fonteId) {
 // Pagou: o que está no cliente ou, com proposta, a soma das fases (trabalho + anúncio)
 const _pagoDe = c => c.valor_pago != null ? Number(c.valor_pago) || 0 : (c.jornada?.fases || []).reduce((s, f) => s + (Number(f.pago) || 0) + (Number(f.anuncio) || 0), 0);
 const _faseDe = c => (c.jornada?.fases || []).find(f => f.st === 'agora')?.nome || c.fase || '';
+// (10/12, Élton) tocar no cliente abre um menu em vez de cair direto no relatório
+function _menuCliente(c, fonteId) {
+  const temAnuncio = !!c.jornada?.auto?.slug;
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay';
+  ov.innerHTML = `<div class="modal rd-menu-cli"><div class="modal-title">${_esc(c.nome || 'Cliente')}</div>
+    <div class="rd-menu-lista">
+      <button class="fr-hubcard" data-op="camp" type="button"><span class="fr-hub-ic">📣</span><span class="fr-hub-tx"><b>Campanha</b><small>O anúncio dela: gasto, cliques, quem marcou</small></span></button>
+      ${temAnuncio ? `<button class="fr-hubcard" data-op="res" type="button"><span class="fr-hub-ic">🎯</span><span class="fr-hub-tx"><b>Resultado do anúncio</b><small>Folha simples pra mandar pra ela no WhatsApp</small></span></button>` : ''}
+      <button class="fr-hubcard" data-op="rel" type="button"><span class="fr-hub-ic">📄</span><span class="fr-hub-tx"><b>Relatório completo</b><small>Fases, resultados, melhorias e bônus</small></span></button>
+      <button class="fr-hubcard" data-op="dados" type="button"><span class="fr-hub-ic">👤</span><span class="fr-hub-tx"><b>Dados</b><small>Nome, WhatsApp, pagamentos e anotações</small></span></button>
+    </div>
+    <div class="modal-actions"><button class="btn-secondary" data-op="fechar" type="button">Fechar</button></div></div>`;
+  document.body.appendChild(ov);
+  const fechar = trapModalBack(() => ov.remove());
+  ov.addEventListener('click', async e => {
+    if (e.target === ov) return fechar();
+    const op = e.target.closest('[data-op]')?.dataset.op; if (!op) return;
+    fechar();
+    // espera o "voltar" do menu terminar antes de abrir a próxima tela (senão ela fecha junto)
+    await new Promise(ok => setTimeout(ok, 120));
+    if (op === 'camp') (await import('./anuncios.js')).abrirCampanhasDoCliente(c);
+    else if (op === 'res') (await import('./cliente-relatorio.js?v=9')).abrirRelatorioSimples(c);
+    else if (op === 'rel') abrirProposta(c, fonteId);
+    else if (op === 'dados') editarCliente(c.id, fonteId);
+  });
+}
 async function abrirProposta(c, fonteId) {
-  const CR = await import('./cliente-relatorio.js?v=8');
+  const CR = await import('./cliente-relatorio.js?v=9');
   CR.abrirFichaCliente(c, { aoEditarDados: () => editarCliente(c.id, fonteId), aoMudar: _repintar });
 }
 

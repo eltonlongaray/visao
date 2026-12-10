@@ -7339,6 +7339,9 @@ body.sem-rolagem { overflow: hidden; }
 .fr-corpo { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-height: 100dvh; }
 /* Hub: cards Listas / Agenda Online / Rifa Solidária */
 .fr-hub { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; }
+.rd-menu-lista { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 10px; }
+.rd-menu-cli .fr-hubcard { padding: 12px; }
+.rd-menu-cli .fr-hub-ic { width: 44px; height: 44px; font-size: 24px; }
 .fr-hubcard { display: flex; align-items: center; gap: 14px; text-align: left; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; cursor: pointer; transition: border-color .15s, transform .1s; }
 .fr-hubcard:active { transform: scale(.99); }
 .fr-hubcard:hover { border-color: var(--accent-2); }

@@ -120,6 +120,18 @@ export async function abrirCampanhasDoNegocio(fonte) {
   await _carregar();
 }
 
+// (10/12, Élton) 📣 a campanha de UM cliente (abre pelo menu do cliente em Fontes de renda). Cada cliente tem a sua:
+// se só tem uma, já abre ela; se tem mais, mostra a lista só dele.
+export async function abrirCampanhasDoCliente(c) {
+  if (!c?.id || document.getElementById('anu-ls')) return;
+  _d = null; _teve = false; _periodo = 'mes'; _fonte = null; _grupo = 'ment'; _rede = ''; _dono = `c:${c.id}`;
+  _ls = _tela('anu-ls', `📣 Campanha · ${_esc(c.nome || '')}`, () => { _ls = null; _dono = ''; });
+  _ls.querySelector('.ag-scroll').addEventListener('click', _clique);
+  await _carregar();
+  const dele = (_d?.campanhas || []).filter(x => !x.agencia && x.dono?.cliente_id === c.id);
+  if (dele.length === 1) _abrirCampanha(dele[0]);
+}
+
 function _abrirLista(grupo) {
   _grupo = grupo; _rede = ''; _dono = '';
   _ls = _tela('anu-ls', `${GRUPOS[grupo].ic} ${GRUPOS[grupo].nome}`, () => { _ls = null; });
@@ -271,7 +283,7 @@ async function _abrirRelatorio(slug) {
     const R = await import('./renda.js');
     const c = (await R.lerClientes()).find(k => k.jornada?.auto?.slug === slug);
     if (!c) { showToast('Essa campanha ainda não está ligada a um cliente em Fontes de renda', 'error'); return; }
-    (await import('./cliente-relatorio.js?v=8')).abrirRelatorioSimples(c);
+    (await import('./cliente-relatorio.js?v=9')).abrirRelatorioSimples(c);
   } catch (e) { showToast('Não consegui abrir o relatório', 'error'); }
 }
 
