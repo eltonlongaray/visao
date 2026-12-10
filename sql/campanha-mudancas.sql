@@ -111,7 +111,20 @@ begin
              and a.created_at between t.criado_em - interval '3 minutes' and t.criado_em + interval '3 minutes'
             where t.slug = p_slug and t.ordem = 90 and t.criado_em >= p_de and t.criado_em < v_ate + 1
             order by a.id) w
-      group by o) z), '[]'::json));
+      group by o) z), '[]'::json),
+    -- (10/12) quem o anúncio trouxe, uma linha por cliente: o que marcou, quanto já pagou (a observação do Resultado)
+    'lista', coalesce((select json_agg(y order by y.marcou) from (
+      select distinct on (a.id) lower(coalesce(t.origem, 'direto')) as origem, split_part(a.cliente_nome, ' ', 1) as nome,
+             split_part(split_part(coalesce(a.servico, ''), ' – ', 1), ' (', 1) as servico, a.created_at::date as marcou,
+             coalesce(a.preco, 0) as contratado,
+             (select coalesce(sum(v.valor), 0) from vendas v where v.owner_id = v_owner and (v.agendamento_id = a.id
+                or (coalesce(v.cliente_digitos, '') <> '' and right(v.cliente_digitos, 11) = right(regexp_replace(coalesce(a.cliente_contato, ''), '\D', '', 'g'), 11)
+                    and v.data >= a.created_at::date))) as pago
+      from triagem_passos t
+      join agendamentos a on a.owner_id = v_owner and a.status <> 'cancelado'
+       and a.created_at between t.criado_em - interval '3 minutes' and t.criado_em + interval '3 minutes'
+      where t.slug = p_slug and t.ordem = 90 and t.criado_em >= p_de and t.criado_em < v_ate + 1
+      order by a.id) y), '[]'::json));
 end;
 $$;
 

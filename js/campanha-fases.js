@@ -30,7 +30,7 @@ async function _resumo(slug, de, ate, origem) {
   const semContagem = de < INICIO_CONTAGEM, antesDaContagem = (ate || _hoje()) < INICIO_CONTAGEM;
   return { de, ate, g: { imp: +g.impressoes || 0, cli: +g.cliques || 0, custo: +g.custo || 0, ate: g.ate },
     entraram: semContagem ? Math.max(daCamp.entraram, +g.cliques || 0) : daCamp.entraram,
-    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, pagaram: +vd.pagaram || 0, recebido: +vd.recebido || 0, clientes: +vd.clientes || 0, contratado: +vd.contratado || 0, fora, semContagem, antesDaContagem, leitura };
+    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, pagaram: +vd.pagaram || 0, recebido: +vd.recebido || 0, clientes: +vd.clientes || 0, contratado: +vd.contratado || 0, lista: (data.lista || []).filter(x => x.origem === origem), fora, semContagem, antesDaContagem, leitura };
 }
 
 // === BLOCO 2: TRADUÇÃO PRA LEIGO ===
@@ -45,17 +45,20 @@ function _leitura(r) {
   return `${_pl(r.agenda, 'pessoa abriu', 'pessoas abriram')} a agenda mas ninguém marcou. Pode ser que os horários livres não sirvam, ou bateu dúvida na hora de marcar.`;
 }
 function _linhaPasso(ic, num, txt) { return `<div class="cf-passo"><span class="cf-ic">${ic}</span><b>${num}</b><span>${txt}</span></div>`; }
-// (10/12, Élton) RESULTADO pra mandar pra profissional: clientes novas, quanto investiu e quanto voltou
+// (10/12, Élton) RESULTADO pra mandar pra profissional. O que importa é o que o anúncio TROUXE (agendado já conta,
+// pago ou não) — bem grande. Quanto cada cliente já pagou e o que falta fica numa observação pequena embaixo.
 function _resultadoHtml(r) {
-  if (!r.clientes && !r.recebido) return '';
-  const fechado = Math.max(r.contratado, r.recebido), falta = Math.max(0, fechado - r.recebido);
+  if (!r.clientes) return '';
+  const total = Math.max(r.contratado, r.recebido);
+  const obs = c => { const falta = Math.max(0, +c.contratado - +c.pago);
+    return `<li><b>${_esc(c.nome)}</b> · ${_esc(c.servico)} · ${+c.pago && !falta ? `pagou ${_brl(c.pago)} ✓` : +c.pago ? `pagou ${_brl(c.pago)}, faltam ${_brl(falta)}` : `${_brl(c.contratado)}, paga no dia do atendimento`}</li>`; };
   return `<div class="cf-result">
-    <div class="cf-result-t">🎯 Resultado</div>
-    <div class="cf-result-n"><div><b>${r.clientes}</b><small>${r.clientes === 1 ? 'cliente nova marcou' : 'clientes novas marcaram'} pelo anúncio</small></div>
-      <div><b>${r.g.ate ? _brl(r.g.custo) : '…'}</b><small>investidos no anúncio</small></div>
-      <div><b>${_brl(fechado)}</b><small>em atendimentos fechados</small></div></div>
-    <div class="cf-result-l">💵 ${_brl(r.recebido)} já recebidos${falta ? ` · ${_brl(falta)} a receber (pacote ou sessão ainda por vir)` : ''}</div>
-    ${r.g.custo && fechado ? `<div class="cf-result-l">📈 Cada R$ 1 de anúncio virou <b>${_brl(fechado / r.g.custo)}</b> em atendimentos.</div>` : ''}
+    <div class="cf-result-t">🎯 O que o anúncio te trouxe</div>
+    <div class="cf-result-big">${_brl(total)}</div>
+    <div class="cf-result-sub">em atendimentos agendados por ${_pl(r.clientes, 'cliente nova', 'clientes novas')}</div>
+    <div class="cf-result-n"><div><b>${r.g.ate ? _brl(r.g.custo) : '…'}</b><small>investidos no anúncio</small></div>
+      ${r.g.custo ? `<div><b>${_brl(total / r.g.custo)}</b><small>voltaram pra cada R$ 1 investido</small></div>` : ''}</div>
+    ${r.lista.length ? `<div class="cf-result-obs">Obs.: ${_brl(r.recebido)} já pagos${total > r.recebido ? `, ${_brl(total - r.recebido)} ainda a pagar` : ''}.<ul>${r.lista.map(obs).join('')}</ul></div>` : ''}
   </div>`;
 }
 function _resumoHtml(r) {

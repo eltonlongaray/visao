@@ -9023,9 +9023,13 @@ body.rota-publica .bottom-nav { display: none !important; }
 /* (10/12) 🎯 Resultado da campanha (pra mandar pra profissional) */
 .cf-result { background: var(--card-2, var(--card)); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
 .cf-result-t { font-weight: 800; font-size: 15px; }
-.cf-result-n { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cf-result-big { font-size: 40px; font-weight: 900; line-height: 1; color: var(--accent-2, var(--accent)); }
+.cf-result-sub { font-size: 15px; font-weight: 700; margin-top: -2px; }
+.cf-result-n { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.cf-result-obs { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.cf-result-obs ul { margin: 3px 0 0; padding-left: 16px; }
 .cf-result-n > div { display: flex; flex-direction: column; gap: 2px; }
-.cf-result-n b { font-size: 19px; font-weight: 800; }
+.cf-result-n b { font-size: 22px; font-weight: 800; }
 .cf-result-n small { font-size: 11.5px; color: var(--muted); line-height: 1.25; }
 .cf-result-l { font-size: 13.5px; line-height: 1.4; }
 .cf-leitura { font-size: 14px; line-height: 1.45; background: var(--card-2, var(--card)); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
