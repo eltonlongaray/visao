@@ -30,7 +30,7 @@ async function iniciar() {
   // === BLOCO 2: PÁGINA ===
   const link = `/agenda-online/${encodeURIComponent(p.slug)}?cupom=${encodeURIComponent(p.codigo)}`;
   app.innerHTML = `
-    <h1 class="pp-tit">🎁 Um presente pra você${p.para ? ', ' + _esc(String(p.para).split(' ')[0]) : ''}!</h1>
+    <h1 class="pp-tit">🎁 Parabéns! Você acaba de ganhar um cartão presente</h1>
     <p class="pp-sub">${p.de ? `<b>${_esc(p.de)}</b> te deu` : 'Você ganhou'} <b>1 sessão de ${_esc(servico)}</b>${negocio ? ` no ${_esc(negocio)}` : ''}.</p>
     <canvas class="pp-img" aria-label="Cartão presente"></canvas>
     <a class="pp-btn" href="${link}">🎁 Agendar meu presente</a>

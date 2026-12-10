@@ -367,10 +367,11 @@ async function _imagemPresente(c, { marca = '', cfg = null } = {}) {
   const logoUrl = cfg ? await logoUrlDe(cfg) : null;
   return desenharCartao(c, { marca: cfg?.ficha_cfg?.marca || {}, nomeNegocio: cfg ? nomeNegocioDe(cfg) : marca, logoUrl });
 }
-function _textoPresente(c, { marca = '', linkAgenda = '' } = {}) {
-  return `🎁 Um presente pra você, ${c.cliente_nome || ''}!\n\n${c.de_nome ? `${c.de_nome} te deu` : 'Você ganhou'} *1 sessão de ${String(c.servico_nome || '').split(' (')[0]}*${marca ? ` no ${marca}` : ''}.\n\n`
-    + (linkAgenda   // (10/12, Élton) link da página do presente (presente.html): quem ganhou vê o cartão e agenda com o presente aplicado
-      ? `É só tocar no link pra agendar, o presente já vai junto:\n${location.origin}/presente/${encodeURIComponent(String(c.codigo).replace(/^PRESENTE-/i, ''))}\n\nSe pedir o código, é: *${c.codigo}*\nVálido até ${_dataBr(c.validade)}.`
+function _textoPresente(c, { linkAgenda = '' } = {}) {
+  // (10/12, Élton) mensagem PADRÃO, sem nome: a profissional manda pra quem deu, e quem deu encaminha pra quem ganhou
+  return `🎁 Parabéns! Você acaba de ganhar um cartão presente.\n\n`
+    + (linkAgenda
+      ? `É só tocar no link pra ver o seu cartão e agendar:\n${location.origin}/presente/${encodeURIComponent(String(c.codigo).replace(/^PRESENTE-/i, ''))}\n\nVálido até ${_dataBr(c.validade)}.`
       : `Pra agendar, use o código: *${c.codigo}*\n\nVálido até ${_dataBr(c.validade)}.`);
 }
 async function _compartilhar(blob, c, opts) {
