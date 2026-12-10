@@ -247,7 +247,7 @@ function _menuCliente(c, fonteId) {
   ov.className = 'modal-overlay';
   ov.innerHTML = `<div class="modal rd-menu-cli"><div class="modal-title">${_esc(c.nome || 'Cliente')}</div>
     <div class="rd-menu-lista">
-      <button class="fr-hubcard" data-op="camp" type="button"><span class="fr-hub-ic">📣</span><span class="fr-hub-tx"><b>Campanha</b><small>O anúncio dela: gasto, cliques, quem marcou</small></span></button>
+      <button class="fr-hubcard" data-op="camp" type="button"><span class="fr-hub-ic">📣</span><span class="fr-hub-tx"><b>Campanhas</b><small>Uma por canal: Google, Instagram, Facebook…</small></span></button>
       ${temAnuncio ? `<button class="fr-hubcard" data-op="res" type="button"><span class="fr-hub-ic">🎯</span><span class="fr-hub-tx"><b>Resultado do anúncio</b><small>Folha simples pra mandar pra ela no WhatsApp</small></span></button>` : ''}
       <button class="fr-hubcard" data-op="rel" type="button"><span class="fr-hub-ic">📄</span><span class="fr-hub-tx"><b>Relatório completo</b><small>Fases, resultados, melhorias e bônus</small></span></button>
       <button class="fr-hubcard" data-op="dados" type="button"><span class="fr-hub-ic">👤</span><span class="fr-hub-tx"><b>Dados</b><small>Nome, WhatsApp, pagamentos e anotações</small></span></button>

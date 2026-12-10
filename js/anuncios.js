@@ -121,11 +121,11 @@ export async function abrirCampanhasDoNegocio(fonte) {
 }
 
 // (10/12, Élton) 📣 a campanha de UM cliente (abre pelo menu do cliente em Fontes de renda). Cada cliente tem a sua:
-// se só tem uma, já abre ela; se tem mais, mostra a lista só dele.
+// uma por canal (Google, Instagram, Facebook…): se só tem uma, já abre ela; se tem mais, mostra a lista só dele com o filtro de canal.
 export async function abrirCampanhasDoCliente(c) {
   if (!c?.id || document.getElementById('anu-ls')) return;
   _d = null; _teve = false; _periodo = 'mes'; _fonte = null; _grupo = 'ment'; _rede = ''; _dono = `c:${c.id}`;
-  _ls = _tela('anu-ls', `📣 Campanha · ${_esc(c.nome || '')}`, () => { _ls = null; _dono = ''; });
+  _ls = _tela('anu-ls', `📣 Campanhas · ${_esc(c.nome || '')}`, () => { _ls = null; _dono = ''; });
   _ls.querySelector('.ag-scroll').addEventListener('click', _clique);
   await _carregar();
   const dele = (_d?.campanhas || []).filter(x => !x.agencia && x.dono?.cliente_id === c.id);
