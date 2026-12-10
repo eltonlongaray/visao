@@ -212,7 +212,7 @@ function ofertas() {
   // (10/12) botões do WhatsApp dão uma balançadinha quando aparecem na tela (1x cada)
   if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('balanca'); io.unobserve(e.target); } }), { threshold: .9 });
-    app.querySelectorAll('.of-wpp, .of-wpp-btn').forEach(b => io.observe(b));
+    app.querySelectorAll('.of-wpp, .of-wpp-btn, .of-agendar').forEach(b => io.observe(b));
   }
   // landing direta: "Agendar" vai pra agenda com o serviço (nome e WhatsApp a agenda pede)
   app.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => {
