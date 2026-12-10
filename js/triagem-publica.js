@@ -209,10 +209,10 @@ function ofertas() {
     <p class="rodape">${esc(M.profissional.negocio)} · ${esc(M.profissional.endereco || '')}</p></section>`;
   document.body.classList.toggle('landing', !!O.direto);   // página larga no computador
   if (O.direto) medirLeitura();
-  // (10/12) botões do WhatsApp dão uma balançadinha quando aparecem na tela (1x cada)
+  // (10/12) balançadinha: veio de busca reconhecida → só o Agendar do card buscado; senão todos os Agendar. + botão do WhatsApp quando aparecem na tela (1x cada)
   if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('balanca'); io.unobserve(e.target); } }), { threshold: .9 });
-    app.querySelectorAll('.of-wpp, .of-wpp-btn, .of-agendar').forEach(b => io.observe(b));
+    app.querySelectorAll(alvoD ? '.of-wpp-btn, .of-destaque .of-agendar' : '.of-wpp-btn, .of-agendar').forEach(b => io.observe(b));
   }
   // landing direta: "Agendar" vai pra agenda com o serviço (nome e WhatsApp a agenda pede)
   app.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => {
