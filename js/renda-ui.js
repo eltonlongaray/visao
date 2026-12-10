@@ -217,7 +217,6 @@ function desenharClientes(ov, fonteId) {
         <div><small>A receber</small><b>${R.reais(aReceber) || 'R$ 0,00'}</b></div>
       </div>
       ${_servicosDa(f).length ? `<button class="rd-agenda" data-agenda type="button"><span>📅 Marcaram pela Agenda</span><small>${_esc(_servicosDa(f).map(x => x.nome).join(', '))}</small><b>›</b></button>` : ''}
-      <button class="rd-agenda" data-camp-neg type="button"><span>📣 Campanhas</span><small>Os anúncios desse negócio</small><b>›</b></button>
       <button class="rd-novo" data-novo type="button">＋ Novo cliente</button>
       ${lista.length ? lista.map(c => `
       <button class="rd-cli" data-cli="${c.id}" type="button">
@@ -228,7 +227,7 @@ function desenharClientes(ov, fonteId) {
     </div>`;
   corpo.querySelector('[data-voltar]').onclick = () => history.back();
   corpo.querySelector('[data-novo]').onclick = () => editarCliente(null, fonteId);
-  corpo.querySelector('[data-camp-neg]').onclick = async () => (await import('./anuncios.js')).abrirCampanhasDoNegocio(f);
+  // (10/12, Élton) campanha não fica mais solta no negócio: cada cliente tem a sua (toca na cliente → 📣 Campanhas)
   corpo.querySelector('[data-agenda]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda({ modo: 'clientes', titulo: `📅 ${f.nome} · Agenda`, fonteId: f.id, padrao: false }));
   corpo.querySelectorAll('[data-cli]').forEach(b => b.onclick = () => {
     const c = _clientes.find(x => x.id === b.dataset.cli);
