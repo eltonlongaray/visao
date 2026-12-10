@@ -61,6 +61,8 @@ function _resultadoHtml(r) {
     ${r.lista.length ? `<div class="cf-result-obs">Obs.: ${_brl(r.recebido)} já pagos${total > r.recebido ? `, ${_brl(total - r.recebido)} ainda a pagar` : ''}.<ul>${r.lista.map(obs).join('')}</ul></div>` : ''}
   </div>`;
 }
+// (10/12) números do resultado (desde o início) pro relatório simples em PDF
+export async function resultadoDados(slug, origem = 'google') { return _resumo(slug, _menos(_hoje(), 364), null, origem); }
 // (10/12) o mesmo Resultado pra ir no relatório em PDF (desde o início da campanha)
 export async function resultadoHtml(slug, origem = 'google') {
   try { return _resultadoHtml(await _resumo(slug, _menos(_hoje(), 364), null, origem)); } catch { return ''; }

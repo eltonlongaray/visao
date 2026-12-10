@@ -60,6 +60,49 @@ export function textoResumoCliente(c) {
   return l.filter((x, i, a) => !(x === '' && a[i - 1] === '')).join('\n').trim();
 }
 
+// === BLOCO 2A: RELATÓRIO SIMPLES DO ANÚNCIO (10/12, Élton) ===
+// Uma folha só, pra profissional entender de primeira: quanto o anúncio trouxe (grande), quanto
+// investiu, quanto voltou por real e quem veio. Nada de funil, gráfico ou termos. Botão 📄 PDF.
+export async function abrirRelatorioSimples(c) {
+  const slug = c?.jornada?.auto?.slug; if (!slug) return;
+  const ov = document.createElement('div');
+  ov.className = 'mt-rel-ov';
+  document.body.appendChild(ov);
+  document.body.classList.add('mt-rel-aberto');
+  trapModalBack(() => { ov.remove(); document.body.classList.remove('mt-rel-aberto'); });
+  ov.innerHTML = '<article class="mt-rel-folha rs"><div class="rs-carregando">Montando o relatório…</div></article>';
+  let r;
+  try { r = await (await import('./campanha-fases.js?v=20261210d')).resultadoDados(slug, String(c.jornada.auto.origem || 'google').toLowerCase()); }
+  catch { ov.querySelector('.rs-carregando').textContent = 'Não consegui buscar os números agora.'; return; }
+  const nome = _esc((c.nome || '').split(' ')[0]);
+  const total = Math.max(r.contratado, r.recebido), inv = r.g.custo || 0;
+  const status = x => { const falta = Math.max(0, +x.contratado - +x.pago);
+    return +x.pago && !falta ? '<span class="rs-ok">pago ✓</span>' : +x.pago ? `pagou ${_brl(x.pago)} · falta ${_brl(falta)}` : 'paga no dia'; };
+  ov.innerHTML = `
+    <div class="mt-rel-barra no-print">
+      <button class="mt-rel-btn" data-voltar type="button" aria-label="Voltar">←</button>
+      <button class="mt-rel-btn on" data-pdf type="button">📄 Salvar em PDF</button>
+    </div>
+    <article class="mt-rel-folha rs">
+      <header class="rs-cab"><div class="rs-tit">Resultado do anúncio</div>
+        <div class="rs-sub">${nome ? `${nome} · ` : ''}${new Date().toLocaleDateString('pt-BR')}</div></header>
+      <section class="rs-destaque">
+        <div class="rs-rot">O anúncio te trouxe</div>
+        <div class="rs-big">${_brl(total)}</div>
+        <div class="rs-big-sub">em atendimentos agendados por <b>${r.clientes} ${r.clientes === 1 ? 'cliente nova' : 'clientes novas'}</b></div>
+      </section>
+      <div class="rs-dois">
+        <div><b>${_brl(inv)}</b><span>investidos no anúncio</span></div>
+        <div><b>${inv ? 'R$ ' + (total / inv).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</b><span>de volta pra cada R$ 1 investido</span></div>
+      </div>
+      ${r.lista.length ? `<h3 class="rs-h">Quem veio pelo anúncio</h3>
+      <table class="rs-tab">${r.lista.map(x => `<tr><td><b>${_esc(x.nome)}</b><small>${_esc(x.servico)}</small></td><td class="rs-v">${_brl(x.contratado)}</td><td class="rs-st">${status(x)}</td></tr>`).join('')}</table>` : ''}
+      <footer class="rel-rodape">Feito com 💛 no Falcon</footer>
+    </article>`;
+  ov.querySelector('[data-voltar]').onclick = () => history.back();
+  ov.querySelector('[data-pdf]').onclick = () => window.print();
+}
+
 // === BLOCO 2: FOLHA ===
 // opts.aoEditarDados(): abre o editor antigo (nome, WhatsApp, pagamentos, anotações)
 export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
@@ -133,9 +176,9 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
         <footer class="rel-rodape">Feito com 💛 no Falcon</footer>
       </article>`;
     const _rr = ov.querySelector('#rel-resultado');   // (10/12) 🎯 o que o anúncio trouxe, grande, no começo do PDF
-    if (_rr) import('./campanha-fases.js?v=20261210c').then(async m => { _rr.innerHTML = await m.resultadoHtml(c.jornada.auto.slug, String(c.jornada.auto.origem || 'google').toLowerCase()); }).catch(() => {});
+    if (_rr) import('./campanha-fases.js?v=20261210d').then(async m => { _rr.innerHTML = await m.resultadoHtml(c.jornada.auto.slug, String(c.jornada.auto.origem || 'google').toLowerCase()); }).catch(() => {});
     const _cf = ov.querySelector('#rel-camp-fases');   // (04/12) campanha em palavras simples + o que mudou
-    if (_cf) import('./campanha-fases.js?v=20261210c').then(m => m.desenharCampanha(_cf, c.jornada.auto.slug, { origem: String(c.jornada.auto.origem || 'google').toLowerCase() })).catch(() => {});
+    if (_cf) import('./campanha-fases.js?v=20261210d').then(m => m.desenharCampanha(_cf, c.jornada.auto.slug, { origem: String(c.jornada.auto.origem || 'google').toLowerCase() })).catch(() => {});
     ov.querySelector('[data-voltar]').onclick = () => history.back();
     ov.querySelector('[data-pdf]').onclick = () => window.print();
     ov.querySelector('[data-dados]').onclick = () => aoEditarDados?.();

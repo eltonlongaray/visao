@@ -260,7 +260,7 @@ function _abrirCampanha(x) {
     if (x.provedor === 'google' && !x.agencia && /^\d+$/.test(x.conta_id)) import('./campanha-textos.js?v=1').then(m => m.desenharTextos(alvo.querySelector('#anu-textos'), x, _chamar)).catch(() => {});
     // (06/12) o mentor vê aqui o que antes só aparecia na conta do mentorado
     if (slug && !x.agencia) import('./campanha-mentor.js?v=1').then(m => m.desenharMentor(alvo.querySelector('#anu-mentor'), { slug, campanha: x.nome })).catch(() => {});
-    if (slug) import('./campanha-fases.js?v=20261210c').then(m => m.desenharCampanha(alvo.querySelector('#anu-fases'), slug, { titulo: '🧭 Do anúncio até quem pagou', relatorio: x.agencia ? null : () => _abrirRelatorio(slug) })).catch(() => {});
+    if (slug) import('./campanha-fases.js?v=20261210d').then(m => m.desenharCampanha(alvo.querySelector('#anu-fases'), slug, { titulo: '🧭 Do anúncio até quem pagou', relatorio: x.agencia ? null : () => _abrirRelatorio(slug) })).catch(() => {});
   };
   pintar();
 }
@@ -271,7 +271,7 @@ async function _abrirRelatorio(slug) {
     const R = await import('./renda.js');
     const c = (await R.lerClientes()).find(k => k.jornada?.auto?.slug === slug);
     if (!c) { showToast('Essa campanha ainda não está ligada a um cliente em Fontes de renda', 'error'); return; }
-    (await import('./cliente-relatorio.js?v=5')).abrirFichaCliente(c);
+    (await import('./cliente-relatorio.js?v=6')).abrirRelatorioSimples(c);
   } catch (e) { showToast('Não consegui abrir o relatório', 'error'); }
 }
 

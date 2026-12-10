@@ -429,7 +429,7 @@ export async function abrirCampanhas({ clientes = [], slug = '' } = {}) {
   const close = trapModalBack(() => ov.remove());
   ov.addEventListener('click', e => { if (e.target === ov) close(); });
   ov.querySelector('#camp-ok').onclick = () => close();
-  if (slug) import('./campanha-fases.js?v=20261210c').then(m => m.desenharCampanha(ov.querySelector('#camp-simples'), slug)).catch(() => {});
+  if (slug) import('./campanha-fases.js?v=20261210d').then(m => m.desenharCampanha(ov.querySelector('#camp-simples'), slug)).catch(() => {});
   const _det = ov.querySelector('#camp-tri-det');
   _det.addEventListener('toggle', () => { if (_det.open && !_det.dataset.ok) { _det.dataset.ok = '1'; _funilTriagem(ov.querySelector('#camp-tri-funil')); } });
   ov.querySelector('#camp-planilha')?.addEventListener('click', e => _planilhaTriagem(clientes, e.currentTarget));
