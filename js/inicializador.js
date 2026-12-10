@@ -8,6 +8,7 @@
 // ═══════════════════════════════════════════════════════════════
 import { auth, onAuthStateChanged, onPasswordRecovery } from './autenticacao.js';
 import { showSetPasswordModal } from './recuperar-senha.js';
+import './olho-senha.js';
 import { registerRoute, registerPrefixRoute, navigate, forceRender } from './roteador.js';
 import { renderAgendaPublica } from './agenda-publica.js';
 import { sincronizarCompromissos } from './agenda.js';
