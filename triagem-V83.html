@@ -139,6 +139,12 @@ body.landing .wrap,body.landing .topo{max-width:64rem}
 .of-passos li b::before{content:counter(p) ". ";color:var(--cor)}.of-passos li span{color:var(--cinza,#6b6378);line-height:1.45;font-size:.95rem}
 .of-depos{display:grid;gap:.8rem;align-items:start}@media(min-width:760px){.of-depos{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}.of-depos .depo-print,.of-depos .depo{margin:0}
 .of-topo{margin-top:1.4rem}
+.of-wpp{background:#25D366;border:none;color:#fff;font-weight:800;font-size:.92rem;cursor:pointer;padding:.55rem 1rem;border-radius:999px;align-self:flex-start;margin-top:.5rem}
+.of-wpp-btn{background:#25D366!important}
+@keyframes balanca{0%,100%{transform:rotate(0)}20%{transform:rotate(-4deg)}40%{transform:rotate(4deg)}60%{transform:rotate(-2deg)}80%{transform:rotate(2deg)}}.balanca{animation:balanca .7s ease-in-out .15s 1}
+.of-destaque{border-left-width:6px;box-shadow:0 0 0 2px var(--cor-clara)}.of-selo{align-self:flex-start;background:var(--cor);color:#fff;font-weight:800;font-size:.78rem;padding:.2rem .6rem;border-radius:999px;margin-bottom:.2rem}
+.of-duvida{margin-top:1.2rem;background:var(--cor-clara);border-left:4px solid var(--cor);border-radius:14px;padding:1rem;display:flex;flex-direction:column;gap:.35rem}.of-duvida b{font-size:1.05rem;color:var(--tinta)}.of-duvida span{line-height:1.45;color:var(--tinta)}.of-wpp-btn{align-self:flex-start;margin-top:.4rem;padding:.7rem 1.2rem}
+
 [hidden]{display:none!important}   /* (30/11) o display do .btn vencia o hidden: o Continuar não sumia */
 .of-ajuda{display:block;width:100%;margin:.9rem 0 .4rem;text-align:center;font-weight:700}
 .escolha .op.trat .marca-op{margin:.15rem .2rem 0 0;order:-1}
@@ -156,6 +162,6 @@ body.landing .wrap,body.landing .topo{max-width:64rem}
 <body>
 <header class="topo"><div class="marca" id="marca"></div><div class="barra"><i id="barra"></i></div></header>
 <main class="wrap" id="app" aria-live="polite"><p class="lead">Carregando…</p></main>
-<script type="module" src="js/triagem-publica.js?v=64"></script>
+<script type="module" src="js/triagem-publica.js?v=66"></script>
 </body>
 </html>

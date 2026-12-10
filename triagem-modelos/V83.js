@@ -108,6 +108,18 @@ window.TRIAGEM = {
       ["Paga só depois", "Tu paga no dia, depois do atendimento. Nada agora."],
     ],
     depoTitulo: "O que minhas clientes dizem 💜",
+    // (10/12) quem quer perguntar antes de marcar (ex.: nunca fez massagem) — textos aprovados pelo Elton
+    duvida: {
+      link: "💬 Tirar dúvida no WhatsApp",
+      msg: "Oi, Alê! Tenho interesse em {item} e queria tirar uma dúvida antes de agendar.",
+      titulo: "Nunca fez massagem ou ficou com dúvida?",
+      texto: "Me chama no WhatsApp antes de agendar. Eu te explico como é a sessão e te ajudo a escolher.",
+      botao: "💬 Falar com a Alê no WhatsApp",
+      msgGeral: "Oi, Alê! Vi tua página e queria tirar uma dúvida antes de agendar.",
+    },
+    // (10/12) destaque pela busca (?utm_term={keyword} no anúncio): pedaço da busca → card que sobe com o selo
+    destaque: { selo: "✨ Comece por aqui",
+      por: { drenag: "Drenagem linfática", celulit: "Sessão para celulite", modelad: "Deusa Grega", estria: "Deusa Grega", inchac: "Drenagem linfática", detox: "Esculpe Detox" } },
   },
   triagemDepois: "/triagem/V83?modelo=completa&depois=1",
   perguntasRapidas: ["incomodo", "regiao", "dor_onde", "dor_tipo", "objetivo", "saude"],

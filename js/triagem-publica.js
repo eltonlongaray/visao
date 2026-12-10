@@ -27,7 +27,7 @@ let M, SERV = [], CHAVE, st, TESTE = false, PROMO = null;
   const s = document.createElement('script');
   const MOD = new URLSearchParams(location.search).get('modelo');
   const VAR = MOD === 'completa' ? '-completa' : MOD === 'nova' ? '-nova' : '';   // -completa = original guardada · -nova = versão em teste
-  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=52`;
+  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=53`;
   s.onload = iniciar;
   s.onerror = () => { app.innerHTML = '<p class="lead">Triagem não encontrada.</p>'; };
   document.head.appendChild(s);
@@ -69,8 +69,11 @@ function iniciar() {
   // ?cupom=CÓDIGO (link de cupom que a profissional mandou): guarda e entrega pra agenda no fim
   if (q.get('cupom')) st.cupom = q.get('cupom').trim().toUpperCase().slice(0, 30);
   if (q.get('utm_source') || q.get('utm_campaign')) st.origem = { source: q.get('utm_source') || '', campaign: q.get('utm_campaign') || '', medium: q.get('utm_medium') || '' };
+  // (10/12) O que a pessoa pesquisou (?utm_term={keyword} no anúncio) ou ?foco=drenagem: puxa o card certo pro topo
+  if (q.get('utm_term') || q.get('foco')) st.foco = String(q.get('utm_term') || q.get('foco')).slice(0, 80);
   st.i >= 0 && passos().length ? tela() : intro();
 }
+function showAviso(t) { const d = document.createElement('div'); d.className = 'aviso'; d.style.margin = '1rem 0'; d.textContent = t; app.prepend(d); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(st)); } catch (e) {} };
 // Caminho da cliente (20/11, Élton): cada passo com hora, vai junto na triagem salva (ficha da profissional)
 // e continua na agenda (agenda-publica.js). Antes do contato fica só no aparelho e sobe junto no envio.
@@ -170,7 +173,13 @@ function depoTela() {
 function ofertas() {
   const O = blackAtiva() ? M.ofertas : { ...M.ofertas, ...(M.ofertas.depoisDaPromo || {}) }, retomar = Object.keys(st.r).length > 0;
   funil(0, 'Abriu a triagem');
-  const itens = O.itens.map((it, i) => ({ ...it, i, s: servPorNome(it.nome) })).filter(x => x.s);
+  let itens = O.itens.map((it, i) => ({ ...it, i, s: servPorNome(it.nome) })).filter(x => x.s);
+  // (10/12) DESTAQUE pela busca: o card que combina com o que a pessoa pesquisou sobe pro topo do grupo com o selo
+  const focoN = norm(st.foco || ''), D = O.destaque;
+  const alvoD = D && focoN ? Object.entries(D.por || {}).find(([k]) => focoN.includes(norm(k)))?.[1] : null;
+  if (alvoD) itens = [...itens.filter(x => x.nome === alvoD), ...itens.filter(x => x.nome !== alvoD)];
+  // (10/12) DÚVIDA no WhatsApp: quem quer perguntar antes de marcar não fica sem caminho
+  const Q = O.duvida;
   app.innerHTML = `<section class="tela">
     ${O.eyebrow ? `<p class="eyebrow">${esc(O.eyebrow)}</p>` : ''}
     <h1>${esc(O.titulo)}</h1>
@@ -179,13 +188,17 @@ function ofertas() {
     ${O.direto ? Object.entries(O.grupos || { '': '' }).map(([g, gr]) => {
       const gi = itens.filter(x => !g || x.grupo === g); if (!gi.length) return '';
       const tit = typeof gr === 'string' ? gr : gr?.tit, sub = typeof gr === 'string' ? '' : gr?.sub;
-      return `${tit ? `<h3 class="of-grupo">${esc(tit)}</h3>` : ''}${sub ? `<p class="of-grupo-sub">${esc(sub)}</p>` : ''}<div class="of-cards">${gi.map(x => `<div class="of-card">
+      return `${tit ? `<h3 class="of-grupo">${esc(tit)}</h3>` : ''}${sub ? `<p class="of-grupo-sub">${esc(sub)}</p>` : ''}<div class="of-cards">${gi.map(x => `<div class="of-card${x.nome === alvoD ? ' of-destaque' : ''}">
+        ${x.nome === alvoD ? `<span class="of-selo">${esc(D.selo || 'Comece por aqui')}</span>` : ''}
         <b class="of-nome">${esc(x.rot)}</b><small class="of-sub">${esc(x.sub || '')}</small>
         ${x.desc ? `<p class="of-desc">${esc(x.desc)}</p>` : ''}
         <div class="of-pe"><span class="pr">${x.s.sessoes > 1 || x.s.pacoteDe ? precoTotal(x.s) : precoCurto(x.s)}</span>
-          <button class="btn of-agendar" type="button" data-ag="${x.i}">Agendar →</button></div></div>`).join('')}</div>`; }).join('')
+          <button class="btn of-agendar" type="button" data-ag="${x.i}">Agendar →</button></div>
+        ${Q?.link ? `<button class="of-wpp" type="button" data-wpp="${x.i}">${esc(Q.link)}</button>` : ''}</div>`).join('')}</div>`; }).join('')
       + (O.comoFunciona ? `<h3 class="of-grupo">Como funciona</h3><ol class="of-passos">${O.comoFunciona.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol>` : '')
-      + ((M.depoimentos || []).length ? `<h3 class="of-grupo">${esc(O.depoTitulo || 'Depoimentos')}</h3><div class="of-depos">${M.depoimentos.map(d => depoHtml({ ...d, img: null })).join('')}</div>` : '')
+      + (Q?.titulo ? `<div class="of-duvida"><b>${esc(Q.titulo)}</b><span>${esc(Q.texto || '')}</span>
+          <button class="btn of-wpp-btn" type="button" data-wpp="geral">${esc(Q.botao || 'Falar no WhatsApp')}</button></div>` : '')
+      + ((M.depoimentos || []).length ? `<h3 class="of-grupo">${esc(O.depoTitulo || 'Depoimentos')}</h3><div class="of-depos">${M.depoimentos.map(d => depoHtml(d)).join('')}</div>` : '')
       + `<button class="btn full of-topo" type="button" onclick="document.querySelector('.of-grupo')?.scrollIntoView({behavior:'smooth'})">Escolher meu cuidado ↑</button>`
     : `<div class="ops escolha-ofertas" role="radiogroup">${itens.map(x => `<button type="button" class="op trat oferta" role="radio" aria-checked="${st.oferta === x.s.id}" data-of="${x.i}">
       <span class="marca-op"></span><span class="trat-tx"><span class="trat-nm"><b>${esc(x.rot)}</b></span>
@@ -196,12 +209,27 @@ function ofertas() {
     <p class="rodape">${esc(M.profissional.negocio)} · ${esc(M.profissional.endereco || '')}</p></section>`;
   document.body.classList.toggle('landing', !!O.direto);   // página larga no computador
   if (O.direto) medirLeitura();
+  // (10/12) botões do WhatsApp dão uma balançadinha quando aparecem na tela (1x cada)
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('balanca'); io.unobserve(e.target); } }), { threshold: .9 });
+    app.querySelectorAll('.of-wpp, .of-wpp-btn').forEach(b => io.observe(b));
+  }
   // landing direta: "Agendar" vai pra agenda com o serviço (nome e WhatsApp a agenda pede)
   app.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => {
     const x = itens.find(y => y.i === Number(b.dataset.ag)); st.oferta = x.s.id; st.ofertaNome = x.rot + (x.sub ? ` (${x.sub})` : ''); salvar();
     passo('Escolheu na página: ' + st.ofertaNome, false); funil(5, 'Escolheu: ' + st.ofertaNome.slice(0, 60));
     b.disabled = true; b.textContent = 'Abrindo…';
     irParaAgenda({ servico: x.s.nome, porque: '' }, [x.s]);
+  });
+  app.querySelectorAll('[data-wpp]').forEach(b => b.onclick = () => {
+    const x = b.dataset.wpp === 'geral' ? null : itens.find(y => y.i === Number(b.dataset.wpp));
+    const nomeX = x ? x.rot + (x.sub ? ` (${x.sub})` : '') : '';
+    const msg = x ? (Q.msg || '').replace('{item}', nomeX) : (Q.msgGeral || Q.msg || '').replace('{item}', 'teus cuidados');
+    if (TESTE) { showAviso(`🧪 Modo teste: aqui abriria o WhatsApp da ${M.profissional.nome} com: "${msg}"`); return; }
+    passo('Chamou no WhatsApp pra tirar dúvida' + (x ? ' (' + nomeX + ')' : ''), false); funil(6, 'Chamou no WhatsApp pra tirar dúvida');
+    // conta como contato no Google (mesma conversão de quem agenda)
+    try { if (window.gtag && M.conversao) window.gtag('event', 'conversion', { send_to: M.conversao }); } catch (e) {}
+    location.href = `https://wa.me/${String(M.profissional.whatsapp).replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`;
   });
   app.querySelectorAll('[data-of]').forEach(b => b.onclick = () => {
     const x = itens.find(y => y.i === Number(b.dataset.of)); st.oferta = x.s.id; st.ofertaNome = x.rot + (x.sub ? ` (${x.sub})` : ''); salvar();
