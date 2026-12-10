@@ -110,7 +110,7 @@ window.TRIAGEM = {
     depoTitulo: "O que minhas clientes dizem 💜",
     // (10/12) quem quer perguntar antes de marcar (ex.: nunca fez massagem) — textos aprovados pelo Elton
     duvida: {
-      link: "💬 Tirar dúvida no WhatsApp",
+      // (10/12) sem link em cada card — o Elton preferiu só o botão do bloco "Nunca fez massagem?"
       msg: "Oi, Alê! Tenho interesse em {item} e queria tirar uma dúvida antes de agendar.",
       titulo: "Nunca fez massagem ou ficou com dúvida?",
       texto: "Me chama no WhatsApp antes de agendar. Eu te explico como é a sessão e te ajudo a escolher.",
