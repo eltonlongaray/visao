@@ -10136,6 +10136,11 @@ button.anu-aviso { width: 100%; margin: 0; border: 0; border-left: 4px solid #f5
 .anu-toda input { width: 20px; height: 20px; flex: none; margin: 0; }
 
 /* === Controle financeiro (Élton, 09/12): modalidades no topo, extrato por dia === */
+/* 📊 Controle financeiro — tela cheia (igual ao Raio-X), não popup */
+#cf-ov { padding: 0; place-items: stretch; }
+#cf-ov .ag-modal { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+#cf-ov .ag-corpo { height: 100vh; height: 100dvh; max-height: 100dvh; }
+#cf-ov .ag-scroll { max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; }
 #cf-ov .cf-abas { display: flex; gap: 4px; margin-bottom: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 4px; }
 #cf-ov .cf-aba { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #cf-ov .cf-aba span { font-size: 17px; line-height: 1; }
