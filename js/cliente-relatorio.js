@@ -104,6 +104,7 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
           <div class="rel-tit">${_esc(r.j.titulo || 'Campanha')}</div>
           <div class="rel-sub">Relatório${nome ? ` pra ${nome}` : ''} · ${new Date().toLocaleDateString('pt-BR')}</div>
         </header>
+        ${c.jornada?.auto?.slug ? '<div id="rel-resultado"></div>' : ''}
         <div class="rel-cards">
           <div class="rel-card"><div class="rel-card-rot">📍 Agora</div><div class="rel-card-num" style="font-size:18px">${_esc(r.atual?.nome || 'Tudo concluído ✅')}</div>
             <div class="rel-card-sub">${r.fases.filter(f => f.st === 'ok').length} de ${r.fases.length} fases concluídas</div></div>
@@ -131,8 +132,10 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
           ${r.bFal.length ? `<div class="rel-bonus-tit">🔜 Ainda vai ser entregue <small>no mínimo, porque podem surgir mais coisas</small></div>${bonusHtml(r.bFal)}<div class="rel-pres rel-pres-tot"><div>Ainda vai ser entregue</div><span>${_brl(r.bonusFalta)}</span></div>` : ''}` : ''}
         <footer class="rel-rodape">Feito com 💛 no Falcon</footer>
       </article>`;
+    const _rr = ov.querySelector('#rel-resultado');   // (10/12) 🎯 o que o anúncio trouxe, grande, no começo do PDF
+    if (_rr) import('./campanha-fases.js?v=20261210c').then(async m => { _rr.innerHTML = await m.resultadoHtml(c.jornada.auto.slug, String(c.jornada.auto.origem || 'google').toLowerCase()); }).catch(() => {});
     const _cf = ov.querySelector('#rel-camp-fases');   // (04/12) campanha em palavras simples + o que mudou
-    if (_cf) import('./campanha-fases.js?v=20261210b').then(m => m.desenharCampanha(_cf, c.jornada.auto.slug, { origem: String(c.jornada.auto.origem || 'google').toLowerCase() })).catch(() => {});
+    if (_cf) import('./campanha-fases.js?v=20261210c').then(m => m.desenharCampanha(_cf, c.jornada.auto.slug, { origem: String(c.jornada.auto.origem || 'google').toLowerCase() })).catch(() => {});
     ov.querySelector('[data-voltar]').onclick = () => history.back();
     ov.querySelector('[data-pdf]').onclick = () => window.print();
     ov.querySelector('[data-dados]').onclick = () => aoEditarDados?.();

@@ -9023,7 +9023,7 @@ body.rota-publica .bottom-nav { display: none !important; }
 /* (10/12) 🎯 Resultado da campanha (pra mandar pra profissional) */
 .cf-result { background: var(--card-2, var(--card)); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
 .cf-result-t { font-weight: 800; font-size: 15px; }
-.cf-result-big { font-size: 40px; font-weight: 900; line-height: 1; color: var(--accent-2, var(--accent)); }
+.cf-result-big { font-size: clamp(28px, 10vw, 40px); font-weight: 900; line-height: 1; color: var(--accent-2, var(--accent)); }
 .cf-result-sub { font-size: 15px; font-weight: 700; margin-top: -2px; }
 .cf-result-n { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
 .cf-result-obs { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
@@ -9816,6 +9816,10 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 .rel-rodape { text-align: center; color: #a8968a; font-size: 12px; margin-top: 22px; }
 .rel-ed-item { border-bottom: 1px solid var(--border, #333); padding: 6px 0; }
 .rel-ed-item .input-field { margin: 3px 0; }
+.mt-rel-folha .cf-result { background: #f8efe6; border: 1px solid #eadfd2; border-left: 4px solid #8B6FA0; color: #3b2f2a; margin-bottom: 14px; -webkit-print-color-adjust: exact; print-color-adjust: exact; break-inside: avoid; }
+.mt-rel-folha .cf-result-big { color: #6d4f86; font-size: clamp(30px, 10vw, 46px); }
+.mt-rel-folha .cf-result-n { border-top-color: #eadfd2; }
+.mt-rel-folha .cf-result-n small, .mt-rel-folha .cf-result-obs { color: #7a6a60; }
 @media print {
   body.mt-rel-aberto > *:not(.mt-rel-ov) { display: none !important; }
   body.mt-rel-aberto .mt-rel-ov { position: static; background: #fff; overflow: visible; }

@@ -61,6 +61,10 @@ function _resultadoHtml(r) {
     ${r.lista.length ? `<div class="cf-result-obs">Obs.: ${_brl(r.recebido)} já pagos${total > r.recebido ? `, ${_brl(total - r.recebido)} ainda a pagar` : ''}.<ul>${r.lista.map(obs).join('')}</ul></div>` : ''}
   </div>`;
 }
+// (10/12) o mesmo Resultado pra ir no relatório em PDF (desde o início da campanha)
+export async function resultadoHtml(slug, origem = 'google') {
+  try { return _resultadoHtml(await _resumo(slug, _menos(_hoje(), 364), null, origem)); } catch { return ''; }
+}
 function _resumoHtml(r) {
   return `${_resultadoHtml(r)}<div class="cf-passos">
       ${r.g.ate ? `${_linhaPasso('💰', _brl(r.g.custo), 'investidos no anúncio')}
@@ -94,7 +98,7 @@ function _leituraHtml(r) {
 }
 
 // === BLOCO 3: DESENHAR (resumo + o que mudou + anotar) ===
-export async function desenharCampanha(box, slug, { origem = 'google', titulo = '📣 Como está o anúncio' } = {}) {
+export async function desenharCampanha(box, slug, { origem = 'google', titulo = '📣 Como está o anúncio', relatorio = null } = {}) {
   if (!box || !slug) return;
   box.innerHTML = `<div class="camp-card"><div class="camp-t">${titulo}</div><div class="fin-sub">Carregando…</div></div>`;
   let mud = [];
@@ -115,6 +119,7 @@ export async function desenharCampanha(box, slug, { origem = 'google', titulo = 
       <div class="camp-t">${titulo}</div>
       <div class="camp-fchips">${periodos.map(x => `<button type="button" class="camp-fchip${x[0] === sel ? ' sel' : ''}" data-per="${x[0]}">${_esc(x[1])}</button>`).join('')}</div>
       ${_resumoHtml(r)}
+      ${relatorio ? '<button type="button" class="btn-primary cf-gerar">📄 Gerar relatório (PDF)</button>' : ''}
     </div>
     <div class="camp-card cf">
       <div class="camp-t">📝 O que mudou e no que deu</div>
@@ -133,19 +138,20 @@ export async function desenharCampanha(box, slug, { origem = 'google', titulo = 
       </div>
     </div>`;
     box.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { sel = b.dataset.per; desenhar(); });
+    box.querySelector('.cf-gerar')?.addEventListener('click', () => relatorio());
     box.querySelector('.cf-salvar').onclick = async e => {
       const texto = box.querySelector('.cf-texto').value.trim(), data = box.querySelector('.cf-data').value;
       if (!texto || !data) { showToast('Escreve o que mudou e a data', 'error'); return; }
       e.currentTarget.disabled = true;
       const { data: ok, error } = await supabase.rpc('campanha_mudanca_salvar', { p_slug: slug, p_data: data, p_texto: texto });
       if (error || !ok?.ok) { showToast('Não consegui salvar', 'error'); e.currentTarget.disabled = false; return; }
-      showToast('✅ Mudança anotada', 'success'); desenharCampanha(box, slug, { origem, titulo });
+      showToast('✅ Mudança anotada', 'success'); desenharCampanha(box, slug, { origem, titulo, relatorio });
     };
     box.querySelectorAll('[data-apagar]').forEach(b => b.onclick = async () => {
       if (!confirm('Apagar essa mudança do registro?')) return;
       const { data: ok, error } = await supabase.rpc('campanha_mudanca_apagar', { p_id: b.dataset.apagar });
       if (error || !ok?.ok) { showToast('Não consegui apagar', 'error'); return; }
-      desenharCampanha(box, slug, { origem, titulo });
+      desenharCampanha(box, slug, { origem, titulo, relatorio });
     });
   };
   await desenhar();
