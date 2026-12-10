@@ -102,7 +102,7 @@ export async function abrirRelatorioSimples(c) {
       <small>Abre o compartilhar do celular com o arquivo</small></div>`;
   ov.querySelector('[data-voltar]').onclick = () => history.back();
   // (10/12) igual ao relatório da Larissa: PDF de verdade (folha-pdf.js) e o compartilhar do celular (window.print não funciona no app)
-  const { folhaParaPdf, enviarPdf, nomePdf } = await import('./folha-pdf.js?v=3');
+  const { folhaParaPdf, enviarPdf, nomePdf } = await import('./folha-pdf.js?v=4');
   const arqNome = nomePdf('resultado-anuncio', c.nome);
   const texto = `${nome ? nome + ', o' : 'O'}lha o resultado do anúncio até agora 💜`;
   let pdf = null;
@@ -159,7 +159,6 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
         <button class="mt-rel-btn" data-dados type="button">👤 Dados</button>
         <button class="mt-rel-btn" data-ajustar type="button">✏️ Ajustar</button>
         <button class="mt-rel-btn" data-zap type="button">💬</button>
-        <button class="mt-rel-btn on" data-pdf type="button">📄 PDF</button>
       </div>
       <article class="mt-rel-folha">
         <header class="rel-cab">
@@ -175,9 +174,6 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
         </div>
         ${res.length ? `<h3 class="rel-h">📊 Resultados da campanha</h3>
           <div class="rel-res">${res.map(x => `<div class="rel-res-it"><b>${_esc(String(x.valor ?? '').trim() || '—')}</b><small>${_esc(x.rot)}</small></div>`).join('')}</div>${auto.length ? `<div class="rel-auto">Atualizado sozinho${c._auto?.ads?.ate ? ` · Google até ${c._auto.ads.ate.split('-').reverse().slice(0, 2).join('/')}` : ''}${c._auto?.desde ? ` · desde ${c._auto.desde.split('-').reverse().slice(0, 2).join('/')}` : ''}</div>` : ''}` : ''}
-        ${c.jornada?.auto?.slug ? '<div id="rel-camp-fases" class="no-print" style="margin-top:14px"></div>' : ''}
-        ${funil.length ? `<details class="camp-mais no-print"><summary>🔎 Tela por tela do questionário <small>(só pra quem usa formulário com perguntas)</small></summary>
-          <div class="rel-funil">${funil.map(f => `<div class="rel-funil-it"><span>${_esc(f.passo)}</span><i style="width:${Math.max(4, Math.round(f.pessoas / topo * 100))}%"></i><b>${f.pessoas}</b></div>`).join('')}</div></details>` : ''}
         ${(c._auto?.termos || []).length ? `<div class="no-print"><h3 class="rel-h">🔍 O que pesquisaram no Google <small style="font-weight:400;opacity:.7">(só tu vê · não vai no PDF)</small></h3>
           <div class="rel-p" style="margin-bottom:6px">Os ${Math.min(25, c._auto.termos.length)} termos com mais cliques. ✅ = virou conversão.</div>
           <div class="rel-res" style="grid-template-columns:1fr">${c._auto.termos.slice(0, 25).map(t => `<div class="rel-res-it" style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
@@ -193,13 +189,24 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
           ${r.bEnt.length ? `<div class="rel-bonus-tit">✅ Já entregue</div>${bonusHtml(r.bEnt)}<div class="rel-pres rel-pres-tot"><div>Já entregue</div><span>${_brl(r.bonusEntregue)}</span></div>` : ''}
           ${r.bFal.length ? `<div class="rel-bonus-tit">🔜 Ainda vai ser entregue <small>no mínimo, porque podem surgir mais coisas</small></div>${bonusHtml(r.bFal)}<div class="rel-pres rel-pres-tot"><div>Ainda vai ser entregue</div><span>${_brl(r.bonusFalta)}</span></div>` : ''}` : ''}
         <footer class="rel-rodape">Feito com 💛 no Falcon</footer>
-      </article>`;
+      </article>
+      <div class="mt-rel-compartilhar no-print"><button class="mt-rel-zap" data-zap-pdf type="button">📤 Enviar o PDF no WhatsApp</button>
+        <small>Abre o compartilhar do celular com o arquivo</small></div>`;
     const _rr = ov.querySelector('#rel-resultado');   // (10/12) 🎯 o que o anúncio trouxe, grande, no começo do PDF
     if (_rr) import('./campanha-fases.js?v=20261210d').then(async m => { _rr.innerHTML = await m.resultadoHtml(c.jornada.auto.slug, String(c.jornada.auto.origem || 'google').toLowerCase()); }).catch(() => {});
-    const _cf = ov.querySelector('#rel-camp-fases');   // (04/12) campanha em palavras simples + o que mudou
-    if (_cf) import('./campanha-fases.js?v=20261210d').then(m => m.desenharCampanha(_cf, c.jornada.auto.slug, { origem: String(c.jornada.auto.origem || 'google').toLowerCase() })).catch(() => {});
     ov.querySelector('[data-voltar]').onclick = () => history.back();
-    ov.querySelector('[data-pdf]').onclick = () => window.print();
+    // (10/12) PDF de verdade + compartilhar (igual ao relatório da mentoria); window.print não funciona no app
+    const bPdf = ov.querySelector('[data-zap-pdf]'), rotPdf = bPdf.textContent;
+    bPdf.onclick = async () => {
+      const F = await import('./folha-pdf.js?v=4');
+      bPdf.disabled = true; bPdf.textContent = '⏳ Preparando o PDF…';
+      let blob; try { blob = await F.folhaParaPdf(ov.querySelector('.mt-rel-folha')); }
+      catch (e) { bPdf.disabled = false; bPdf.textContent = rotPdf; return showToast(e.message || 'Não consegui montar o PDF', 'error'); }
+      bPdf.disabled = false;
+      const res = await F.enviarPdf(blob, F.nomePdf('relatorio', c.nome));
+      if (res === 'sem-gesto') { bPdf.textContent = '📤 PDF pronto! Toca pra enviar'; bPdf.onclick = async () => { await F.enviarPdf(blob, F.nomePdf('relatorio', c.nome)); bPdf.textContent = rotPdf; desenhar(); }; }
+      else { bPdf.textContent = rotPdf; if (res === 'baixado') showToast('PDF salvo no celular. Anexa no WhatsApp da cliente.', 'success'); }
+    };
     ov.querySelector('[data-dados]').onclick = () => aoEditarDados?.();
     ov.querySelector('[data-zap]').onclick = () => {
       const d = digitosDe(c.contato || ''), txt = encodeURIComponent(textoResumoCliente(c));

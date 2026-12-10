@@ -36,6 +36,7 @@ export async function folhaParaPdf(el) {
       if (!f) return;
       f.style.width = LARG + 'px'; f.style.maxWidth = LARG + 'px'; f.style.margin = '0';
       f.style.boxShadow = 'none'; f.style.borderRadius = '0'; f.classList.add('rel-pdf');
+      f.querySelectorAll('.no-print').forEach(n => n.remove());   // (10/12) o que é "só tu vê" não vai no PDF
       const topo = f.getBoundingClientRect().top;
       // título nunca fica sozinho no fim da página: não corta logo depois de um título
       const proib = [...f.querySelectorAll('.rel-pilar-top, .rel-pilar-sub, .rel-grupo, .rel-bonus-tit, .rel-h')].map(e => {
