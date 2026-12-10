@@ -9,7 +9,9 @@
 //  • 📊 Controle financeiro: as transações (gasto, ganho, transferência), tudo junto,
 //    pessoal e negócio na mesma lista (controle-financeiro.js). Acabou a divisão
 //    Pessoal × Profissional e o card de Entradas.
-//  • 🎯 Planejamento financeiro: o Raio-X do mês + os planos que ainda vão ser feitos (EM BREVE).
+//  • 🎯 Planejamento financeiro: os objetivos, cada um com a sua estratégia (EM BREVE). O perfil da pessoa
+//    (solteira, casada, filhos, mora sozinha ou com os pais…) entra antes da estratégia: fica por último.
+//    O Raio-X saiu daqui (09/12): virou aba do Controle financeiro.
 //  • 📚 Educação financeira: ainda vamos organizar (EM BREVE).
 import { showToast } from '../aviso-tela.js';
 import { trapModalBack } from '../modal-voltar.js';
@@ -17,7 +19,7 @@ import { trapModalBack } from '../modal-voltar.js';
 // === BLOCO 1: CARDS ===
 const CARDS = [
   ['controle', '📊', 'Controle financeiro', 'Seus gastos, ganhos e transferências, por semana ou por mês. O Mercado Pago entra sozinho'],
-  ['planejamento', '🎯', 'Planejamento financeiro', 'Raio-X do mês, reserva, objetivos e investimentos'],
+  ['planejamento', '🎯', 'Planejamento financeiro', 'Seus objetivos: reserva, viagem, carro, casa, investimentos', 'EM BREVE'],
   ['educacao', '📚', 'Educação financeira', 'Aprenda a cuidar do seu dinheiro, passo a passo', 'EM BREVE'],
 ];
 // Planos que ainda vão ser feitos (Élton, 18/11), todos EM BREVE
@@ -69,11 +71,8 @@ export function abrirFinanceiroTela() {
 }
 
 export function abrirPlanejamento() {
-  // (04/12) O Raio-X vem primeiro: tudo o que entra e sai por mês, até as dívidas
-  const corpo = _card('data-fin-raiox', '🩻', 'Raio-X do mês', 'Tudo o que você ganha e gasta, até as dívidas: veja se sobra, se empata ou se falta', 'COMECE AQUI')
-    + PLANOS.map(([ic, n, d]) => _card(`data-fin-card="${n}"`, ic, n, d, 'EM BREVE')).join('');
+  const corpo = PLANOS.map(([ic, n, d]) => _card(`data-fin-card="${n}"`, ic, n, d, 'EM BREVE')).join('');
   _abrirTela('fin-plan-ov', '🎯 Planejamento financeiro', corpo, (e) => {
-    if (e.target.closest('[data-fin-raiox]')) { import('../raio-x.js').then(m => m.abrirRaioX()).catch(er => showToast(er.message, 'error')); return; }
     const c = e.target.closest('[data-fin-card]');
     if (c) _emBreve(c.dataset.finCard);
   });

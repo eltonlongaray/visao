@@ -64,7 +64,7 @@ export async function lerRecebimentos(mes) {
 export const ehCofreDeConta = nome => /\bdia\s*\d/i.test(String(nome || ''));
 
 // O que saiu, classificado (Élton, 09/12): aporte = cofre ou negócio; investimento = mercado financeiro
-export const CATS = { fixo: '📌 Gasto fixo', variavel: '🛍️ Gasto variável', cofre: '🐷 Aporte no cofre', negocio: '💼 Aporte no negócio', investimento: '📈 Investimento', conta_negocio: '🏢 Conta do negócio', trabalho: '⛽ Gasolina e custo do trabalho' };
+export const CATS = { fixo: '📌 Gasto fixo', variavel: '🛍️ Gasto variável', divida: '💳 Dívida e parcela', cofre: '🐷 Aporte no cofre', negocio: '💼 Aporte no negócio', investimento: '📈 Investimento', conta_negocio: '🏢 Conta do negócio', trabalho: '⛽ Gasolina e custo do trabalho' };
 // Negócio (Élton, 09/12): APORTE = dinheiro teu (guardado, salário CLT) que vai pro negócio crescer → não é gasto
 // teu, é dinheiro que o negócio te deve. CONTA DO NEGÓCIO = conta paga com dinheiro do negócio → fica fora do
 // teu resultado e entra no financeiro do negócio. Os dois guardam valor/data na marca, pra tela do negócio somar.

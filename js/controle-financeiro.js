@@ -2,15 +2,19 @@
 // controle-financeiro.js — 📊 Controle financeiro (Élton, 09/12/2026)
 // ─── ÍNDICE ──────────────────────────────────────────────────
 // BLOCO 1: IMPORTS, TEXTOS E ESTADO
-// BLOCO 2: CARREGAR (Mercado Pago + transações da mão, semana ou mês)
+// BLOCO 2: CARREGAR (Mercado Pago + transações da mão + Raio-X, semana ou mês)
 // BLOCO 3: CLASSIFICAR (cada movimento cai em gasto, ganho ou transferência)
-// BLOCO 4: DESENHO (abas por modalidade, resultado, extrato por dia, listas)
-// BLOCO 5: FORMULÁRIO (registrar ou editar gasto, ganho e transferência)
-// BLOCO 6: AÇÕES (cliques, mudanças, salvar, apagar)
+// BLOCO 4: SALDOS (a pessoa informa uma vez; o Falcon calcula antes e depois de cada transação)
+// BLOCO 5: ABAS (Raio-X · Negócios · Pessoal · Transações · Cofrinhos)
+// BLOCO 6: LINHA DO EXTRATO E MARCAÇÕES DO MERCADO PAGO
+// BLOCO 7: FORMULÁRIO (registrar ou editar gasto, ganho e transferência; atalhos do Raio-X)
+// BLOCO 8: AÇÕES (cliques, mudanças, salvar, apagar)
 // ─────────────────────────────────────────────────────────────
-// Pedido do Élton (09/12), no modelo do Minhas Economias: UMA tela pra registrar todas as
-// transações por modalidade e descrição, pessoal e negócio juntos (o negócio é um campo, não
-// outra tela). Modalidades no topo, cada uma com a sua tela. O Mercado Pago entra sozinho.
+// Pedido do Élton (09/12), no modelo do Minhas Economias: registrar todas as transações por
+// modalidade e descrição, pessoal e negócio juntos (o negócio é um campo). Abas no topo:
+//  🩻 Raio-X (o que a pessoa ACHA que gasta) · 💼 Negócios (desempenho de cada um) ·
+//  👤 Pessoal (resultado, com estimado × real em cada grupo) · 📋 Transações (registrar + extrato,
+//  com o saldo antes e depois) · 🐷 Cofrinhos.
 // Regras que continuam valendo:
 //  • Aporte (cofre, negócio) e investimento não são gasto: é o que sobrou mudando de lugar.
 //  • Tirar do cofre nunca é vermelho; guardar é verde; gasto é vermelho.
@@ -24,33 +28,40 @@ import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
 import { periodo, andar, mesesBusca, diaISO, dataEfetiva } from './entradas.js';
 import * as MP from './mp-conexao.js';
-import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento } from './transacoes.js';
+import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const brl = n => 'R$ ' + (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const brl = n => (n < 0 ? '−' : '') + 'R$ ' + Math.abs(Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const _dataBr = s => String(s).slice(8, 10) + '/' + String(s).slice(5, 7);
 const _hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+const _num = v => { const s = String(v ?? '').replace(/[^\d,.-]/g, ''); if (!s) return 0; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : 0; };
 const SVG_VOLTAR = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg>';
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-const ABAS = [['extrato', 'Extrato'], ['gasto', 'Gastos'], ['ganho', 'Ganhos'], ['transf', 'Transferências']];
+const ABAS = [['raiox', '🩻', 'Raio-X'], ['negocios', '💼', 'Negócios'], ['pessoal', '👤', 'Pessoal'], ['transacoes', '📋', 'Transações'], ['cofres', '🐷', 'Cofrinhos']];
+const FILTROS = [['todas', 'Todas'], ['gasto', '🔻 Gastos'], ['ganho', '🔺 Ganhos'], ['transf', '🔁 Transferências']];
 const NOME = { gasto: 'gasto', ganho: 'ganho', transf: 'transferência' };
+const SEM = 4.33;   // semanas por mês (igual ao Raio-X)
 // Categorias que dá pra escolher num gasto (aporte e investimento são transferência)
-const CATS_GASTO = ['fixo', 'variavel', 'trabalho', 'conta_negocio'];
+const CATS_GASTO = ['fixo', 'variavel', 'divida', 'trabalho', 'conta_negocio'];
 const CATS_TRANSF = ['cofre', 'investimento', 'negocio'];
 const NOVA = '__nova', NOVO_COFRE = '__novo_cofre';
+const CONTA_MP = 'Mercado Pago';
 
-let _ov = null, _aba = 'extrato', _p = null, _conectado = false;
+let _ov = null, _aba = 'transacoes', _filtro = 'todas', _p = null, _conectado = false;
 let _cacheMp = {}, _cacheMan = {};          // AAAA-MM → movimentos (não busca o mesmo mês de novo)
-let _marcas = {}, _regras = {}, _rendas = [], _negocios = [], _usadas = { contas: [], cofres: [] };
+let _marcas = {}, _regras = {}, _saldos = {}, _rx = {}, _rendas = [], _negocios = [], _usadas = { contas: [], cofres: [] };
 let _virt = {};                              // marcas das transações da mão (categoria, renda, negócio)
-let _j = null;                               // { itens, mesItens, mesRef, cortado, erros }
+let _j = null;                               // { itens, mesItens, mesRef, todos, cortado, erros }
+let _sal = null;                             // saldos calculados { porItem, atual }
 let _form = null;                            // { tipo, t? } formulário aberto (t = editando)
 let _mexidos = new Set();                    // classificados agora: continuam abertos no extrato (pra marcar a regra)
+let _negSel = '', _negAporte = [];           // negócio escolhido na aba Negócios + aportes/devoluções de sempre
+let _saldoAberto = '';                       // conta com o "informar saldo" aberto
 const _todas = () => ({ ..._marcas, ..._virt });
 
 // === BLOCO 2: CARREGAR ===
-export async function abrirControle() {
+export async function abrirControle({ aba } = {}) {
   if (document.getElementById('cf-ov')) return;
   _ov = document.createElement('div');
   _ov.className = 'modal-overlay'; _ov.id = 'cf-ov';
@@ -60,7 +71,7 @@ export async function abrirControle() {
       <div class="ag-title">📊 Controle financeiro</div>
     </div>
     <div class="ag-scroll" id="cf-scroll">
-      <div class="tab-switch cf-abas" id="cf-abas"></div>
+      <div class="cf-abas" id="cf-abas" role="tablist"></div>
       <div id="cf-per"></div>
       <div id="cf-lista"><div class="ag-load">Carregando…</div></div>
     </div>
@@ -73,15 +84,24 @@ export async function abrirControle() {
   sc.addEventListener('change', _mudou);
   sc.addEventListener('input', _digitou);
   sc.addEventListener('submit', _salvar);
-  _aba = 'extrato'; _form = null; _cacheMp = {}; _cacheMan = {}; _mexidos = new Set();
+  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _mexidos = new Set(); _j = null; _saldoAberto = '';
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
-  const [conectado, dados, rendas, negocios, usadas] = await Promise.all([
-    MP.mpConectado().catch(() => false), MP.lerDadosFin().catch(() => ({ marcas: {}, regras: {} })),
-    MP.opcoesRenda().catch(() => []), MP.lerNegocios(), contasUsadas().catch(() => ({ contas: [], cofres: [] })),
-  ]);
-  _conectado = conectado; _marcas = dados.marcas; _regras = dados.regras; _rendas = rendas; _negocios = negocios; _usadas = usadas;
+  await _carregarBase();
   await _carregarPeriodo();
+}
+
+async function _carregarBase() {
+  const [conectado, dados, rendas, negocios, usadas, negMan] = await Promise.all([
+    MP.mpConectado().catch(() => false),
+    import('./raio-x.js').then(m => m.lerRaioX()).catch(() => null),
+    MP.opcoesRenda().catch(() => []), MP.lerNegocios(), contasUsadas().catch(() => ({ contas: [], cofres: [] })),
+    negocioManual().catch(() => []),
+  ]);
+  const d = dados || {};
+  _conectado = conectado; _marcas = d.mp_marcas || {}; _regras = d.mp_regras || {}; _saldos = d.saldos || {}; _rx = d;
+  _rendas = rendas; _negocios = negocios; _usadas = usadas; _negAporte = negMan;
+  if (!_negocios.some(n => n.id === _negSel)) _negSel = _negocios[0]?.id || '';
 }
 
 const _fimMes = m => { const [y, mo] = m.split('-').map(Number); return diaISO(new Date(y, mo, 0)); };
@@ -91,6 +111,12 @@ function _mesDaSemana(p) {
   const [y, m, d] = p.ini.split('-').map(Number);
   return diaISO(new Date(y, m - 1, d + 3)).slice(0, 7);
 }
+// Todos os meses de a até b (AAAA-MM)
+function _mesesEntre(a, b) {
+  const out = []; let [y, m] = a.split('-').map(Number); const [yb, mb] = b.split('-').map(Number);
+  while (y < yb || (y === yb && m <= mb)) { out.push(`${y}-${String(m).padStart(2, '0')}`); m++; if (m > 12) { m = 1; y++; } }
+  return out;
+}
 
 async function _carregarPeriodo() {
   if (!_ov) return;
@@ -99,7 +125,10 @@ async function _carregarPeriodo() {
   if (!_j) lista.innerHTML = '<div class="ag-load">Carregando…</div>';
   else lista.classList.add('cf-carregando');
   const pedido = _p, erros = [];
-  const mesRef = _mesDaSemana(_p), meses = [...new Set([...mesesBusca(_p), mesRef])];
+  const hojeMes = diaISO(new Date()).slice(0, 7), mesRef = _mesDaSemana(_p);
+  // Pro saldo: do mês mais antigo (período ou data em que informou o saldo) até hoje
+  const desde = [_p.ini.slice(0, 7), ...Object.values(_saldos).map(s => String(s.em || '').slice(0, 7)).filter(Boolean)].sort()[0];
+  const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes)])].filter(m => m <= hojeMes).sort();
   const [mpResp, manRows] = await Promise.all([
     _conectado ? Promise.all(meses.map(async m => _cacheMp[m] ||= await MP.lerRecebimentos(m)))
       .catch(e => { erros.push(`Mercado Pago: ${e.message}`); return []; }) : [],
@@ -110,13 +139,16 @@ async function _carregarPeriodo() {
   if (mpResp.some(j => j.connected === false)) { _conectado = false; _cacheMp = {}; }
   _virt = {};
   const man = manRows.map(t => { const { item, marca } = paraMovimento(t); _virt[item.id] = marca; return item; });
-  const todos = [...(_conectado ? mpResp.flatMap(j => j.itens || []) : []), ...man];
-  const m = _todas(), vistos = new Set(), vistosMes = new Set();
-  const itens = todos.filter(i => { const d = dataEfetiva(i, m); if (vistos.has(i.id) || d < _p.ini || d > _p.fim) return false; vistos.add(i.id); return true; });
-  const mesItens = _p.tipo === 'semana' ? todos.filter(i => dataEfetiva(i, m).slice(0, 7) === mesRef && !vistosMes.has(i.id) && vistosMes.add(i.id)) : null;
-  _j = { itens, mesItens, mesRef, cortado: mpResp.some(j => j.total > (j.itens || []).length), erros };
+  const vistosT = new Set();
+  const todos = [...(_conectado ? mpResp.flatMap(j => j.itens || []) : []), ...man].filter(i => !vistosT.has(i.id) && vistosT.add(i.id));
+  const m = _todas();
+  const itens = todos.filter(i => { const d = dataEfetiva(i, m); return d >= _p.ini && d <= _p.fim; });
+  const mesItens = _p.tipo === 'semana' ? todos.filter(i => dataEfetiva(i, m).slice(0, 7) === mesRef) : null;
+  _j = { itens, mesItens, mesRef, todos, cortado: mpResp.some(j => j.total > (j.itens || []).length), erros };
+  _sal = _calcSaldos(todos);
   lista.classList.remove('cf-carregando');
   _pintarLista();
+  if (_aba === 'raiox') _pintarRaioX();
   _guardarDoNegocio(itens.filter(i => !i.manual));
 }
 
@@ -161,10 +193,100 @@ function _nomeConta(c) {
   if (c === 'invest') return '📈 Investimento';
   return c;
 }
+// Gastos do período (conta do cofre de conta: o que separou é gasto, pagar com ele abate)
+function _gastos(r) {
+  const fixo = r.porCat.fixo || 0, variavel = r.porCat.variavel || 0, divida = r.porCat.divida || 0, semCat = r.porCat.sem || 0;
+  const trabalho = (r.porCat.trabalho || 0) + (r.gasMao || 0);
+  const pagos = fixo + variavel + divida + trabalho + semCat, abate = Math.min(r.usado, pagos);
+  return { fixo, variavel, divida, trabalho, semCat, abate, total: pagos + r.separado - abate };
+}
 
-// === BLOCO 4: DESENHO ===
+// === BLOCO 4: SALDOS ===
+// A pessoa informa quanto tem numa conta (ou cofre) num momento; o Falcon soma e subtrai as
+// transações pra frente e pra trás. saldos = { [conta]: { valor, em } } no fin_raiox.
+// Quanto cada movimento mexe em cada conta: [[conta, +/-valor]]
+function _efeitos(i) {
+  if (i.status !== 'approved') return [];
+  const v = Number(i.valor) || 0, t = i.manual;
+  if (!t) {   // Mercado Pago
+    if (i.tipo === 'entrada') return [[CONTA_MP, Number(i.liquido) || v]];
+    if (i.tipo === 'transferencia') return [[CONTA_MP, v]];
+    if (i.tipo === 'gasto') return [[CONTA_MP, -v]];
+    if (i.tipo === 'cofre') { const c = 'cofre:' + (i.cofre || 'Cofrinho'); return i.direcao === 'guardou' ? [[CONTA_MP, -v], [c, v]] : [[CONTA_MP, v], [c, -v]]; }
+    return [];
+  }
+  // Na mão: o lado do Mercado Pago já vem sozinho quando está conectado (não conta duas vezes)
+  const conta = c => c && !(c === CONTA_MP && _conectado) && !c.startsWith('negocio:') && c !== 'invest';
+  const out = [];
+  if (t.tipo === 'gasto' && conta(t.conta)) out.push([t.conta, -v]);
+  if (t.tipo === 'ganho' && conta(t.conta)) out.push([t.conta, v]);
+  if (t.tipo === 'transf') { if (conta(t.conta)) out.push([t.conta, -v]); if (conta(t.destino)) out.push([t.destino, v]); }
+  return out;
+}
+// Hora do movimento (o da mão: a hora em que foi registrado, se foi no mesmo dia; senão meio-dia)
+function _quando(i) {
+  if (!i.manual) return Date.parse(i.data) || 0;
+  const c = i.manual.created_at ? new Date(i.manual.created_at) : null;
+  if (c && diaISO(c) === i.manual.data) return c.getTime();
+  const [y, m, d] = i.manual.data.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime();
+}
+function _calcSaldos(todos) {
+  const porConta = {};
+  for (const i of todos) for (const [c, d] of _efeitos(i)) (porConta[c] ||= []).push({ i, d, t: _quando(i) });
+  const porItem = {}, atual = {};
+  for (const [c, ancora] of Object.entries(_saldos)) {
+    const T = Date.parse(ancora.em), V = Number(ancora.valor) || 0;
+    const movs = (porConta[c] || []).sort((a, b) => a.t - b.t || String(a.i.id).localeCompare(String(b.i.id)));
+    const ate = movs.filter(x => x.t <= T).reduce((s, x) => s + x.d, 0);   // o que já tinha acontecido quando informou
+    let acum = 0;
+    for (const x of movs) {
+      acum += x.d;
+      const depois = V + acum - ate;
+      (porItem[x.i.id] ||= []).push({ conta: c, antes: depois - x.d, depois });
+    }
+    atual[c] = V + acum - ate;
+  }
+  return { porItem, atual };
+}
+async function _salvarSaldo(conta, valor) {
+  const d = await MP.mexerDados(d => {
+    const s = { ...(d.saldos || {}) };
+    if (valor === null) delete s[conta]; else s[conta] = { valor, em: new Date().toISOString() };
+    d.saldos = s;
+  });
+  _saldos = d.saldos || {};
+}
+// Contas que aparecem no card de saldo (cofres ficam na aba Cofrinhos)
+function _contasSaldo() {
+  const doUso = new Set([...(_conectado ? [CONTA_MP] : []), 'Dinheiro', ..._usadas.contas, ...Object.keys(_saldos).filter(c => !c.startsWith('cofre:'))]);
+  return [...doUso];
+}
+function _saldoLinha(conta, rotulo = conta) {
+  const tem = conta in _saldos, v = _sal?.atual[conta] ?? (tem ? Number(_saldos[conta].valor) : null);
+  if (_saldoAberto === conta) return `<form class="cf-saldo-form" data-cf-saldo-salvar="${_esc(conta)}">
+      <span>Quanto tem <b>agora</b> em ${_esc(conta.startsWith('cofre:') ? conta.slice(6) : rotulo)}?</span>
+      <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${tem ? Number(v).toFixed(2).replace('.', ',') : ''}" required aria-label="Saldo agora">
+        <button class="btn-primary" type="submit">Salvar</button><button class="btn-secondary" data-cf-saldo-x type="button">✕</button></div>
+      ${tem ? `<button class="mt-link-mini" data-cf-saldo-tirar="${_esc(conta)}" type="button">Parar de acompanhar esse saldo</button>` : ''}
+    </form>`;
+  return `<div class="cf-saldo"><span>${_esc(rotulo)}</span>
+      ${tem ? `<b class="${v < 0 ? 'mp-v-menos' : ''}">${brl(v)}</b><button class="mt-link-mini" data-cf-saldo="${_esc(conta)}" type="button">Ajustar</button>`
+        : `<button class="mt-link-mini" data-cf-saldo="${_esc(conta)}" type="button">Informar saldo</button>`}
+    </div>`;
+}
+function _saldosHtml() {
+  const contas = _contasSaldo(), comSaldo = contas.filter(c => c in _saldos);
+  const total = comSaldo.reduce((s, c) => s + (_sal?.atual[c] || 0), 0);
+  return `<div class="mp-res cf-saldos">
+      <div class="mp-res-tit">💰 Saldo nas contas${comSaldo.length > 1 ? ` <span class="cf-saldo-total">${brl(total)}</span>` : ''}</div>
+      ${contas.map(c => _saldoLinha(c)).join('')}
+      ${!comSaldo.length ? '<small class="mp-nota">Informe uma vez quanto tem em cada conta: daí pra frente o Falcon mostra quanto tinha antes e depois de cada transação.</small>' : ''}
+    </div>`;
+}
+
+// === BLOCO 5: ABAS ===
 function _pintarAbas() {
-  _ov.querySelector('#cf-abas').innerHTML = ABAS.map(([k, t]) => `<button class="tab-btn ${_aba === k ? 'active' : ''}" data-cf-aba="${k}" type="button">${t}</button>`).join('');
+  _ov.querySelector('#cf-abas').innerHTML = ABAS.map(([k, ic, t]) => `<button class="cf-aba ${_aba === k ? 'active' : ''}" data-cf-aba="${k}" type="button" role="tab" aria-selected="${_aba === k}"><span>${ic}</span>${t}</button>`).join('');
 }
 function _rotuloPeriodo() {
   const hoje = diaISO(new Date()), agora = hoje >= _p.ini && hoje <= _p.fim;
@@ -172,8 +294,10 @@ function _rotuloPeriodo() {
   return agora ? 'Esta semana' : `${_dataBr(_p.ini)} a ${_dataBr(_p.fim)}`;
 }
 function _pintarPeriodo() {
+  const box = _ov.querySelector('#cf-per');
+  if (_aba === 'raiox') { box.innerHTML = ''; return; }   // o Raio-X é uma média do mês, não tem período
   const hoje = diaISO(new Date());
-  _ov.querySelector('#cf-per').innerHTML = `<div class="tab-switch mp-tipo">
+  box.innerHTML = `<div class="tab-switch mp-tipo">
       <button class="tab-btn ${_p.tipo === 'semana' ? 'active' : ''}" data-cf-tipo="semana" type="button">Semana</button>
       <button class="tab-btn ${_p.tipo === 'mes' ? 'active' : ''}" data-cf-tipo="mes" type="button">Mês</button>
     </div>
@@ -186,53 +310,178 @@ function _pintarPeriodo() {
 function _pintarLista() {
   if (!_j || !_ov) return;
   const sc = _ov.querySelector('#cf-scroll'), top = sc.scrollTop;
-  _ov.querySelector('#cf-lista').innerHTML = _corpoHtml();
+  _pintarPeriodo();
+  _ov.querySelector('#cf-lista').innerHTML = _avisosHtml() + ({ raiox: _abaRaioX, negocios: _abaNegocios, pessoal: _abaPessoal, transacoes: _abaTransacoes, cofres: _abaCofres }[_aba])();
   sc.scrollTop = top;
 }
-
-const _ordem = (a, b) => (dataEfetiva(b, _todas()) + b.data).localeCompare(dataEfetiva(a, _todas()) + a.data);
+const _ordem = (a, b) => (dataEfetiva(b, _todas()) + _quando(b)).localeCompare(dataEfetiva(a, _todas()) + _quando(a));
 const _linhaRes = (t, v, c = '', sinal = '') => `<div class="mp-grupo"><span>${t}</span><b class="${v ? c : 'mp-zero'}">${v ? sinal : ''}${brl(v)}</b></div>`;
-
-function _corpoHtml() {
-  const itens = [...(_j.itens || [])].sort(_ordem);
-  const r = MP.resumoMovimentos(itens, _todas(), _regras);
-  const doTipo = itens.filter(i => _aba === 'extrato' || _modal(i) === _aba);
-  const vazio = `<div class="ag-vazio">Nenhum${_aba === 'transf' ? 'a' : ''} ${_aba === 'extrato' ? 'transação' : NOME[_aba]} ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.</div>`;
-  const avisos = `${_j.erros.length ? `<div class="mp-nota cf-erro">⚠️ ${_j.erros.map(_esc).join(' · ')}</div>` : ''}
+const _doPeriodo = () => _p.tipo === 'semana' ? 'da semana' : 'do mês';
+const _resumo = () => MP.resumoMovimentos(_j.itens, _todas(), _regras);
+function _avisosHtml() {
+  return `${_j.erros.length ? `<div class="mp-nota cf-erro">⚠️ ${_j.erros.map(_esc).join(' · ')}</div>` : ''}
     ${_j.cortado ? '<small class="mp-nota">O Mercado Pago mandou só os 500 movimentos mais recentes do mês.</small>' : ''}`;
-  let topo = '';
-  if (_aba === 'extrato') {
-    const pend = itens.filter(_pendente).length;
-    const doMes = _j.mesItens ? _resultadoHtml(MP.resumoMovimentos(_j.mesItens, _todas(), _regras), `do mês · ${MESES[Number(_j.mesRef.slice(5, 7)) - 1]}`, true) : '';
-    topo = `${_resultadoHtml(r, _p.tipo === 'semana' ? 'da semana' : 'do mês')}${doMes}
-      <div class="cf-novos">
-        <button class="btn-secondary cf-novo-gasto" data-cf-novo="gasto" type="button">＋ Gasto</button>
-        <button class="btn-secondary cf-novo-ganho" data-cf-novo="ganho" type="button">＋ Ganho</button>
-        <button class="btn-secondary" data-cf-novo="transf" type="button">＋ Transferência</button>
-      </div>
-      ${pend ? `<div class="cf-pend">❔ ${pend} ${pend === 1 ? 'movimento do Mercado Pago precisa' : 'movimentos do Mercado Pago precisam'} que você diga o que ${pend === 1 ? 'é' : 'são'}: estão marcados aqui embaixo.</div>` : ''}`;
-  } else if (_aba === 'gasto') topo = _resumoGastos(r) + _formOuBotao('gasto');
-  else if (_aba === 'ganho') topo = _resumoGanhos(itens, r) + _formOuBotao('ganho');
-  else topo = _formOuBotao('transf') + _cofresHtml(r);
-  const lista = !doTipo.length ? vazio : _aba === 'extrato' ? _porDia(doTipo) : `<div class="cf-lista">${doTipo.map(i => _linha(i, true)).join('')}</div>`;
-  return `${avisos}${topo}${_aba === 'transf' && doTipo.length ? '<div class="mp-res-tit mp-sub">Transferências</div>' : ''}${lista}${_mpHtml()}`;
 }
 
-function _formOuBotao(tipo) {
-  if (_form?.tipo === tipo) return _formHtml(tipo, _form.t);
-  return `<button class="btn-primary cf-add" data-cf-novo="${tipo}" type="button">＋ Registrar ${NOME[tipo]}</button>`;
+// 🩻 Raio-X: o que a pessoa acha que ganha e gasta por mês (edita no próprio Raio-X)
+function _abaRaioX() {
+  const vazio = !['rendas', 'fixos', 'variaveis', 'dividas'].some(k => (_rx[k] || []).some(x => _num(x.valor ?? x.parcela) > 0));
+  return `<div class="cf-intro">O Raio-X é o que você <b>acha</b> que ganha e gasta num mês. Nas abas Pessoal e Negócios o Falcon compara com o que aconteceu de verdade. E o que você põe aqui vira atalho pronto na hora de registrar.</div>
+    <div id="cf-rx-res">${vazio ? '' : '<div class="ag-load">…</div>'}</div>
+    <button class="btn-primary cf-add" data-cf-raiox type="button">${vazio ? '🩻 Fazer o meu Raio-X' : '✏️ Ajustar o Raio-X'}</button>`;
+}
+// O resumo do Raio-X vem do próprio raio-x.js (mesmo desenho)
+async function _pintarRaioX() {
+  const box = _ov?.querySelector('#cf-rx-res'); if (!box || !box.innerHTML) return;
+  try { const m = await import('./raio-x.js'); if (_aba === 'raiox') box.innerHTML = m.resultadoRaioX(_rx); } catch { box.innerHTML = ''; }
 }
 
+// Estimado no Raio-X pro tamanho do período (semana = mês / 4,33)
+function _estimado(chave) {
+  let mes = 0;
+  if (chave === 'renda') mes = (_rx.rendas || []).reduce((t, r) => { const v = _num(r.valor); return t + (r.por === 'dia' ? v * (Number(r.dias) || 5) * SEM : r.por === 'semana' ? v * SEM : r.por === 'quinzena' ? v * 2 : v); }, 0);
+  else if (chave === 'divida') mes = (_rx.dividas || []).reduce((t, x) => t + _num(x.parcela), 0);
+  else mes = (_rx[chave] || []).reduce((t, x) => t + _num(x.valor), 0);
+  return _p.tipo === 'semana' ? mes / SEM : mes;
+}
+// Recado estimado × real embaixo de cada grupo (Élton: "uma mensagem apenas em cada grupo")
+function _recado(real, est, gasto = true) {
+  if (!est) return '';
+  const pct = Math.round(real / est * 100), por = _p.tipo === 'semana' ? '~' + brl(est) + ' na semana' : brl(est) + ' no mês';
+  const tom = !gasto ? (pct >= 100 ? '✅' : '') : pct > 100 ? '⚠️' : '';
+  return `<small class="cf-recado">🩻 No Raio-X você estimou ${por}. ${gasto ? 'Real' : 'Entrou'}: ${brl(real)} (${pct}%) ${tom}</small>`;
+}
+
+// 👤 Pessoal: resultado e cada grupo com estimado × real
+function _abaPessoal() {
+  const r = _resumo(), g = _gastos(r);
+  const doMes = _j.mesItens ? _resultadoHtml(MP.resumoMovimentos(_j.mesItens, _todas(), _regras), `do mês · ${MESES[Number(_j.mesRef.slice(5, 7)) - 1]}`, true) : '';
+  const guardou = r.guardou + (r.porCat.cofre || 0) + (r.porCat.investimento || 0) + (r.porCat.negocio || 0);
+  const ideal = _estimado('renda') * 0.2;
+  return `${_resultadoHtml(r, _doPeriodo())}${doMes}
+    <div class="mp-res">
+      <div class="mp-res-tit">📂 Por grupo</div>
+      ${_linhaRes('🔺 Ganhos', r.renda, 'mp-v-mais', '+')}${_recado(r.renda, _estimado('renda'), false)}
+      ${_linhaRes(MP.CATS.fixo, g.fixo + r.separado - g.abate, 'mp-v-menos')}${_recado(g.fixo + r.separado - g.abate, _estimado('fixos'))}
+      ${_linhaRes(MP.CATS.variavel, g.variavel, 'mp-v-menos')}${_recado(g.variavel, _estimado('variaveis'))}
+      ${_linhaRes(MP.CATS.divida, g.divida, 'mp-v-menos')}${_recado(g.divida, _estimado('divida'))}
+      ${g.trabalho ? _linhaRes(MP.CATS.trabalho, g.trabalho, 'mp-v-menos') : ''}
+      ${g.semCat ? _linhaRes('❔ Sem classificar', g.semCat, 'mp-v-menos') + '<small class="cf-recado">Diga o que foi na aba Transações.</small>' : ''}
+      ${_linhaRes('🐷 Guardado e investido', guardou, 'mp-v-mais')}${ideal ? `<small class="cf-recado">🎯 O ideal é guardar 20% do que ganha: ${_p.tipo === 'semana' ? '~' : ''}${brl(ideal)} ${_p.tipo === 'semana' ? 'na semana' : 'no mês'}. Você guardou ${brl(guardou)} (${Math.round(guardou / ideal * 100)}%).</small>` : ''}
+      ${!_estimado('fixos') && !_estimado('variaveis') ? '<small class="mp-nota">Faça o Raio-X pra ver aqui o que você estimou × o que aconteceu.</small>' : ''}
+    </div>`;
+}
+
+// Resultado: ganhos − gastos (aporte e investimento NÃO são gasto; conta do negócio fica fora)
+function _resultadoHtml(r, titulo, curto = false) {
+  const g = _gastos(r), sobrou = r.renda - g.total;
+  const aCofre = r.guardou + (r.porCat.cofre || 0), aInvest = r.porCat.investimento || 0, aNeg = r.porCat.negocio || 0, cNeg = r.porCat.conta_negocio || 0;
+  const topo = `<div class="mp-res-tit">📊 Resultado ${titulo}</div>
+      ${_linhaRes('🔺 Ganhos', r.renda, 'mp-v-mais', '+')}
+      ${_linhaRes('🔻 Gastos', g.total, 'mp-v-menos', '−')}
+      <div class="mp-grupo mp-total"><span>${sobrou >= 0 ? '✅ Sobrou' : '⚠️ Gastou mais do que ganhou'}</span><b class="${sobrou >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${sobrou > 0 ? '+' : ''}${brl(sobrou)}</b></div>`;
+  if (curto) return `<div class="mp-res mp-res-mes">${topo}</div>`;
+  return `<div class="mp-res">${topo}
+      ${aCofre || aInvest || aNeg || cNeg ? `<div class="mp-cofre-grupo">Pra onde foi o que sobrou</div>
+      ${aCofre ? _linhaRes('🐷 Aporte no cofre', aCofre, 'mp-v-mais') : ''}
+      ${aInvest ? _linhaRes('📈 Investimento', aInvest, 'mp-v-mais') : ''}
+      ${aNeg ? _linhaRes('💼 Aporte no negócio', aNeg, 'mp-v-mais') : ''}
+      ${cNeg ? _linhaRes('🏢 Contas do negócio', cNeg, 'mp-v-menos', '−') : ''}` : ''}
+      ${g.abate ? `<small class="mp-nota">✔️ ${brl(g.abate)} foi pago com o cofre da conta: já contou como gasto quando você separou.</small>` : ''}
+      ${cNeg ? '<small class="mp-nota">🏢 Conta do negócio não entra no teu resultado: ela aparece na aba Negócios.</small>' : ''}
+      ${aCofre || aInvest || aNeg ? '<small class="mp-nota">Aporte e investimento não são gasto: é o que sobrou mudando de lugar, e continua sendo seu.</small>' : ''}
+    </div>`;
+}
+
+// 💼 Negócios: ganhos, custos, lucro do período + o que você aportou (desde sempre)
+function _abaNegocios() {
+  if (!_negocios.length) return '<div class="ag-vazio">Você ainda não cadastrou nenhum negócio. Cadastre em 💼 Negócios, na Caixa de Ferramentas: daí os ganhos e custos dele aparecem aqui.</div>';
+  const n = _negocios.find(x => x.id === _negSel) || _negocios[0], so1 = _negocios.length === 1;
+  const ok = _j.itens.filter(i => i.status === 'approved');
+  const doNeg = id => !id ? so1 : id === n.id;
+  const ganhos = ok.filter(i => _modal(i) === 'ganho' && _fonte(i) === n.nome);
+  const custos = ok.filter(i => _modal(i) === 'gasto' && _cat(i) === 'conta_negocio' && doNeg(_todas()[i.id]?.neg));
+  const aportesPer = ok.filter(i => _cat(i) === 'negocio' && doNeg(_todas()[i.id]?.neg));
+  const soma = l => l.reduce((s, i) => s + Number(i.valor), 0);
+  const gn = soma(ganhos), cs = soma(custos), lucro = gn - cs;
+  // Aporte de sempre: marcas do Mercado Pago (com a regra pela descrição) + o que foi registrado na mão
+  const ms = [...Object.values(_marcas).map(m => ({ ...m, cat: m.cat || _regras[MP.chaveDesc(m.desc)] || '' })), ..._negAporte];
+  const colocou = ms.filter(m => m.cat === 'negocio' && doNeg(m.neg)).reduce((s, m) => s + (Number(m.valor) || 0), 0);
+  const voltou = ms.filter(m => m.fonte === MP.DEVOLUCAO + n.id).reduce((s, m) => s + (Number(m.valor) || 0), 0);
+  const lista = [...ganhos, ...custos, ...aportesPer].sort(_ordem);
+  return `${so1 ? '' : `<div class="cf-filtros">${_negocios.map(x => `<button class="cf-filtro ${x.id === n.id ? 'active' : ''}" data-cf-neg="${_esc(x.id)}" type="button">${_esc(x.nome)}</button>`).join('')}</div>`}
+    <div class="mp-res cf-res-neg">
+      <div class="mp-res-tit">${_esc(n.nome)} · ${_doPeriodo()}</div>
+      ${_linhaRes('🔺 Ganhos', gn, 'mp-v-mais', '+')}
+      ${_linhaRes('🏢 Custos', cs, 'mp-v-menos', '−')}
+      <div class="mp-grupo mp-total"><span>${lucro >= 0 ? '✅ Lucro' : '⚠️ Prejuízo'}</span><b class="${lucro >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${lucro > 0 ? '+' : ''}${brl(lucro)}</b></div>
+      ${gn ? `<small class="mp-nota">Margem: ${Math.round(lucro / gn * 100)}% do que entrou ficou de lucro.</small>` : '<small class="mp-nota">Pra um ganho aparecer aqui, ele precisa estar marcado com a renda deste negócio.</small>'}
+    </div>
+    ${colocou || voltou ? `<div class="mp-res">
+      <div class="mp-res-tit">💼 Teu dinheiro no negócio <small>(desde o começo)</small></div>
+      ${_linhaRes('Você colocou', colocou, 'mp-v-mais')}
+      ${_linhaRes('Já voltou pra você', voltou, 'mp-v-neutro')}
+      <div class="mp-grupo mp-total"><span>${colocou - voltou > 0 ? 'O negócio ainda te deve' : 'Já voltou tudo'}</span><b class="mp-v-neutro">${brl(Math.max(0, colocou - voltou))}</b></div>
+    </div>` : ''}
+    ${lista.length ? `<div class="mp-res-tit mp-sub">Movimentos ${_doPeriodo()}</div><div class="cf-lista">${lista.map(i => _linha(i, true)).join('')}</div>` : ''}`;
+}
+
+// 📋 Transações: saldo, registrar e o extrato por dia
+function _abaTransacoes() {
+  const itens = [..._j.itens].sort(_ordem);
+  const doTipo = itens.filter(i => _filtro === 'todas' || _modal(i) === _filtro);
+  const pend = itens.filter(_pendente).length;
+  const botoes = _form ? _formHtml(_form.tipo, _form.t) : `<div class="cf-novos">
+      <button class="btn-secondary" data-cf-novo="gasto" type="button">＋ Gasto</button>
+      <button class="btn-secondary" data-cf-novo="ganho" type="button">＋ Ganho</button>
+      <button class="btn-secondary" data-cf-novo="transf" type="button">＋ Transferência</button>
+    </div>`;
+  const vazio = `<div class="ag-vazio">Nenhuma transação ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.</div>`;
+  return `${_saldosHtml()}${botoes}
+    ${pend ? `<div class="cf-pend">❔ ${pend} ${pend === 1 ? 'movimento do Mercado Pago precisa' : 'movimentos do Mercado Pago precisam'} que você diga o que ${pend === 1 ? 'é' : 'são'}: estão marcados aqui embaixo.</div>` : ''}
+    <div class="cf-filtros">${FILTROS.map(([k, t]) => `<button class="cf-filtro ${_filtro === k ? 'active' : ''}" data-cf-filtro="${k}" type="button">${t}</button>`).join('')}</div>
+    ${doTipo.length ? _porDia(doTipo) : vazio}
+    ${_mpHtml()}`;
+}
 function _porDia(itens) {
   const m = _todas(), dias = new Map();
   for (const i of itens) { const d = dataEfetiva(i, m); if (!dias.has(d)) dias.set(d, []); dias.get(d).push(i); }
   return [...dias].map(([d, l]) => {
     const [y, mo, dd] = d.split('-').map(Number), dt = new Date(y, mo - 1, dd);
-    return `<div class="cf-dia">${DIAS[dt.getDay()]}, ${dd} de ${MESES[mo - 1]}</div><div class="cf-lista">${l.map(i => _linha(i, false)).join('')}</div>`;
+    return `<div class="cf-dia">${DIAS[dt.getDay()]}, ${dd} de ${MESES[mo - 1]}</div><div class="cf-lista">${l.map(i => _linha(i, _filtro !== 'todas')).join('')}</div>`;
   }).join('');
 }
 
-// Uma linha: nome, modalidade · conta · categoria, valor. cheio = tela da modalidade (mostra tudo pra mexer)
+// 🐷 Cofrinhos: saldo de cada cofre + o que guardou e resgatou no período (guardar verde, resgatar branco)
+function _abaCofres() {
+  const r = _resumo(), nomes = new Set([...Object.keys(r.cofres), ..._usadas.cofres, ...Object.keys(_saldos).filter(c => c.startsWith('cofre:')).map(c => c.slice(6))]);
+  for (const i of _j.todos) if (i.tipo === 'cofre' && i.cofre) nomes.add(i.cofre);
+  if (!nomes.size) return `<div class="ag-vazio">Nenhum cofrinho ainda. Os cofrinhos do Mercado Pago aparecem aqui sozinhos; pra outro cofre, registre uma transferência pra ele.</div>
+    <button class="btn-primary cf-add" data-cf-novo="transf" type="button">＋ Guardar num cofre</button>`;
+  const card = nome => {
+    const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) }, k = 'cofre:' + nome;
+    return `<div class="mp-cofre cf-cofre">
+        <div class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small>${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small></div>
+        ${_saldoLinha(k, 'Saldo')}
+      </div>`;
+  };
+  const todos = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const reservas = todos.filter(n => !MP.ehCofreDeConta(n)), contas = todos.filter(n => MP.ehCofreDeConta(n));
+  return `<small class="mp-nota mp-nota-top">Guardar e resgatar não é ganho nem gasto: é o seu dinheiro mudando de lugar.</small>
+    ${reservas.length ? `<div class="mp-res"><div class="mp-res-tit">Reservas e objetivos</div>${reservas.map(card).join('')}</div>` : ''}
+    ${contas.length ? `<div class="mp-res"><div class="mp-res-tit">Contas do mês <small>(o que você separa já conta como gasto fixo; pagar com ele não conta de novo)</small></div>${contas.map(card).join('')}</div>` : ''}
+    <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar ou resgatar</button>`;
+}
+
+function _mpHtml() {
+  if (_conectado) return `<div class="cf-mp">🔗 <span><b>Mercado Pago conectado.</b> O que entra e sai dele aparece aqui sozinho. O Falcon só lê: quem mexe no dinheiro é você.</span>
+      <button class="mp-desc-btn" data-mp-desc type="button">Desconectar</button></div>`;
+  return `<div class="cf-mp cf-mp-off">🔗 <span><b>Conecte o Mercado Pago</b> e tudo o que entra e sai dele aparece aqui sozinho. O Falcon só lê, não tem custo e você desconecta quando quiser.</span>
+      <button class="btn-primary" data-mp-conectar type="button">⚡ Conectar</button></div>`;
+}
+
+// === BLOCO 6: LINHA DO EXTRATO E MARCAÇÕES DO MERCADO PAGO ===
+// Uma linha: nome, modalidade · conta · categoria, valor e saldo. cheio = mostra tudo pra mexer
 function _linha(i, cheio) {
   const md = _modal(i), t = i.manual, ok = i.status === 'approved', cat = _cat(i);
   let nome, onde, oque = '', cls = 'mp-v-neutro', sinal = '';
@@ -257,19 +506,21 @@ function _linha(i, cheio) {
     else if (i.tipo === 'transferencia' && !_fonte(i)) oque = '❔ de onde veio?';
   }
   const tipoTx = { gasto: '🔻 Gasto', ganho: '🔺 Ganho', transf: '🔁 Transferência' }[md];
-  const quando = cheio ? _dataBr(dataEfetiva(i, _todas())) : (t ? '' : _hora(i.data));
-  const sub = [_aba === 'extrato' ? tipoTx : '', onde, oque, quando, MP.STATUS[i.status] || ''].filter(Boolean).map(_esc).join(' · ');
+  const quando = _aba === 'transacoes' ? (t ? '' : _hora(i.data)) : _dataBr(dataEfetiva(i, _todas()));
+  const sub = [_aba === 'transacoes' && _filtro === 'todas' ? tipoTx : '', onde, oque, quando, MP.STATUS[i.status] || ''].filter(Boolean).map(_esc).join(' · ');
+  const saldo = (_sal?.porItem[i.id] || []).map(s => `${_esc(_nomeConta(s.conta))}: ${brl(s.antes)} → ${brl(s.depois)}`).join(' · ');
   const mexer = ok && !t && (cheio || _pendente(i) || _mexidos.has(i.id));
   return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}">
       <div class="mp-item-linha">
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>${sub}</small></div>
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}</div>
       </div>
+      ${saldo ? `<small class="cf-saldo-mov">💰 ${saldo}</small>` : ''}
       ${mexer && i.tipo === 'transferencia' ? _marcaSelect(i) : ''}
       ${mexer && i.tipo === 'entrada' && cheio ? _marcaSelect(i, true) : ''}
       ${mexer && cheio && md === 'ganho' ? _semanaSelect(i) : ''}
       ${mexer && i.tipo === 'gasto' ? _catSelect(i) : ''}
-      ${t ? `<div class="cf-acoes"><button class="mt-link-mini" data-cf-editar="${_esc(t.id)}" type="button">✏️ Editar</button><button class="mt-link-mini" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar</button></div>` : ''}
+      ${t && _aba === 'transacoes' ? `<div class="cf-acoes"><button class="mt-link-mini" data-cf-editar="${_esc(t.id)}" type="button">✏️ Editar</button><button class="mt-link-mini" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar</button></div>` : ''}
     </div>`;
 }
 
@@ -318,115 +569,43 @@ function _catSelect(i) {
     ${_negSelect(i, cat)}`;
 }
 
-// Resultado: ganhos − gastos (aporte e investimento NÃO são gasto; conta do negócio fica fora)
-function _resultadoHtml(r, titulo, curto = false) {
-  const fixo = r.porCat.fixo || 0, variavel = r.porCat.variavel || 0, semCat = r.porCat.sem || 0;
-  const trabalho = (r.porCat.trabalho || 0) + (r.gasMao || 0);
-  // Conta separada no cofre de conta já é gasto quando separa; pagar com o dinheiro dele abate
-  const pagos = fixo + variavel + semCat + trabalho, abate = Math.min(r.usado, pagos);
-  const gastos = pagos + r.separado - abate, sobrou = r.renda - gastos;
-  const aCofre = r.guardou + (r.porCat.cofre || 0), aInvest = r.porCat.investimento || 0, aNeg = r.porCat.negocio || 0, cNeg = r.porCat.conta_negocio || 0;
-  const topo = `<div class="mp-res-tit">📊 Resultado ${titulo}</div>
-      ${_linhaRes('🔺 Ganhos', r.renda, 'mp-v-mais', '+')}
-      ${_linhaRes('🔻 Gastos', gastos, 'mp-v-menos', '−')}
-      <div class="mp-grupo mp-total"><span>${sobrou >= 0 ? '✅ Sobrou' : '⚠️ Gastou mais do que ganhou'}</span><b class="${sobrou >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${sobrou > 0 ? '+' : sobrou < 0 ? '−' : ''}${brl(Math.abs(sobrou))}</b></div>`;
-  if (curto) return `<div class="mp-res mp-res-mes">${topo}</div>`;
-  return `<div class="mp-res">${topo}
-      ${aCofre || aInvest || aNeg || cNeg ? `<div class="mp-cofre-grupo">Pra onde foi o que sobrou</div>
-      ${aCofre ? _linhaRes('🐷 Aporte no cofre', aCofre, 'mp-v-mais') : ''}
-      ${aInvest ? _linhaRes('📈 Investimento', aInvest, 'mp-v-mais') : ''}
-      ${aNeg ? _linhaRes('💼 Aporte no negócio', aNeg, 'mp-v-mais') : ''}
-      ${cNeg ? _linhaRes('🏢 Contas do negócio', cNeg, 'mp-v-menos', '−') : ''}` : ''}
-      ${semCat ? `<small class="mp-nota">❔ ${brl(semCat)} ainda sem dizer o que foi: entra como gasto até você escolher.</small>` : ''}
-      ${cNeg ? '<small class="mp-nota">🏢 Conta do negócio não entra no teu resultado: ela aparece no Financeiro do negócio.</small>' : ''}
-      ${aCofre || aInvest || aNeg ? '<small class="mp-nota">Aporte e investimento não são gasto: é o que sobrou mudando de lugar, e continua sendo seu.</small>' : ''}
-    </div>`;
-}
-
-function _resumoGastos(r) {
-  const fixo = r.porCat.fixo || 0, variavel = r.porCat.variavel || 0, semCat = r.porCat.sem || 0;
-  const trabalho = (r.porCat.trabalho || 0) + (r.gasMao || 0), cNeg = r.porCat.conta_negocio || 0;
-  const pagos = fixo + variavel + semCat + trabalho, abate = Math.min(r.usado, pagos), total = pagos + r.separado - abate;
-  return `<div class="mp-res cf-res-gasto">
-      <div class="mp-res-tit">🔻 Gastos ${_p.tipo === 'semana' ? 'da semana' : 'do mês'}</div>
-      ${_linhaRes(MP.CATS.fixo, fixo, 'mp-v-menos')}
-      ${_linhaRes(MP.CATS.variavel, variavel, 'mp-v-menos')}
-      ${trabalho ? _linhaRes(MP.CATS.trabalho, trabalho, 'mp-v-menos') : ''}
-      ${r.separado ? _linhaRes('🗓️ Separado pras contas (cofre de conta)', r.separado, 'mp-v-menos') : ''}
-      ${abate ? _linhaRes('✔️ Pago com o cofre da conta', abate, 'mp-v-neutro', '−') : ''}
-      ${semCat ? _linhaRes('❔ Sem classificar', semCat, 'mp-v-menos') : ''}
-      <div class="mp-grupo mp-total"><span>Total</span><b class="${total ? 'mp-v-menos' : 'mp-zero'}">${total ? '−' : ''}${brl(total)}</b></div>
-      ${cNeg ? `<small class="mp-nota">🏢 Contas do negócio: ${brl(cNeg)} (fora do teu resultado).</small>` : ''}
-      ${abate ? '<small class="mp-nota">✔️ O que foi pago com o cofre da conta já contou como gasto quando você separou.</small>' : ''}
-    </div>`;
-}
-
-function _resumoGanhos(itens, r) {
-  const por = new Map(), m = _todas();
-  for (const i of itens.filter(i => _modal(i) === 'ganho' && i.status === 'approved')) {
-    const f = _fonte(i) && !_fonte(i).startsWith('__') ? _fonte(i) : 'Sem dizer de qual renda';
-    por.set(f, (por.get(f) || 0) + (Number(m[i.id]?.ganho) || i.valor));
-  }
-  return `<div class="mp-res cf-res-ganho">
-      <div class="mp-res-tit">🔺 Ganhos ${_p.tipo === 'semana' ? 'da semana' : 'do mês'}</div>
-      ${[...por].sort((a, b) => b[1] - a[1]).map(([f, v]) => _linhaRes(_esc(f), v, 'mp-v-mais')).join('')}
-      <div class="mp-grupo mp-total"><span>Total</span><b class="${r.renda ? 'mp-v-mais' : 'mp-zero'}">${r.renda ? '+' : ''}${brl(r.renda)}</b></div>
-      ${r.taxas ? `<small class="mp-nota">Taxas do Mercado Pago nas vendas: ${brl(r.taxas)}.</small>` : ''}
-    </div>`;
-}
-
-// Cofres: guardar em verde, resgatar em branco (Élton, 09/12)
-function _cofresHtml(r) {
-  const todos = Object.entries(r.cofres);
-  if (!todos.length) return '';
-  const reservas = todos.filter(([, c]) => !c.conta).sort((a, b) => (b[1].guardou - b[1].resgatou) - (a[1].guardou - a[1].resgatou));
-  const contas = todos.filter(([, c]) => c.conta).sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
-  return `<div class="mp-res">
-      <div class="mp-res-tit">🐷 Cofres</div>
-      <small class="mp-nota mp-nota-top">Guardar e resgatar não é ganho nem gasto: é o seu dinheiro mudando de lugar.</small>
-      ${reservas.length ? '<div class="mp-cofre-grupo">Reservas e objetivos</div>' : ''}
-      ${reservas.map(([nome, c]) => { const liq = c.guardou - c.resgatou; return `<div class="mp-cofre">
-        <div class="mp-item-tx"><b>${_esc(nome)}</b><small>guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · resgatou ${brl(c.resgatou)}</small></div>
-        <div class="mp-item-v ${liq >= 0 ? 'mp-v-mais' : 'mp-v-neutro'}">${liq > 0 ? '+' : liq < 0 ? '−' : ''}${brl(Math.abs(liq))}</div>
-      </div>`; }).join('')}
-      ${contas.length ? '<div class="mp-cofre-grupo">Contas do mês <small>(o que você separa já conta como gasto fixo; pagar com ele não conta de novo)</small></div>' : ''}
-      ${contas.map(([nome, c]) => `<div class="mp-cofre">
-        <div class="mp-item-tx"><b>${_esc(nome)}</b><small>separou ${brl(c.guardou)}${c.resgatou ? ` · usou ${brl(c.resgatou)}` : ''}</small></div>
-      </div>`).join('')}
-    </div>`;
-}
-
-function _mpHtml() {
-  if (_conectado) return `<div class="cf-mp">🔗 <span><b>Mercado Pago conectado.</b> O que entra e sai dele aparece aqui sozinho. O Falcon só lê: quem mexe no dinheiro é você.</span>
-      <button class="mp-desc-btn" data-mp-desc type="button">Desconectar</button></div>`;
-  return `<div class="cf-mp cf-mp-off">🔗 <span><b>Conecte o Mercado Pago</b> e tudo o que entra e sai dele aparece aqui sozinho. O Falcon só lê, não tem custo e você desconecta quando quiser.</span>
-      <button class="btn-primary" data-mp-conectar type="button">⚡ Conectar</button></div>`;
-}
-
-// === BLOCO 5: FORMULÁRIO ===
+// === BLOCO 7: FORMULÁRIO ===
 // Contas pra escolher: Mercado Pago, Dinheiro e as que a pessoa já usou
-function _contas() { return [...new Set(['Mercado Pago', 'Dinheiro', ..._usadas.contas])]; }
+function _contas() { return [...new Set([CONTA_MP, 'Dinheiro', ..._usadas.contas])]; }
 function _cofres() {
-  const doMp = Object.values(_cacheMp).flatMap(j => j.itens || []).filter(i => i.tipo === 'cofre' && i.cofre).map(i => i.cofre);
+  const doMp = (_j?.todos || []).filter(i => i.tipo === 'cofre' && i.cofre).map(i => i.cofre);
   return [...new Set([..._usadas.cofres, ...doMp])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 const _opt = (v, t, sel) => `<option value="${_esc(v)}"${sel === v ? ' selected' : ''}>${_esc(t)}</option>`;
 function _contaOpts(sel) { return _contas().map(c => _opt(c, c, sel)).join('') + _opt(NOVA, '＋ Outra conta…', ''); }
 // Saiu de / entrou em: contas, cofres e (entrou em) negócio e investimento
 function _ondeSelect(nome, sel, lado) {
-  const cofres = _cofres();
   return `<select class="rx-sel" name="${nome}" data-cf-onde required>
       <option value=""${!sel ? ' selected' : ''}>Escolher…</option>
       <optgroup label="Contas">${_contaOpts(sel)}</optgroup>
-      <optgroup label="Cofres">${cofres.map(c => _opt('cofre:' + c, '🐷 ' + c, sel)).join('')}${_opt(NOVO_COFRE, '＋ Outro cofre…', '')}</optgroup>
+      <optgroup label="Cofres">${_cofres().map(c => _opt('cofre:' + c, '🐷 ' + c, sel)).join('')}${_opt(NOVO_COFRE, '＋ Outro cofre…', '')}</optgroup>
       ${_negocios.length ? `<optgroup label="${lado === 'para' ? 'Aporte no negócio' : 'O negócio te devolveu'}">${_negocios.map(n => _opt('negocio:' + n.id, n.nome, sel)).join('')}</optgroup>` : ''}
       ${lado === 'para' ? `<optgroup label="Mercado financeiro">${_opt('invest', '📈 Investimento', sel)}</optgroup>` : ''}
     </select>
     <input class="rx-nome" name="${nome}_nova" maxlength="60" hidden>`;
 }
+// Atalhos do Raio-X: o que a pessoa pôs lá vira modalidade pronta (Élton, 09/12)
+function _atalhos(tipo) {
+  const nome = x => String(x.nome || '').trim();
+  let lista = [];
+  if (tipo === 'gasto') lista = [
+    ...(_rx.fixos || []).filter(nome).map(x => ({ n: nome(x), cat: 'fixo', v: _num(x.valor) })),
+    ...(_rx.dividas || []).filter(nome).map(x => ({ n: nome(x), cat: 'divida', v: _num(x.parcela) })),
+    ...(_rx.variaveis || []).filter(nome).map(x => ({ n: nome(x).replace(/\s*\(.*\)$/, ''), cat: 'variavel', v: 0 })),
+  ];
+  else if (tipo === 'ganho') lista = (_rx.rendas || []).filter(nome).map(x => ({ n: nome(x), renda: _rendas.find(r => r.replace(/^\S+\s/, '').toLowerCase() === nome(x).toLowerCase()) || `💵 ${nome(x)}`, v: 0 }));
+  if (!lista.length) return '';
+  return `<div class="cf-atalhos"><small>Do teu Raio-X:</small>${lista.map(a => `<button class="cf-atalho" type="button" data-cf-atalho="${_esc(JSON.stringify(a))}">${_esc(a.n)}</button>`).join('')}</div>`;
+}
 
 function _formHtml(tipo, t = null) {
-  const lembrada = localStorage.getItem('falcon_cf_conta_' + tipo) || (_conectado ? 'Mercado Pago' : 'Dinheiro');
+  // Conectado: o que passa pelo Mercado Pago já entra sozinho, então o normal aqui é o resto (dinheiro, outro banco)
+  const lembrada = localStorage.getItem('falcon_cf_conta_' + tipo) || 'Dinheiro';
   const conta = t?.conta || (tipo === 'transf' ? '' : lembrada);
   const valor = t ? Number(t.valor).toFixed(2).replace('.', ',') : '';
   let campos = '';
@@ -452,10 +631,12 @@ function _formHtml(tipo, t = null) {
     <small class="mp-nota">Guardar no cofre, aportar no negócio e investir não é gasto: é o seu dinheiro mudando de lugar.</small>`;
   return `<form class="ent-form cf-form cf-form-${tipo}" data-cf-salvar="${tipo}">
     <div class="ent-form-tit">${t ? 'Editar' : 'Registrar'} ${NOME[tipo]}</div>
+    ${t ? '' : _atalhos(tipo)}
     <input class="rx-nome" name="descricao" maxlength="120" placeholder="Nome da transação (ex.: ${tipo === 'gasto' ? 'Mercado, Gasolina, Aluguel' : tipo === 'ganho' ? 'Uber, Cliente, Salário' : 'Guardar pra reserva'})" value="${_esc(t?.descricao || '')}" required aria-label="Nome da transação">
     <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${valor}" required aria-label="Valor">
       <input class="rx-num ent-data" name="data" type="date" value="${t?.data || diaISO(new Date())}" required aria-label="Data"></div>
     ${campos}
+    ${_conectado ? '<small class="mp-nota cf-aviso-mp">O que passa pelo Mercado Pago (Pix, cartão, cofrinho) já aparece sozinho: registre aqui só o que não aparece, pra não contar duas vezes.</small>' : ''}
     <div class="rx-linha"><button class="btn-secondary" data-cf-cancelar type="button">Cancelar</button><button class="btn-primary" type="submit">${t ? 'Salvar' : 'Registrar'}</button></div>
   </form>`;
 }
@@ -469,9 +650,13 @@ function _valorOnde(fd, nome) {
   return v;
 }
 
-// === BLOCO 6: AÇÕES ===
+// === BLOCO 8: AÇÕES ===
+function _irAba(aba) {
+  _aba = aba; _pintarAbas(); _pintarLista();
+  if (aba === 'raiox') _pintarRaioX();
+}
 function _abrirForm(tipo, t = null) {
-  _form = { tipo, t }; _aba = tipo;
+  _form = { tipo, t }; _aba = 'transacoes';
   _pintarAbas(); _pintarLista();
   const f = _ov.querySelector('.cf-form'); if (!f) return;
   f.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -480,7 +665,11 @@ function _abrirForm(tipo, t = null) {
 
 async function _clique(e) {
   const aba = e.target.closest('[data-cf-aba]');
-  if (aba) { if (aba.dataset.cfAba === _aba) return; _aba = aba.dataset.cfAba; if (_form && _form.tipo !== _aba) _form = null; _pintarAbas(); _pintarLista(); return; }
+  if (aba) { if (aba.dataset.cfAba !== _aba) _irAba(aba.dataset.cfAba); return; }
+  const fil = e.target.closest('[data-cf-filtro]');
+  if (fil) { _filtro = fil.dataset.cfFiltro; _pintarLista(); return; }
+  const ng = e.target.closest('[data-cf-neg]');
+  if (ng) { _negSel = ng.dataset.cfNeg; _pintarLista(); return; }
   const tipo = e.target.closest('[data-cf-tipo]');
   if (tipo) {
     if (tipo.dataset.cfTipo === _p.tipo) return;
@@ -489,9 +678,37 @@ async function _clique(e) {
   }
   const nav = e.target.closest('[data-cf-andar]');
   if (nav) { const prox = andar(_p, Number(nav.dataset.cfAndar)); if (prox.ini > diaISO(new Date())) return; _p = prox; _carregarPeriodo(); return; }
+  if (e.target.closest('[data-cf-raiox]')) {
+    import('./raio-x.js').then(m => m.abrirRaioX({ aoFechar: async () => { await _carregarBase(); if (_ov) { _pintarLista(); if (_aba === 'raiox') _pintarRaioX(); } } }))
+      .catch(er => showToast(er.message, 'error'));
+    return;
+  }
+  const at = e.target.closest('[data-cf-atalho]');
+  if (at) {
+    const a = JSON.parse(at.dataset.cfAtalho), f = at.closest('form');
+    f.descricao.value = a.n;
+    if (a.v) f.valor.value = a.v.toFixed(2).replace('.', ',');
+    if (a.cat && f.categoria) { f.categoria.value = a.cat; f.categoria.dataset.mexeu = '1'; }
+    if (a.renda && f.categoria) {
+      if (![...f.categoria.options].some(o => o.value === a.renda)) f.categoria.insertAdjacentHTML('afterbegin', _opt(a.renda, a.renda, ''));
+      f.categoria.value = a.renda;
+    }
+    f.querySelectorAll('.cf-atalho').forEach(b => b.classList.toggle('active', b === at));
+    (a.v ? f.querySelector('[type="submit"]') : f.valor)?.focus();
+    return;
+  }
   const novo = e.target.closest('[data-cf-novo]');
   if (novo) { _abrirForm(novo.dataset.cfNovo); return; }
   if (e.target.closest('[data-cf-cancelar]')) { _form = null; _pintarLista(); return; }
+  const sa = e.target.closest('[data-cf-saldo]');
+  if (sa) { _saldoAberto = sa.dataset.cfSaldo; _pintarLista(); _ov.querySelector('.cf-saldo-form input')?.focus(); return; }
+  if (e.target.closest('[data-cf-saldo-x]')) { _saldoAberto = ''; _pintarLista(); return; }
+  const st = e.target.closest('[data-cf-saldo-tirar]');
+  if (st) {
+    try { await _salvarSaldo(st.dataset.cfSaldoTirar, null); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Pronto.', 'success'); }
+    catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); }
+    return;
+  }
   const ed = e.target.closest('[data-cf-editar]');
   if (ed) { const t = (_j?.itens || []).find(i => i.manual?.id === ed.dataset.cfEditar)?.manual; if (t) _abrirForm(t.tipo, t); return; }
   const ap = e.target.closest('[data-cf-apagar]');
@@ -499,7 +716,7 @@ async function _clique(e) {
     const t = (_j?.itens || []).find(i => i.manual?.id === ap.dataset.cfApagar)?.manual; if (!t) return;
     const ok = await confirmModal({ title: 'Apagar essa transação?', message: `${t.descricao} · ${brl(t.valor)} · ${_dataBr(t.data)}. Não dá pra desfazer.`, confirmText: 'Sim, apagar', cancelText: 'Não', danger: true });
     if (!ok) return;
-    try { await apagarTransacao(t.id); _cacheMan = {}; showToast('Apagada.', 'success'); _carregarPeriodo(); }
+    try { await apagarTransacao(t.id); _cacheMan = {}; showToast('Apagada.', 'success'); _recarregarNegocio(); _carregarPeriodo(); }
     catch (er) { showToast(`Não apagou: ${er.message}`, 'error'); }
     return;
   }
@@ -528,6 +745,7 @@ async function _clique(e) {
   }
 }
 const _item = id => (_j?.itens || []).find(i => i.id === id);
+const _recarregarNegocio = () => negocioManual().then(l => { _negAporte = l; }).catch(() => {});
 
 // Nome do gasto que já tem regra: a categoria vem sozinha
 function _digitou(e) {
@@ -578,12 +796,21 @@ async function _mudou(e) {
 }
 
 async function _salvar(e) {
+  // Informar saldo de uma conta
+  const fs = e.target.closest('[data-cf-saldo-salvar]');
+  if (fs) {
+    e.preventDefault();
+    const v = _num(new FormData(fs).get('valor'));
+    try { await _salvarSaldo(fs.dataset.cfSaldoSalvar, v); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Saldo anotado ✓', 'success'); }
+    catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); }
+    return;
+  }
   const f = e.target.closest('[data-cf-salvar]'); if (!f) return;
   e.preventDefault();
-  const tipo = f.dataset.cfSalvar, fd = new FormData(f), { valor } = await import('./raio-x.js');
+  const tipo = f.dataset.cfSalvar, fd = new FormData(f);
   const categoria = tipo === 'ganho' ? _valorOnde(fd, 'categoria') : String(fd.get('categoria') || '');
   const t = {
-    id: _form?.t?.id, tipo, descricao: fd.get('descricao'), valor: valor(fd.get('valor')), data: fd.get('data'),
+    id: _form?.t?.id, tipo, descricao: fd.get('descricao'), valor: _num(fd.get('valor')), data: fd.get('data'),
     conta: _valorOnde(fd, 'conta'), destino: tipo === 'transf' ? _valorOnde(fd, 'destino') : null, categoria,
     negocio: tipo === 'gasto' && categoria === 'conta_negocio' ? (String(fd.get('negocio') || '') || (_negocios.length === 1 ? _negocios[0].id : '')) : null,
   };
@@ -595,6 +822,7 @@ async function _salvar(e) {
     const novo = !t.id;
     _form = null; _cacheMan = {};
     contasUsadas().then(u => { _usadas = u; }).catch(() => {});
+    _recarregarNegocio();
     if (tipo === 'ganho' && t.categoria && !_rendas.includes(t.categoria)) _rendas = [..._rendas, t.categoria];
     showToast(`${novo ? 'Registrado' : 'Salvo'} ✓`, 'success');
     // Data fora do período que está na tela: vai pro período dela

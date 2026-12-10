@@ -1,5 +1,7 @@
 // ═══════════════════════════════════════════════════════════════
-// raio-x.js — 🩻 Raio-X do mês (Organização Financeira › Pessoal, F1) — Élton, 04/12/2026
+// raio-x.js — 🩻 Raio-X do mês (Organização Financeira › Controle financeiro › aba Raio-X) — Élton, 04/12/2026
+// 09/12: o Raio-X é o que a pessoa ACHA que gasta (estimativa), não o plano. Vira aba do Controle, e cada
+// grupo de gastos do controle mostra estimado × real. Os itens dele viram atalhos prontos no registrar.
 // ─── ÍNDICE ──────────────────────────────────────────────────
 // BLOCO 1: CONTAS (quanto ganha, quanto gasta, o que sobra e o que fazer)
 // BLOCO 2: BANCO (tabela fin_raiox, uma linha por pessoa)
@@ -113,9 +115,10 @@ const INICIAL = () => ({
   ticket: '',
 });
 
-let _d = null, _timer = null, _ov = null;
+let _d = null, _timer = null, _ov = null, _aoFechar = null;
 
-export async function abrirRaioX() {
+export async function abrirRaioX({ aoFechar } = {}) {
+  _aoFechar = aoFechar || null;
   if (document.getElementById('raiox-ov')) return;
   _ov = document.createElement('div');
   _ov.className = 'modal-overlay'; _ov.id = 'raiox-ov';
@@ -128,7 +131,7 @@ export async function abrirRaioX() {
     <div class="ag-scroll" id="rx-scroll"><div class="ag-load">Carregando…</div></div>
   </div></div>`;
   document.body.appendChild(_ov);
-  trapModalBack(() => { _salvarJa(); _ov?.remove(); _ov = null; });
+  trapModalBack(async () => { _ov?.remove(); _ov = null; await _salvarJa(); const f = _aoFechar; _aoFechar = null; f?.(); });
   _ov.querySelector('[data-rx-voltar]').addEventListener('click', () => history.back());
   try { _d = (await lerRaioX()) || INICIAL(); }
   catch (e) { _ov.querySelector('#rx-scroll').innerHTML = `<div class="ag-erro">Não deu pra abrir o Raio-X.<br><small>${_esc(e.message)}</small></div>`; return; }
@@ -141,7 +144,7 @@ function _desenhar() {
   box.innerHTML = `
     <div class="rx-intro">Bota aqui <b>tudo</b> o que você ganha e gasta num mês, até as dívidas. Assim você vê de cara se gasta mais do que ganha e quanto precisa pra sobrar pros seus objetivos.<br><small>É uma estimativa: conforme você registrar os gastos do dia a dia, o Falcon ajusta com o valor real.</small></div>
     <div id="rx-resultado">${_resultadoHtml()}</div>
-    ${_secao('rendas', '💵 O que você ganha', 'A média de cada renda: salário, o que o negócio te paga, bicos… do jeito que você recebe. O que entra de verdade você vê em 💰 Entradas.', '＋ Outra renda')}
+    ${_secao('rendas', '💵 O que você ganha', 'A média de cada renda: salário, o que o negócio te paga, bicos… do jeito que você recebe. O que entra de verdade você vê no 📊 Controle financeiro.', '＋ Outra renda')}
     ${_secao('fixos', '🏠 Contas fixas', 'O que vem todo mês: aluguel, luz, internet, escola, plano de saúde…', '＋ Outra conta fixa')}
     ${_secao('variaveis', '🛒 Gastos que variam', 'Uma média por mês. Se não sabe, chuta: dá pra ajustar depois.', '＋ Outro gasto')}
     ${_secao('dividas', '💳 Dívidas e parcelas', 'Cartão parcelado, empréstimo, financiamento… quanto paga por mês e quantas parcelas faltam.', '＋ Dívida ou parcela')}
@@ -192,8 +195,10 @@ function _linhaHtml(k, x) {
     </div>`;
 }
 
-function _resultadoHtml() {
-  const r = resumo(_d);
+function _resultadoHtml() { return resultadoRaioX(_d); }
+// Também usado na aba Raio-X do Controle financeiro
+export function resultadoRaioX(d = {}) {
+  const r = resumo(d);
   if (r.status === 'vazio') return '<div class="rx-res rx-res-vazio">Preencha o que você ganha e as suas contas aqui embaixo: o resultado aparece aqui na hora.</div>';
   const pct = v => r.renda ? Math.min(100, Math.max(0, v / Math.max(r.renda, r.gastos) * 100)) : 0;
   const cab = r.status === 'vermelho' ? `🔴 Você gasta <b>${brl(-r.saldo)}</b> a mais do que ganha por mês.`
@@ -286,7 +291,13 @@ function _mudou() {
 async function _salvarJa() {
   if (!_timer || !_d) return;
   clearTimeout(_timer); _timer = null;
-  try { await salvarRaioX(_d); _marca('Salvo ✓'); }
+  // Junta com o que está no banco: as marcas, regras e saldos do Controle podem ter mudado enquanto isso
+  try {
+    const atual = (await lerRaioX()) || {};
+    const { rendas, fixos, variaveis, dividas, ticket } = _d;
+    await salvarRaioX({ ...atual, rendas, fixos, variaveis, dividas, ticket });
+    _marca('Salvo ✓');
+  }
   catch (e) { _marca(''); showToast(`Não salvou: ${e.message}`, 'error'); }
 }
 const _marca = t => { const m = document.getElementById('rx-salvo'); if (m) m.textContent = t; };
