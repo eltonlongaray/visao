@@ -349,7 +349,7 @@ export async function abrirPresente({ servicos = [], marca = '', linkAgenda = ''
     const uid = auth.currentUser?.uid; if (!uid) { showToast('Sessão expirada', 'error'); return; }
     const usados = new Set(existentes.map(x => String(x.codigo).toUpperCase()));
     let codigo;
-    do { codigo = 'PRESENTE-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), b => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join(''); } while (usados.has(codigo));
+    do { codigo = 'PRESENTE-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join(''); } while (usados.has(codigo));
     const validade = new Date(Date.now() + dias * 864e5).toISOString().slice(0, 10);
     const b = ov.querySelector('#pr-criar'); b.disabled = true; b.textContent = 'Gerando…';
     const row = { owner_id: uid, codigo, tipo: 'presente', desconto: 100, limite: 1, ativo: true, servico_nome: servico, validade,
@@ -369,8 +369,8 @@ async function _imagemPresente(c, { marca = '', cfg = null } = {}) {
 }
 function _textoPresente(c, { marca = '', linkAgenda = '' } = {}) {
   return `🎁 Um presente pra você, ${c.cliente_nome || ''}!\n\n${c.de_nome ? `${c.de_nome} te deu` : 'Você ganhou'} *1 sessão de ${String(c.servico_nome || '').split(' (')[0]}*${marca ? ` no ${marca}` : ''}.\n\n`
-    + (linkAgenda   // (10/12, Élton) o código vai dentro do link: a agenda aplica o presente sozinha
-      ? `É só tocar no link pra agendar, o presente já vai junto:\n${linkAgenda}${linkAgenda.includes('?') ? '&' : '?'}cupom=${encodeURIComponent(c.codigo)}\n\nSe pedir o código, é: *${c.codigo}*\nVálido até ${_dataBr(c.validade)}.`
+    + (linkAgenda   // (10/12, Élton) link da página do presente (presente.html): quem ganhou vê o cartão e agenda com o presente aplicado
+      ? `É só tocar no link pra agendar, o presente já vai junto:\n${location.origin}/presente/${encodeURIComponent(String(c.codigo).replace(/^PRESENTE-/i, ''))}\n\nSe pedir o código, é: *${c.codigo}*\nVálido até ${_dataBr(c.validade)}.`
       : `Pra agendar, use o código: *${c.codigo}*\n\nVálido até ${_dataBr(c.validade)}.`);
 }
 async function _compartilhar(blob, c, opts) {

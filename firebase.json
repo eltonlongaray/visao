@@ -65,6 +65,10 @@
         "destination": "/rifa.html"
       },
       {
+        "source": "/presente/**",
+        "destination": "/presente.html"
+      },
+      {
         "source": "/ficha/V83/**",
         "destination": "/ficha-V83.html"
       },
@@ -101,7 +105,7 @@
         ]
       },
       {
-        "source": "/@(agenda-online|triagem|ficha|rifa|pesquisa|selecao)/**",
+        "source": "/@(agenda-online|triagem|ficha|rifa|pesquisa|selecao|presente)/**",
         "headers": [
           {
             "key": "Cache-Control",
