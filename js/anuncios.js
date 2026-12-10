@@ -260,7 +260,7 @@ function _abrirCampanha(x) {
     if (x.provedor === 'google' && !x.agencia && /^\d+$/.test(x.conta_id)) import('./campanha-textos.js?v=1').then(m => m.desenharTextos(alvo.querySelector('#anu-textos'), x, _chamar)).catch(() => {});
     // (06/12) o mentor vê aqui o que antes só aparecia na conta do mentorado
     if (slug && !x.agencia) import('./campanha-mentor.js?v=1').then(m => m.desenharMentor(alvo.querySelector('#anu-mentor'), { slug, campanha: x.nome })).catch(() => {});
-    if (slug) import('./campanha-fases.js?v=20261204f').then(m => m.desenharCampanha(alvo.querySelector('#anu-fases'), slug, { titulo: '🧭 Do anúncio até quem pagou' })).catch(() => {});
+    if (slug) import('./campanha-fases.js?v=20261210a').then(m => m.desenharCampanha(alvo.querySelector('#anu-fases'), slug, { titulo: '🧭 Do anúncio até quem pagou' })).catch(() => {});
   };
   pintar();
 }

@@ -25,12 +25,12 @@ async function _resumo(slug, de, ate, origem) {
   const daCamp = pg.find(p => p.origem === origem) || { entraram: 0, abriram_agenda: 0, agendaram: 0 };
   const fora = pg.filter(p => p.origem !== origem).reduce((s, p) => ({ entraram: s.entraram + p.entraram, agendaram: s.agendaram + p.agendaram }), { entraram: 0, agendaram: 0 });
   const g = data.google || {};
-  const vd = (data.vendas || []).find(v => v.origem === origem) || { atendidas: 0, pagaram: 0, recebido: 0 };
+  const vd = (data.vendas || []).find(v => v.origem === origem) || { atendidas: 0, pagaram: 0, recebido: 0, clientes: 0, contratado: 0 };
   const leitura = (data.leitura || []).filter(l => l.origem === origem).sort((a, b) => a.ordem - b.ordem);
   const semContagem = de < INICIO_CONTAGEM, antesDaContagem = (ate || _hoje()) < INICIO_CONTAGEM;
   return { de, ate, g: { imp: +g.impressoes || 0, cli: +g.cliques || 0, custo: +g.custo || 0, ate: g.ate },
     entraram: semContagem ? Math.max(daCamp.entraram, +g.cliques || 0) : daCamp.entraram,
-    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, pagaram: +vd.pagaram || 0, recebido: +vd.recebido || 0, fora, semContagem, antesDaContagem, leitura };
+    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, pagaram: +vd.pagaram || 0, recebido: +vd.recebido || 0, clientes: +vd.clientes || 0, contratado: +vd.contratado || 0, fora, semContagem, antesDaContagem, leitura };
 }
 
 // === BLOCO 2: TRADUÇÃO PRA LEIGO ===
@@ -45,8 +45,21 @@ function _leitura(r) {
   return `${_pl(r.agenda, 'pessoa abriu', 'pessoas abriram')} a agenda mas ninguém marcou. Pode ser que os horários livres não sirvam, ou bateu dúvida na hora de marcar.`;
 }
 function _linhaPasso(ic, num, txt) { return `<div class="cf-passo"><span class="cf-ic">${ic}</span><b>${num}</b><span>${txt}</span></div>`; }
+// (10/12, Élton) RESULTADO pra mandar pra profissional: clientes novas, quanto investiu e quanto voltou
+function _resultadoHtml(r) {
+  if (!r.clientes && !r.recebido) return '';
+  const fechado = Math.max(r.contratado, r.recebido), falta = Math.max(0, fechado - r.recebido);
+  return `<div class="cf-result">
+    <div class="cf-result-t">🎯 Resultado</div>
+    <div class="cf-result-n"><div><b>${r.clientes}</b><small>${r.clientes === 1 ? 'cliente nova marcou' : 'clientes novas marcaram'} pelo anúncio</small></div>
+      <div><b>${r.g.ate ? _brl(r.g.custo) : '…'}</b><small>investidos no anúncio</small></div>
+      <div><b>${_brl(fechado)}</b><small>em atendimentos fechados</small></div></div>
+    <div class="cf-result-l">💵 ${_brl(r.recebido)} já recebidos${falta ? ` · ${_brl(falta)} a receber (pacote ou sessão ainda por vir)` : ''}</div>
+    ${r.g.custo && fechado ? `<div class="cf-result-l">📈 Cada R$ 1 de anúncio virou <b>${_brl(fechado / r.g.custo)}</b> em atendimentos.</div>` : ''}
+  </div>`;
+}
 function _resumoHtml(r) {
-  return `<div class="cf-passos">
+  return `${_resultadoHtml(r)}<div class="cf-passos">
       ${r.g.ate ? `${_linhaPasso('💰', _brl(r.g.custo), 'investidos no anúncio')}
       ${_linhaPasso('👀', r.g.imp.toLocaleString('pt-BR'), 'vezes que o anúncio apareceu no Google')}` : _linhaPasso('💰', '…', 'o Google ainda não mandou o gasto desses dias (manda 1 vez por dia)')}
       ${_linhaPasso('👆', r.entraram, r.entraram === 1 ? 'pessoa clicou e entrou na tua página' : 'pessoas clicaram e entraram na tua página')}
@@ -54,7 +67,6 @@ function _resumoHtml(r) {
       ${_linhaPasso('✅', r.marcaram, r.marcaram === 1 ? 'marcou horário' : 'marcaram horário')}
       ${_linhaPasso('💵', r.pagaram, `${r.pagaram === 1 ? 'pagou' : 'pagaram'}${r.recebido ? ` (${_brl(r.recebido)} recebidos)` : ''}${r.marcaram > r.pagaram ? ' · quem ainda não foi atendida entra aqui quando tu registrar o pagamento' : ''}`)}
     </div>
-    ${r.recebido && r.g.custo ? `<div class="cf-taxa">Cada R$ 1 de anúncio voltou <b>${_brl(r.recebido / r.g.custo)}</b>.</div>` : ''}
     ${_leituraHtml(r)}
     ${r.entraram ? `<div class="cf-taxa">De cada 10 pessoas que entram, <b>${_deCada10(r.agenda, r.entraram)}</b> ${_deCada10(r.agenda, r.entraram) === 1 ? 'abre' : 'abrem'} a agenda.</div>` : ''}
     <div class="cf-leitura">💡 ${_leitura(r)}</div>
@@ -87,7 +99,7 @@ export async function desenharCampanha(box, slug, { origem = 'google', titulo = 
   catch { box.innerHTML = ''; return; }
   const hoje = _hoje();
   const ultima = mud.length ? mud[mud.length - 1].data : null;
-  const periodos = [ultima && ['mud', `Desde a última mudança (${_dm(ultima)})`, ultima], ['7', '7 dias', _menos(hoje, 6)], ['30', '30 dias', _menos(hoje, 29)]].filter(Boolean);
+  const periodos = [['tudo', 'Desde o início', _menos(hoje, 364)], ultima && ['mud', `Desde a última mudança (${_dm(ultima)})`, ultima], ['7', '7 dias', _menos(hoje, 6)], ['30', '30 dias', _menos(hoje, 29)]].filter(Boolean);
   let sel = periodos[0][0];
   // fases: cada mudança vai até o dia antes da próxima
   const fases = mud.map((m, i) => ({ ...m, ate: i < mud.length - 1 ? _menos(mud[i + 1].data, 1) : hoje })).filter(f => f.ate >= f.data);

@@ -98,9 +98,14 @@ begin
       group by t.passo, lower(coalesce(t.origem, 'direto'))) l), '[]'::json),
     -- (04/12) quem marcou pela página → foi atendida / pagou (o "Agendou" do funil cai no mesmo minuto do agendamento)
     'vendas', coalesce((select json_agg(z) from (
-      select o as origem, count(*) filter (where atendida) as atendidas, count(*) filter (where pago > 0) as pagaram, coalesce(sum(pago), 0) as recebido
-      from (select distinct on (a.id) lower(coalesce(t.origem, 'direto')) as o, a.status = 'finalizado' as atendida,
-                   (select coalesce(sum(v.valor), 0) from vendas v where v.agendamento_id = a.id) as pago
+      -- (10/12) clientes = quem marcou; contratado = preço do que marcou (pacote inteiro); pago = tudo que essa cliente pagou
+      -- desde que marcou (pagamento do resto do pacote cai em outra sessão, por isso casa também pelo WhatsApp)
+      select o as origem, count(*) as clientes, count(*) filter (where atendida) as atendidas, count(*) filter (where pago > 0) as pagaram,
+             coalesce(sum(pago), 0) as recebido, coalesce(sum(contratado), 0) as contratado
+      from (select distinct on (a.id) lower(coalesce(t.origem, 'direto')) as o, a.status = 'finalizado' as atendida, coalesce(a.preco, 0) as contratado,
+                   (select coalesce(sum(v.valor), 0) from vendas v where v.owner_id = v_owner and (v.agendamento_id = a.id
+                      or (coalesce(v.cliente_digitos, '') <> '' and right(v.cliente_digitos, 11) = right(regexp_replace(coalesce(a.cliente_contato, ''), '\D', '', 'g'), 11)
+                          and v.data >= a.created_at::date))) as pago
             from triagem_passos t
             join agendamentos a on a.owner_id = v_owner and a.status <> 'cancelado'
              and a.created_at between t.criado_em - interval '3 minutes' and t.criado_em + interval '3 minutes'

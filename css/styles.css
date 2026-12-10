@@ -9020,6 +9020,14 @@ body.rota-publica .bottom-nav { display: none !important; }
 .cf-passo b { font-size: 17px; font-weight: 800; min-width: 28px; }
 .cf-passo span:last-child { color: var(--muted); }
 .cf-taxa { font-size: 13.5px; }
+/* (10/12) 🎯 Resultado da campanha (pra mandar pra profissional) */
+.cf-result { background: var(--card-2, var(--card)); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+.cf-result-t { font-weight: 800; font-size: 15px; }
+.cf-result-n { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cf-result-n > div { display: flex; flex-direction: column; gap: 2px; }
+.cf-result-n b { font-size: 19px; font-weight: 800; }
+.cf-result-n small { font-size: 11.5px; color: var(--muted); line-height: 1.25; }
+.cf-result-l { font-size: 13.5px; line-height: 1.4; }
 .cf-leitura { font-size: 14px; line-height: 1.45; background: var(--card-2, var(--card)); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
 .cf-fase { border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
 .cf-fase-t { display: flex; gap: 8px; align-items: baseline; }
