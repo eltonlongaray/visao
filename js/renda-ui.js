@@ -262,13 +262,13 @@ function _menuCliente(c, fonteId) {
     // espera o "voltar" do menu terminar antes de abrir a próxima tela (senão ela fecha junto)
     await new Promise(ok => setTimeout(ok, 120));
     if (op === 'camp') (await import('./anuncios.js')).abrirCampanhasDoCliente(c);
-    else if (op === 'res') (await import('./cliente-relatorio.js?v=9')).abrirRelatorioSimples(c);
+    else if (op === 'res') (await import('./cliente-relatorio.js?v=10')).abrirRelatorioSimples(c);
     else if (op === 'rel') abrirProposta(c, fonteId);
     else if (op === 'dados') editarCliente(c.id, fonteId);
   });
 }
 async function abrirProposta(c, fonteId) {
-  const CR = await import('./cliente-relatorio.js?v=9');
+  const CR = await import('./cliente-relatorio.js?v=10');
   CR.abrirFichaCliente(c, { aoEditarDados: () => editarCliente(c.id, fonteId), aoMudar: _repintar });
 }
 

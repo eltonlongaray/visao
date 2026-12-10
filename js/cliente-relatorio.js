@@ -63,7 +63,7 @@ export function textoResumoCliente(c) {
 // === BLOCO 2A: RELATÓRIO SIMPLES DO ANÚNCIO (10/12, Élton) ===
 // Uma folha só, pra profissional entender de primeira: quanto o anúncio trouxe (grande), quanto
 // investiu, quanto voltou por real e quem veio. Nada de funil, gráfico ou termos. Botão 📄 PDF.
-export async function abrirRelatorioSimples(c) {
+export async function abrirRelatorioSimples(c, { geral = false } = {}) {
   const slug = c?.jornada?.auto?.slug; if (!slug) return;
   const ov = document.createElement('div');
   ov.className = 'mt-rel-ov';
@@ -72,7 +72,7 @@ export async function abrirRelatorioSimples(c) {
   trapModalBack(() => { ov.remove(); document.body.classList.remove('mt-rel-aberto'); });
   ov.innerHTML = '<article class="mt-rel-folha rs"><div class="rs-carregando">Montando o relatório…</div></article>';
   let r;
-  try { r = await (await import('./campanha-fases.js?v=20261210d')).resultadoDados(slug, String(c.jornada.auto.origem || 'google').toLowerCase()); }
+  try { r = await (await import('./campanha-fases.js?v=20261210e')).resultadoDados(slug, geral ? '*' : String(c.jornada.auto.origem || 'google').toLowerCase()); }
   catch { ov.querySelector('.rs-carregando').textContent = 'Não consegui buscar os números agora.'; return; }
   const nome = _esc((c.nome || '').split(' ')[0]);
   const total = Math.max(r.contratado, r.recebido), inv = r.g.custo || 0;
@@ -83,7 +83,7 @@ export async function abrirRelatorioSimples(c) {
       <button class="mt-rel-btn" data-voltar type="button" aria-label="Voltar">←</button>
     </div>
     <article class="mt-rel-folha rs">
-      <header class="rs-cab"><div class="rs-tit">Resultado do anúncio</div>
+      <header class="rs-cab"><div class="rs-tit">${geral ? 'Resultado de todas as campanhas' : 'Resultado do anúncio'}</div>
         <div class="rs-sub">${nome ? `${nome} · ` : ''}${new Date().toLocaleDateString('pt-BR')}</div></header>
       <section class="rs-destaque">
         <div class="rs-rot">O anúncio te trouxe</div>
@@ -193,7 +193,7 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
       <div class="mt-rel-compartilhar no-print"><button class="mt-rel-zap" data-zap-pdf type="button">📤 Enviar o PDF no WhatsApp</button>
         <small>Abre o compartilhar do celular com o arquivo</small></div>`;
     const _rr = ov.querySelector('#rel-resultado');   // (10/12) 🎯 o que o anúncio trouxe, grande, no começo do PDF
-    if (_rr) import('./campanha-fases.js?v=20261210d').then(async m => { _rr.innerHTML = await m.resultadoHtml(c.jornada.auto.slug, String(c.jornada.auto.origem || 'google').toLowerCase()); }).catch(() => {});
+    if (_rr) import('./campanha-fases.js?v=20261210e').then(async m => { _rr.innerHTML = await m.resultadoHtml(c.jornada.auto.slug, String(c.jornada.auto.origem || 'google').toLowerCase()); }).catch(() => {});
     ov.querySelector('[data-voltar]').onclick = () => history.back();
     // (10/12) PDF de verdade + compartilhar (igual ao relatório da mentoria); window.print não funciona no app
     const bPdf = ov.querySelector('[data-zap-pdf]'), rotPdf = bPdf.textContent;

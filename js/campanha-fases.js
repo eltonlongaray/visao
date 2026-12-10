@@ -21,16 +21,17 @@ const INICIO_CONTAGEM = '2026-11-26';   // a página começou a contar visitas a
 async function _resumo(slug, de, ate, origem) {
   const { data, error } = await supabase.rpc('campanha_resumo', { p_slug: slug, p_de: de, p_ate: ate || null });
   if (error || !data?.ok) throw error || new Error('sem acesso');
+  const T = origem === '*', so = x => T || x.origem === origem;   // (10/12) '*' = todas as campanhas juntas
   const pg = data.pagina || [];
-  const daCamp = pg.find(p => p.origem === origem) || { entraram: 0, abriram_agenda: 0, agendaram: 0 };
-  const fora = pg.filter(p => p.origem !== origem).reduce((s, p) => ({ entraram: s.entraram + p.entraram, agendaram: s.agendaram + p.agendaram }), { entraram: 0, agendaram: 0 });
+  const daCamp = pg.filter(so).reduce((s, p) => ({ entraram: s.entraram + +p.entraram, abriram_agenda: s.abriram_agenda + +p.abriram_agenda, agendaram: s.agendaram + +p.agendaram }), { entraram: 0, abriram_agenda: 0, agendaram: 0 });
+  const fora = pg.filter(p => !so(p)).reduce((s, p) => ({ entraram: s.entraram + p.entraram, agendaram: s.agendaram + p.agendaram }), { entraram: 0, agendaram: 0 });
   const g = data.google || {};
-  const vd = (data.vendas || []).find(v => v.origem === origem) || { atendidas: 0, pagaram: 0, recebido: 0, clientes: 0, contratado: 0 };
-  const leitura = (data.leitura || []).filter(l => l.origem === origem).sort((a, b) => a.ordem - b.ordem);
+  const vd = (data.vendas || []).filter(so).reduce((s, v) => { for (const k in s) s[k] += +v[k] || 0; return s; }, { atendidas: 0, pagaram: 0, recebido: 0, clientes: 0, contratado: 0 });
+  const leitura = (data.leitura || []).filter(so).sort((a, b) => a.ordem - b.ordem);
   const semContagem = de < INICIO_CONTAGEM, antesDaContagem = (ate || _hoje()) < INICIO_CONTAGEM;
   return { de, ate, g: { imp: +g.impressoes || 0, cli: +g.cliques || 0, custo: +g.custo || 0, ate: g.ate },
     entraram: semContagem ? Math.max(daCamp.entraram, +g.cliques || 0) : daCamp.entraram,
-    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, pagaram: +vd.pagaram || 0, recebido: +vd.recebido || 0, clientes: +vd.clientes || 0, contratado: +vd.contratado || 0, lista: (data.lista || []).filter(x => x.origem === origem), fora, semContagem, antesDaContagem, leitura };
+    agenda: daCamp.abriram_agenda, marcaram: daCamp.agendaram, pagaram: +vd.pagaram || 0, recebido: +vd.recebido || 0, clientes: +vd.clientes || 0, contratado: +vd.contratado || 0, lista: (data.lista || []).filter(so), fora, semContagem, antesDaContagem, leitura };
 }
 
 // === BLOCO 2: TRADUÇÃO PRA LEIGO ===

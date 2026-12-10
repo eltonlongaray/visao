@@ -125,12 +125,12 @@ export async function abrirCampanhasDoNegocio(fonte) {
 export async function abrirCampanhasDoCliente(c) {
   if (!c?.id || document.getElementById('anu-ls')) return;
   _d = null; _teve = false; _periodo = 'mes'; _fonte = null; _grupo = 'ment'; _rede = ''; _dono = `c:${c.id}`;
-  _ls = _tela('anu-ls', `📣 Campanhas · ${_esc(c.nome || '')}`, () => { _ls = null; _dono = ''; });
+  _ls = _tela('anu-ls', `📣 Campanhas · ${_esc(c.nome || '')}`, () => { _ls = null; _dono = ''; _cliente = null; });
   _ls.querySelector('.ag-scroll').addEventListener('click', _clique);
+  _cliente = c;
   await _carregar();
-  const dele = (_d?.campanhas || []).filter(x => !x.agencia && x.dono?.cliente_id === c.id);
-  if (dele.length === 1) _abrirCampanha(dele[0]);
 }
+let _cliente = null;   // (10/12) cliente aberto: em cima da lista vai o 📄 Relatório geral; cada campanha tem o seu
 
 function _abrirLista(grupo) {
   _grupo = grupo; _rede = ''; _dono = '';
@@ -188,6 +188,7 @@ function _pintarLista() {
   if (_dono && !donos.has(_dono)) _dono = '';
   const lista = doGrupo.filter(x => (!_rede || x.provedor === _rede) && (!_dono || _donoKey(x) === _dono)), t = somarCampanhas(lista);
   alvo.innerHTML = semConta ? _introHtml() : `
+    ${_cliente?.jornada?.auto?.slug ? _hub('data-rel-geral', '📄', 'Relatório geral', 'Todas as campanhas juntas, pra mandar no WhatsApp') + '<small class="mp-nota">Cada campanha abaixo tem o relatório dela.</small>' : ''}
     ${(_d.falhas || []).map(f => `<div class="anu-aviso">⚠️ Não deu pra ler a conta <b>${_esc(f.conta)}</b> agora.</div>`).join('')}
     ${_chipsPeriodo()}
     ${verDonos ? `<div class="camp-fchips">${_chip('data-dono=""', _grupo === 'ment' ? 'Todos' : 'Todas', !_dono)}${[...donos].map(([k, n]) => _chip(`data-dono="${_esc(k)}"`, _esc(n), _dono === k)).join('')}</div>` : ''}
@@ -240,6 +241,7 @@ async function _clique(e) {
   if ('rede' in b.dataset) { _rede = b.dataset.rede; _pintarLista(); return; }
   if (b.dataset.lista) return _abrirLista(b.dataset.lista);
   if ('dono' in b.dataset) { _dono = b.dataset.dono; _pintarLista(); return; }
+  if ('relGeral' in b.dataset) return (await import('./cliente-relatorio.js?v=10')).abrirRelatorioSimples(_cliente, { geral: true });
   if ('contas' in b.dataset) return _abrirContas();
   if ('camp' in b.dataset) return _abrirCampanha(_d.campanhas[+b.dataset.camp]);
   if ('origem' in b.dataset) {
@@ -272,7 +274,7 @@ function _abrirCampanha(x) {
     if (x.provedor === 'google' && !x.agencia && /^\d+$/.test(x.conta_id)) import('./campanha-textos.js?v=1').then(m => m.desenharTextos(alvo.querySelector('#anu-textos'), x, _chamar)).catch(() => {});
     // (06/12) o mentor vê aqui o que antes só aparecia na conta do mentorado
     if (slug && !x.agencia) import('./campanha-mentor.js?v=1').then(m => m.desenharMentor(alvo.querySelector('#anu-mentor'), { slug, campanha: x.nome })).catch(() => {});
-    if (slug) import('./campanha-fases.js?v=20261210d').then(m => m.desenharCampanha(alvo.querySelector('#anu-fases'), slug, { titulo: '🧭 Do anúncio até quem pagou', relatorio: x.agencia ? null : () => _abrirRelatorio(slug) })).catch(() => {});
+    if (slug) import('./campanha-fases.js?v=20261210e').then(m => m.desenharCampanha(alvo.querySelector('#anu-fases'), slug, { titulo: '🧭 Do anúncio até quem pagou', relatorio: x.agencia ? null : () => _abrirRelatorio(slug) })).catch(() => {});
   };
   pintar();
 }
@@ -283,7 +285,7 @@ async function _abrirRelatorio(slug) {
     const R = await import('./renda.js');
     const c = (await R.lerClientes()).find(k => k.jornada?.auto?.slug === slug);
     if (!c) { showToast('Essa campanha ainda não está ligada a um cliente em Fontes de renda', 'error'); return; }
-    (await import('./cliente-relatorio.js?v=9')).abrirRelatorioSimples(c);
+    (await import('./cliente-relatorio.js?v=10')).abrirRelatorioSimples(c);
   } catch (e) { showToast('Não consegui abrir o relatório', 'error'); }
 }
 
