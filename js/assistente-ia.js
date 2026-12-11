@@ -65,7 +65,7 @@ import { currentTheme, applyTheme } from './tema.js';
 import * as PCT from './pet-contas.js?v=20261008a';
 import * as PAJ from './pet-ajustes.js?v=20261103a';
 import * as PKB from './pet-kanban.js?v=20261129a';
-import * as PRD from './pet-renda.js?v=20261202a';
+import * as PRD from './pet-renda.js?v=20261211a';
 import { anotarNoDiario } from './pet-diario.js?v=20261007a';
 
 // O que o Pet grava avisa a tela aberta (o Ritual recarrega a semana).
@@ -7289,6 +7289,38 @@ async function tentarRenda(text) {
     cardConfirmarLista(`💸 Criar o card <b>${_esc(p.nome)}</b>${pai ? ` dentro de <b>${_esc(pai.nome)}</b>` : ' nos Negócios'}, do tipo <b>${R.tipoDe(tipo).icone} ${R.tipoDe(tipo).nome}</b>?<br><small>${R.tipoDe(tipo).dica}. Pra outro tipo, fala "...de clientes", "...com divisões" ou "...de mentoria".</small>`, async () => {
       await R.criarFonte({ nome: p.nome, icone: R.tipoDe(tipo).icone === '📂' ? '💼' : R.tipoDe(tipo).icone, tipo, pai_id: pai?.id || null }, fontes);
       return `Card <b>${_esc(p.nome)}</b> criado. 💸`;
+    }, _rendaDepois, async () => addChoices('Quer ver?', abrir));
+    return null;
+  }
+
+  if (p.acao === 'mover') {
+    const f = R.acharFonte(fontes, p.nome);
+    if (!f) return p.fraco ? undefined : `Não achei o card <b>${_esc(p.nome)}</b>. Os teus:<br>${arvore()}`;
+    let dest = null, depois = null;
+    if (p.abaixoDe) {
+      const y = R.acharFonte(fontes, p.abaixoDe);
+      if (!y) return p.fraco ? undefined : `Não achei <b>${_esc(p.abaixoDe)}</b> nos teus Negócios. Os teus:<br>${arvore()}`;
+      if (y.id === f.id) return `<b>${_esc(f.nome)}</b> não fica embaixo dele mesmo. 😅`;
+      if (y.pai_id && (y.pai_id === f.id || R.descendentes(fontes, f.id).has(y.pai_id))) return 'Não dá pra pôr um card dentro dele mesmo. 😅';
+      dest = y.pai_id ? fontes.find(x => x.id === y.pai_id) : null; depois = y.id;
+      cardConfirmarLista(`📂 Pôr <b>${_esc(f.nome)}</b> logo abaixo de <b>${_esc(y.nome)}</b>${dest ? ` (dentro de ${_esc(dest.nome)})` : ' nos Negócios'}?`, async () => {
+        await R.moverFonte(f.id, dest?.id || null, fontes, depois);
+        return `<b>${_esc(f.nome)}</b> agora fica logo abaixo de ${_esc(y.nome)}. 📂`;
+      }, _rendaDepois, async () => addChoices('Quer ver?', abrir));
+      return null;
+    }
+    if (p.destino) {
+      dest = R.acharFonte(fontes, p.destino);
+      if (!dest) return p.fraco ? undefined : `Não achei <b>${_esc(p.destino)}</b> nos teus Negócios. Os teus:<br>${arvore()}`;
+      if (dest.id === f.id || R.descendentes(fontes, f.id).has(dest.id)) return 'Não dá pra pôr um card dentro dele mesmo. 😅';
+      const cheio = fontes.some(x => x.pai_id === dest.id) || (await R.lerClientes(dest.id).catch(() => [])).length;
+      if (dest.tipo !== 'grupo' && (dest.tipo !== 'clientes' || cheio)) return `<b>${_esc(dest.nome)}</b> é um card de ${R.tipoDe(dest.tipo).nome.toLowerCase()} e não pode receber outros cards dentro.`;
+    }
+    if ((f.pai_id || null) === (dest?.id || null)) return `<b>${_esc(f.nome)}</b> já está aí. 👍`;
+    const vira = dest && dest.tipo !== 'grupo' ? `<br><small>${_esc(dest.nome)} vira um card com divisões (abre outros cards dentro).</small>` : '';
+    cardConfirmarLista(`📂 Mover <b>${_esc(f.nome)}</b> pra ${dest ? `dentro de <b>${_esc(R.caminho(fontes, dest))}</b>` : 'fora, direto nos <b>Negócios</b>'}?${vira}`, async () => {
+      await R.moverFonte(f.id, dest?.id || null, fontes);
+      return `<b>${_esc(f.nome)}</b> agora fica ${dest ? `dentro de ${_esc(dest.nome)}` : 'direto nos Negócios'}. 📂`;
     }, _rendaDepois, async () => addChoices('Quer ver?', abrir));
     return null;
   }

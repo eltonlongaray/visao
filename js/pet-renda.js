@@ -2,7 +2,8 @@
 // Pet × FONTES DE RENDA (Ferramentas › 💸 Fontes de renda, 26/11).
 // Entende: "abre as fontes de renda", "quais minhas fontes de renda",
 // "cria a fonte de renda Altas Vendas", "cria o card Mentoria dentro da Realeza",
-// "adiciona a cliente Alê na Agência de marketing", "quais os clientes da Altas Vendas".
+// "adiciona a cliente Alê na Agência de marketing", "quais os clientes da Altas Vendas",
+// "move a Agência de marketing pra dentro do Altas Vendas", "bota X embaixo do Y" (11/12).
 // Só INTERPRETA (sem banco, sem DOM). Quem grava é o assistente-ia.js (BLOCO 8.21),
 // sempre depois do card de confirmação.
 // ─────────────────────────────────────────────────────────────
@@ -35,6 +36,21 @@ export function lerRenda(texto) {
   // Clientes de um card: "quais os clientes da Altas Vendas"
   const vc = orig.match(/\b(?:quais|quem s[aã]o|mostra|ver|lista)\b.*?\bclientes?\s+(?:d[aoe]s?|na|no)\s+(.+?)\s*\??$/i);
   if (vc) return { acao: 'ver_clientes', alvo: limpa(vc[1]) };
+
+  // (11/12) Mover card: "move a Agência de marketing pra dentro do Altas Vendas",
+  // "tira o card Agência de dentro da Realeza" (vai pro topo), "passa X pra fora"
+  const fora = orig.match(/\b(?:tira[r]?|remove[r]?)\s+(?:o\s+|a\s+)?(?:card\s+|neg[oó]cio\s+)?(.+?)\s+de\s+dentro\s+d[aoe]s?\s+(.+?)\s*[.!]?$/i);
+  const fracoMv = !/\b(card|negocio)\b/.test(t);   // sem a palavra card: só age se achar o card
+  if (fora) return { acao: 'mover', nome: limpa(fora[1]), destino: null, de: limpa(fora[2]), fraco: fracoMv };
+  // "bota a Agência embaixo do Altas Vendas" / "logo abaixo" / "depois do" = mesmo nível, logo abaixo dele
+  const ab = orig.match(/\b(?:move[r]?|mova|muda[r]?|passa[r]?|leva[r]?|coloca[r]?|bota[r]?|p[oõ]e)\s+(?:o\s+|a\s+)?(?:card\s+|neg[oó]cio\s+)?(.+?)\s+(?:(?:pra|para)\s+)?(?:logo\s+)?(?:em\s?baixo|abaixo|depois)\s+d[aoe]s?\s+(?:card\s+)?(.+?)\s*[.!]?$/i);
+  if (ab) return { acao: 'mover', nome: limpa(ab[1]), abaixoDe: limpa(ab[2]), fraco: fracoMv };
+  const mv = orig.match(/\b(?:move[r]?|mova|muda[r]?|passa[r]?|leva[r]?|transfere|transferir|coloca[r]?|bota[r]?|p[oõ]e)\s+(?:o\s+|a\s+)?(?:card\s+|neg[oó]cio\s+)?(.+?)\s+(?:(?:pra|para)\s+(?:dentro\s+d[aoe]s?\s+|(?:em\s?)?baixo\s+d[aoe]s?\s+|o\s+|a\s+)?|(?:dentro|(?:em\s?)baixo)\s+d[aoe]s?\s+)(.+?)\s*[.!]?$/i);
+  // só com sinal claro de card (senão "muda o horário da academia para 18h" virava mover)
+  if (mv && (/^\s*(?:\S+\s+){0,2}(mov|transf)/i.test(orig) || /\b(dentro|embaixo|em baixo|card|negocio)\b/.test(t) || /\b(pra|para) fora$/.test(t))) {
+    const dest = limpa(mv[2]);
+    return { acao: 'mover', nome: limpa(mv[1]), destino: /^(fora|o topo|topo|negocios|os negocios)$/.test(norm(dest)) ? null : dest, fraco: fracoMv };
+  }
 
   // Criar fonte/card
   const cf = orig.match(/\b(?:cri[ae]r?|adiciona[r]?|faz(?:er)?|monta[r]?|bota[r]?|coloca[r]?)\s+(?:uma?\s+|o\s+|a\s+)?(?:nov[oa]\s+)?(?:fontes?\s+de\s+renda|neg[oó]cio|card)\s+(?:nov[oa]\s+)?(.+)$/i);
