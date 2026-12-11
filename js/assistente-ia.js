@@ -24,6 +24,7 @@
 // BLOCO 8.19 — AJUSTES PELO PET (perfil, idioma, som das notificações, exportar, sugestão)
 // BLOCO 8.20 — KANBAN PELO PET (tarefas do dia: modalidades e colunas A fazer/Fazendo/Feito)
 // BLOCO 8.21 — FONTES DE RENDA PELO PET (cards, divisões e clientes)
+// BLOCO 8.22 — REGISTRAR GASTO E GANHO PELO PET (abre o pop-up do Controle financeiro preenchido)
 // BLOCO 9 — HELPERS DE MENSAGEM
 // BLOCO 10 — MICROFONE — waveform visual + continuous recognition
 // BLOCO 11 — ANIMAÇÃO DO OLHO — pisca no estado idle
@@ -66,6 +67,7 @@ import * as PCT from './pet-contas.js?v=20261008a';
 import * as PAJ from './pet-ajustes.js?v=20261103a';
 import * as PKB from './pet-kanban.js?v=20261129a';
 import * as PRD from './pet-renda.js?v=20261211a';
+import * as PFI from './pet-financas.js?v=20261211b';
 import { anotarNoDiario } from './pet-diario.js?v=20261007a';
 
 // O que o Pet grava avisa a tela aberta (o Ritual recarrega a semana).
@@ -936,6 +938,11 @@ async function dispatchCommand(text) {
       const r = await tentarPermuta(semChamado(text));
       if (r !== undefined) reply = r;
     }
+    // Gasto e ganho ("gastei 47 no perfume pro negócio, reinvestimento"): antes da nuvem
+    if (reply === undefined && typeof text !== 'function') {
+      const r = await tentarFinancas(semChamado(text));
+      if (r !== undefined) reply = r;
+    }
     // Fontes de renda ("cria a fonte de renda X", "adiciona a cliente Alê na Agência"): antes da nuvem
     if (reply === undefined && typeof text !== 'function') {
       const r = await tentarRenda(semChamado(text));
@@ -1242,6 +1249,9 @@ async function routeCommand(text) {
 
   const rPerm = await tentarPermuta(text);
   if (rPerm !== undefined) return rPerm;
+
+  const rFin = await tentarFinancas(text);
+  if (rFin !== undefined) return rFin;
 
   const rRenda = await tentarRenda(text);
   if (rRenda !== undefined) return rRenda;
@@ -7243,6 +7253,22 @@ function _abrirKanbanTela(modalidade) {
 // ═══════════════════════════════════════════════════════════════
 let _rendaCache = { t: 0, f: null };
 async function _rendaDepois() { _rendaCache = { t: 0, f: null }; try { (await import('./renda-ui.js')).recarregarRenda(); } catch { /* sem tela */ } }
+// ═══════════════════════════════════════════════════════════════
+// BLOCO 8.22 — REGISTRAR GASTO E GANHO PELO PET (Élton, 11/12)
+// "gastei 47 no perfume pro negócio, reinvestimento" → abre o pop-up de registrar do
+// Controle financeiro já preenchido (Pessoal/Negócio, Reinvestimento/Aporte, valor e nome).
+// O pop-up é a confirmação: a pessoa confere e toca em Registrar.
+// ═══════════════════════════════════════════════════════════════
+async function tentarFinancas(text) {
+  const p = PFI.lerRegistro(PR.semPedido(text));
+  if (!p) return undefined;
+  try { const m = await import('./controle-financeiro.js'); await m.abrirRegistro(p); }
+  catch (e) { return `Não consegui abrir o Controle financeiro agora 😕 ${_esc(e.message || '')}`; }
+  const oque = p.tipo === 'ganho' ? 'ganho' : p.natureza === 'negocio' ? 'gasto do negócio' : 'gasto';
+  const falta = p.tipo === 'gasto' && p.natureza === 'negocio' && !p.tipo_neg ? ' Só falta dizer se foi <b>reinvestimento</b> (dinheiro do próprio negócio) ou <b>aporte</b> (dinheiro teu).' : '';
+  return `Abri o registro do ${oque}${p.valor ? ` de <b>R$ ${p.valor.toFixed(2).replace('.', ',')}</b>` : ''}${p.descricao ? ` (<b>${_esc(p.descricao)}</b>)` : ''} com o que tu falou.${falta} Confere e toca em <b>Registrar</b> ✅`;
+}
+
 function _abrirRendaTela() { import('./renda-ui.js').then(m => m.abrirFontesRenda()).catch(() => {}); }
 
 async function tentarRenda(text) {

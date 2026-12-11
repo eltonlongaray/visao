@@ -80,7 +80,7 @@ export function paraMovimento(t) {
 // Tudo do negócio registrado na mão, no formato das marcas do MP (valor, data, desc, cat, neg, fonte)
 export async function negocioManual() {
   const { data, error } = await supabase.from('fin_transacoes').select('*')
-    .or('categoria.eq.conta_negocio,destino.like.negocio:%,conta.like.negocio:%').limit(1000);
+    .or('categoria.in.(conta_negocio,negocio),destino.like.negocio:%,conta.like.negocio:%').limit(1000);
   if (error) return [];
   return (data || []).map(t => {
     const { marca } = paraMovimento(t);
