@@ -28,6 +28,7 @@ import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
 import { periodo, andar, mesesBusca, mesesDo, diaISO, dataEfetiva } from './entradas.js';
 import * as MP from './mp-conexao.js';
+import { aoPuxar } from './puxar-atualizar.js';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -80,7 +81,9 @@ export async function abrirControle({ aba } = {}) {
     <button class="cf-barra" data-cf-fab type="button"><span>Registrar Transação</span><i class="cf-setas" aria-hidden="true">${_setas(true)}</i></button>
   </div></div>`;
   document.body.appendChild(_ov);
-  trapModalBack(() => { _ov?.remove(); _ov = null; });
+  // (11/12, Élton) puxar pra baixo busca de novo no Mercado Pago e nas transações
+  const soltar = aoPuxar(async () => { _cacheMp = {}; _cacheMan = {}; await _carregarBase(); await _carregarPeriodo(); });
+  trapModalBack(() => { soltar(); _ov?.remove(); _ov = null; });
   _ov.querySelector('[data-cf-voltar]').addEventListener('click', () => history.back());
   // (11/12, Élton) Registrar fica numa barra fixa embaixo: toca e a folha sobe
   _ov.querySelector('[data-cf-fab]').addEventListener('click', () => _abrirForm('gasto'));

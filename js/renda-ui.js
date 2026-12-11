@@ -9,6 +9,7 @@
 import * as R from './renda.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
+import { aoPuxar } from './puxar-atualizar.js';
 import { digitosDe } from './mentoria.js';
 
 const SVG_VOLTAR = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg>';
@@ -18,6 +19,7 @@ const ICONES = ['💼', '🚀', '👑', '🎓', '📣', '🛍️', '💆', '🧠
 let _fontes = [], _clientes = [], _servAg = [];
 // Serviços da Agenda Online: cada um pode dizer de qual fonte é (servico.fonteId)
 const _lerServicosAgenda = () => import('./agenda.js').then(A => A.getAgendaConfig()).then(c => (Array.isArray(c?.servicos) ? c.servicos : []).filter(x => !x.pacoteDe)).catch(() => []);
+const _puxou = async () => { await _recarregar(); _repintar(); };   // puxar a tela pra baixo
 const _recarregar = async () => { [_fontes, _clientes, _servAg] = await Promise.all([R.lerFontes(), R.lerClientes().catch(() => []), _lerServicosAgenda()]); };
 const _servicosDa = (f) => _servAg.filter(x => x.fonteId === f.id);
 const _atendPadrao = () => _fontes.find(x => x.tipo === 'atendimentos') || null;
@@ -34,7 +36,8 @@ export async function abrirFontesRenda(paiId = null) {
   ov.innerHTML = `<div class="modal ag-modal"><div class="ag-corpo"><div class="ag-load">Carregando…</div></div></div>`;
   document.body.appendChild(ov);
   const pintar = () => desenharCards(ov, paiId);
-  const fechar = trapModalBack(() => { _redesenhos.delete(pintar); ov.remove(); });
+  const soltar = aoPuxar(_puxou);
+  const fechar = trapModalBack(() => { soltar(); _redesenhos.delete(pintar); ov.remove(); });
   _redesenhos.add(pintar);
   try { if (!paiId || !_fontes.length) await _recarregar(); }
   catch (e) {
@@ -257,7 +260,8 @@ export async function abrirClientes(fonteId) {
   ov.innerHTML = `<div class="modal ag-modal"><div class="ag-corpo"></div></div>`;
   document.body.appendChild(ov);
   const pintar = () => desenharClientes(ov, fonteId);
-  const fechar = trapModalBack(() => { _redesenhos.delete(pintar); ov.remove(); });
+  const soltar = aoPuxar(_puxou);
+  const fechar = trapModalBack(() => { soltar(); _redesenhos.delete(pintar); ov.remove(); });
   _redesenhos.add(pintar);
   pintar();
   return fechar;
@@ -282,23 +286,56 @@ function desenharClientes(ov, fonteId) {
         <div><small>A receber</small><b>${R.reais(aReceber) || 'R$ 0,00'}</b></div>
       </div>`}
       ${_campHtml()}${_estoqueHtml(f)}${loja ? _vendasHtml : ''}
-      ${loja ? '<div class="rd-sec-tit">👥 Clientes <small>pra fazer campanha pra eles depois</small></div>' : ''}
+      ${loja ? `<button class="rd-agenda" data-clientes type="button"><span>👥 Clientes</span><small>${lista.length ? `${lista.length} cliente${lista.length > 1 ? 's' : ''} · ` : ''}Nome e WhatsApp de quem comprou, pra campanha depois</small><b>›</b></button>` : ''}
       ${_servicosDa(f).length ? `<button class="rd-agenda" data-agenda type="button"><span>📅 Marcaram pela Agenda</span><small>${_esc(_servicosDa(f).map(x => x.nome).join(', '))}</small><b>›</b></button>` : ''}
-      <button class="rd-novo" data-novo type="button">＋ Novo cliente</button>
-      ${lista.length ? lista.map(c => `
-      <button class="rd-cli" data-cli="${c.id}" type="button">
-        <b>${_esc(c.nome)}</b>
-        ${_faseDe(c) ? `<span class="rd-fase">${_esc(_faseDe(c))}</span>` : ''}${c.jornada ? '<span class="rd-prop">📋 Proposta e relatório ›</span>' : ''}
-        <small>${[_pagoDe(c) > 0 && `💰 pagou ${R.reais(_pagoDe(c))}`, (c.proximo_em || c.proximo_valor != null) && `📅 próximo${c.proximo_valor != null ? ' ' + R.reais(c.proximo_valor) : ''}${c.proximo_em ? ' em ' + R.dataBR(c.proximo_em) : ''}`].filter(Boolean).join(' · ') || 'Toque pra completar'}</small>
-      </button>`).join('') : '<div class="fr-vazio-grupo">Nenhum cliente aqui ainda.</div>'}
+      ${loja ? '' : `<button class="rd-novo" data-novo type="button">＋ Novo cliente</button>
+      ${_listaCli(lista)}`}
     </div>`;
   corpo.querySelector('[data-voltar]').onclick = () => history.back();
-  corpo.querySelector('[data-novo]').onclick = () => editarCliente(null, fonteId);
+  corpo.querySelector('[data-novo]')?.addEventListener('click', () => editarCliente(null, fonteId));
+  corpo.querySelector('[data-clientes]')?.addEventListener('click', () => abrirClientesLoja(f.id));
   corpo.querySelector('[data-camp-neg]')?.addEventListener('click', () => _abrirCampanhas(f));
   corpo.querySelector('[data-estoque]')?.addEventListener('click', () => abrirEstoque(f.id));
   corpo.querySelector('[data-vendas]')?.addEventListener('click', () => abrirVendas(f.id));
   // (10/12, Élton) campanha não fica mais solta no negócio: cada cliente tem a sua (toca na cliente → 📣 Campanhas)
   corpo.querySelector('[data-agenda]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda({ modo: 'clientes', titulo: `📅 ${f.nome} · Agenda`, fonteId: f.id, padrao: false }));
+  _ligarCli(corpo, fonteId);
+}
+
+// (11/12, Élton) Na Loja, Clientes é um card como Vendas: abre a lista numa tela própria
+export async function abrirClientesLoja(fonteId) {
+  if (!_fontes.find(x => x.id === fonteId)) await _recarregar().catch(() => {});
+  const f = _fontes.find(x => x.id === fonteId); if (!f) return;
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay'; ov.id = `renda-cl-${fonteId}`;
+  ov.innerHTML = `<div class="modal ag-modal"><div class="ag-corpo"></div></div>`;
+  document.body.appendChild(ov);
+  const pintar = () => {
+    const lista = _clientes.filter(c => c.fonte_id === fonteId);
+    const corpo = ov.querySelector('.ag-corpo');
+    corpo.innerHTML = `<div class="ag-header"><button class="fr-voltar" data-voltar type="button" aria-label="Voltar">${SVG_VOLTAR}</button>
+        <div class="ag-title">👥 Clientes · ${_esc(f.nome)}</div></div>
+      <div class="ag-scroll">
+        <button class="rd-novo" data-novo type="button">＋ Novo cliente</button>
+        ${_listaCli(lista)}
+      </div>`;
+    corpo.querySelector('[data-voltar]').onclick = () => history.back();
+    corpo.querySelector('[data-novo]').onclick = () => editarCliente(null, fonteId);
+    _ligarCli(corpo, fonteId);
+  };
+  const soltar = aoPuxar(_puxou);
+  trapModalBack(() => { soltar(); _redesenhos.delete(pintar); ov.remove(); });
+  _redesenhos.add(pintar);
+  pintar();
+}
+
+const _listaCli = lista => lista.length ? lista.map(c => `
+      <button class="rd-cli" data-cli="${c.id}" type="button">
+        <b>${_esc(c.nome)}</b>
+        ${_faseDe(c) ? `<span class="rd-fase">${_esc(_faseDe(c))}</span>` : ''}${c.jornada ? '<span class="rd-prop">📋 Proposta e relatório ›</span>' : ''}
+        <small>${[_pagoDe(c) > 0 && `💰 pagou ${R.reais(_pagoDe(c))}`, (c.proximo_em || c.proximo_valor != null) && `📅 próximo${c.proximo_valor != null ? ' ' + R.reais(c.proximo_valor) : ''}${c.proximo_em ? ' em ' + R.dataBR(c.proximo_em) : ''}`].filter(Boolean).join(' · ') || (c.contato ? `📱 ${_esc(c.contato)}` : 'Toque pra completar')}</small>
+      </button>`).join('') : '<div class="fr-vazio-grupo">Nenhum cliente aqui ainda.</div>';
+function _ligarCli(corpo, fonteId) {
   corpo.querySelectorAll('[data-cli]').forEach(b => b.onclick = () => {
     const c = _clientes.find(x => x.id === b.dataset.cli);
     if (c?.jornada) _menuCliente(c, fonteId); else editarCliente(b.dataset.cli, fonteId);
@@ -509,7 +546,8 @@ export async function abrirVendas(fonteId, pre = null) {
   ov.className = 'modal-overlay'; ov.id = `renda-ven-${fonteId}`;
   ov.innerHTML = `<div class="modal ag-modal"><div class="ag-corpo"><div class="ag-load">Carregando…</div></div></div>`;
   document.body.appendChild(ov);
-  trapModalBack(() => ov.remove());
+  let soltar = () => {};
+  trapModalBack(() => { soltar(); ov.remove(); });
   let vendas = [], prods = [];
   const pintar = () => {
     const mes = vendas.filter(v => String(v.data).slice(0, 7) === _mesAtual());
@@ -544,6 +582,7 @@ export async function abrirVendas(fonteId, pre = null) {
       ov.querySelector('[data-voltar]').onclick = () => history.back();
     }
   };
+  if (ov.isConnected) soltar = aoPuxar(recarregar);
   await recarregar();
   if (pre) _novaVenda(f, prods, recarregar, pre);
 }

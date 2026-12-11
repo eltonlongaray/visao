@@ -7340,8 +7340,9 @@ async function tentarRenda(text) {
     const f = achar(p.alvo, 'clientes');
     if (!f) return `Não achei um card de clientes chamado <b>${_esc(p.alvo)}</b>. Os teus: ${fontes.filter(x => x.tipo === 'clientes').map(x => `<b>${_esc(x.nome)}</b>`).join(', ') || 'nenhum ainda'}.`;
     const cl = await R.lerClientes(f.id);
+    if (R.estiloDe(f)?.k === 'loja') (await import('./renda-ui.js')).abrirClientesLoja(f.id);   // (11/12) Loja: abre o card 👥 Clientes
     if (!cl.length) return `${_esc(f.icone)} <b>${_esc(f.nome)}</b> ainda não tem clientes.`;
-    return `${_esc(f.icone)} Clientes de <b>${_esc(f.nome)}</b>:<br>` + cl.map(c => `• <b>${_esc(c.nome)}</b>${c.fase ? ` · ${_esc(c.fase)}` : ''}${c.proximo_em ? ` · próximo pagamento ${R.dataBR(c.proximo_em)}${c.proximo_valor != null ? ' (' + R.reais(c.proximo_valor) + ')' : ''}` : ''}`).join('<br>');
+    return `${_esc(f.icone)} Clientes de <b>${_esc(f.nome)}</b>:<br>` + cl.map(c => `• <b>${_esc(c.nome)}</b>${c.fase ? ` · ${_esc(c.fase)}` : ''}${c.contato ? ` · 📱 ${_esc(c.contato)}` : ''}${c.proximo_em ? ` · próximo pagamento ${R.dataBR(c.proximo_em)}${c.proximo_valor != null ? ' (' + R.reais(c.proximo_valor) + ')' : ''}` : ''}`).join('<br>');
   }
 
   if (p.acao === 'criar') {

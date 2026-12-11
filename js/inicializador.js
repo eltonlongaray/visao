@@ -35,7 +35,8 @@ import { showToast } from './aviso-tela.js';
 import { playAlert } from './sons.js';
 import { hasTerms } from './lgpd-consentimentos.js';
 import { guardarConviteDoLink } from './desafios-sala.js';
-import { initPet, showPet, hidePet } from './assistente-ia.js?v=20261211d';
+import { ligarPuxarAtualizar } from './puxar-atualizar.js';
+import { initPet, showPet, hidePet } from './assistente-ia.js?v=20261211e';
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -133,6 +134,7 @@ initAutoLock();
 // Chegou pelo link de "redefinir senha" → abre o modal pra definir a nova
 onPasswordRecovery(() => showSetPasswordModal());
 initPet();
+ligarPuxarAtualizar();   // (11/12) puxar a tela pra baixo atualiza
 startNotifChecker();
 // Desbloqueia AudioContext no primeiro toque — política de autoplay do mobile
 // Sem isso o playFalconCry fica bloqueado quando disparado por timer/push

@@ -9685,9 +9685,9 @@ body.rota-publica .bottom-nav { display: none !important; }
 .rd-wpp { display: block; text-align: center; text-decoration: none; margin-top: 12px; }
 .rd-modal-cli { max-height: 88vh; overflow-y: auto; }
 /* cards de dentro e clientes abrem em tela cheia, como o topo (#renda-ov) */
-[id^="renda-ov-"], [id^="renda-cli-"], [id^="renda-est-"], [id^="renda-ven-"] { padding: 0; place-items: stretch; }
-[id^="renda-ov-"] .ag-modal, [id^="renda-cli-"] .ag-modal, [id^="renda-est-"] .ag-modal, [id^="renda-ven-"] .ag-modal { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
-[id^="renda-ov-"] .ag-corpo, [id^="renda-cli-"] .ag-corpo, [id^="renda-est-"] .ag-corpo, [id^="renda-ven-"] .ag-corpo { height: 100vh; height: 100dvh; max-height: 100dvh; }
+[id^="renda-ov-"], [id^="renda-cli-"], [id^="renda-est-"], [id^="renda-ven-"], [id^="renda-cl-"] { padding: 0; place-items: stretch; }
+[id^="renda-ov-"] .ag-modal, [id^="renda-cli-"] .ag-modal, [id^="renda-est-"] .ag-modal, [id^="renda-ven-"] .ag-modal, [id^="renda-cl-"] .ag-modal { width: 100%; max-width: 100%; height: 100vh; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+[id^="renda-ov-"] .ag-corpo, [id^="renda-cli-"] .ag-corpo, [id^="renda-est-"] .ag-corpo, [id^="renda-ven-"] .ag-corpo, [id^="renda-cl-"] .ag-corpo { height: 100vh; height: 100dvh; max-height: 100dvh; }
 /* campos das janelinhas das Fontes de renda: largura toda e letra clara */
 .rd-modal .input-field, .rd-modal-cli .input-field {
   display: block; width: 100%; box-sizing: border-box; min-width: 0;
@@ -10271,3 +10271,9 @@ body:has(#cf-ov) #visao-pet { display: none !important; }
 .cp-pres-item b { display: block; font-size: 15px; }
 .cp-pres-item small { color: var(--muted); font-size: 12.5px; }
 .cp-pres-item:disabled { opacity: .6; }
+
+/* (11/12, Élton) puxar a tela pra baixo atualiza: bolinha com a seta (js/puxar-atualizar.js) */
+.puxar-ind { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 50%; z-index: 100000; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-card, #1a1b24); color: var(--text-secondary, #9a9aa6); box-shadow: 0 4px 14px rgba(0,0,0,.35); opacity: 0; transform: translate(-50%, -60px); transition: opacity .15s; pointer-events: none; }
+.puxar-ind.pronto { color: #34d399; }
+.puxar-ind.girando { color: #34d399; transform: translate(-50%, 20px) !important; animation: puxar-gira .7s linear infinite; }
+@keyframes puxar-gira { to { rotate: 360deg; } }
