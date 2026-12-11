@@ -10279,7 +10279,10 @@ body:has(#cf-ov) #visao-pet { display: none !important; }
 @keyframes puxar-gira { to { rotate: 360deg; } }
 
 /* (11/12, Élton) Registrar Transação no âmbar do Falcon, com a borda dos cards do Ritual (fina + faixa à esquerda) */
-#cf-ov .cf-barra, #cf-pop .cf-pop { --cf-amb: #f59e0b; border: 1px solid color-mix(in srgb, var(--cf-amb) 40%, transparent); border-left: 4px solid var(--cf-amb); }
+#cf-ov .cf-barra, #cf-pop .cf-pop { --cf-amb: #f59e0b; border: 1px solid var(--cf-amb); border-left-width: 4px; }
+/* igual ao dia aberto do Ritual: o título ganha fundo âmbar clarinho e um divisor âmbar */
+#cf-ov .cf-barra { background: color-mix(in srgb, var(--cf-amb) 12%, var(--card)); }
+#cf-pop .cf-pop-tit { margin: -14px -14px 12px -14px; padding: 12px 14px 12px 14px; background: color-mix(in srgb, var(--cf-amb) 12%, transparent); border-bottom: 1px solid var(--cf-amb); }
 #cf-ov .cf-barra { border-bottom: 0; }
 #cf-pop .cf-pop { border-bottom: 0; }
 .cf-setas { background: #f59e0b; color: #1a1205; }
