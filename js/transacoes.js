@@ -27,6 +27,7 @@ export async function salvarTransacao(t) {
     tipo: t.tipo, data: t.data, valor: Math.round(Number(t.valor) * 100) / 100,
     descricao: txt(t.descricao, 120), conta: txt(t.conta, 80), destino: t.tipo === 'transf' ? txt(t.destino, 80) : null,
     categoria: t.tipo === 'transf' ? null : txt(t.categoria, 80), negocio: txt(t.negocio, 80),
+    detalhe: txt(t.detalhe, 200),
   };
   if (!['gasto', 'ganho', 'transf'].includes(row.tipo)) throw new Error('Escolha gasto, ganho ou transferência');
   if (!row.descricao) throw new Error('Coloque o nome da transação');
@@ -34,8 +35,14 @@ export async function salvarTransacao(t) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(row.data || '')) throw new Error('Coloque a data');
   if (row.tipo === 'transf' && (!row.conta || !row.destino)) throw new Error('Diga de onde saiu e pra onde foi');
   if (row.tipo === 'transf' && row.conta === row.destino) throw new Error('A conta que saiu e a que entrou são a mesma');
-  const q = t.id ? supabase.from('fin_transacoes').update(row).eq('id', t.id) : supabase.from('fin_transacoes').insert(row);
-  const { data, error } = await q.select('*').single();
+  const gravar = r => (t.id ? supabase.from('fin_transacoes').update(r).eq('id', t.id) : supabase.from('fin_transacoes').insert(r)).select('*').single();
+  let { data, error } = await gravar(row);
+  // (11/12) Banco ainda sem a coluna "detalhe" (falta rodar sql/fin-transacoes-detalhe.sql): salva sem ela
+  if (error && /detalhe/i.test(error.message || '')) {
+    const { detalhe, ...semDetalhe } = row;
+    ({ data, error } = await gravar(semDetalhe));
+    if (!error && detalhe) console.warn('[transacoes] detalhe não salvo: falta a coluna detalhe');
+  }
   if (error) throw _erro(error);
   return data;
 }

@@ -26,7 +26,7 @@
 // === BLOCO 1: IMPORTS, TEXTOS E ESTADO ===
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
-import { periodo, andar, mesesBusca, diaISO, dataEfetiva } from './entradas.js';
+import { periodo, andar, mesesBusca, mesesDo, diaISO, dataEfetiva } from './entradas.js';
 import * as MP from './mp-conexao.js';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
@@ -75,16 +75,13 @@ export async function abrirControle({ aba } = {}) {
       <div id="cf-per"></div>
       <div id="cf-lista"><div class="ag-load">Carregando…</div></div>
     </div>
-    <button class="cf-fab" data-cf-fab type="button" aria-label="Registrar transação">＋</button>
+    <button class="cf-barra" data-cf-fab type="button">＋ Registrar transação <b aria-hidden="true">▴</b></button>
   </div></div>`;
   document.body.appendChild(_ov);
   trapModalBack(() => { _ov?.remove(); _ov = null; });
   _ov.querySelector('[data-cf-voltar]').addEventListener('click', () => history.back());
-  // (11/12, Élton) Registrar virou botão flutuante: fica do lado contrário ao do Pet
-  const fab = _ov.querySelector('[data-cf-fab]');
-  fab.addEventListener('click', () => _abrirForm('gasto'));
-  const pet = document.getElementById('visao-pet')?.getBoundingClientRect();
-  if (pet?.width && pet.left + pet.width / 2 > window.innerWidth / 2) fab.classList.add('cf-fab-esq');
+  // (11/12, Élton) Registrar fica numa barra fixa embaixo: toca e a folha sobe
+  _ov.querySelector('[data-cf-fab]').addEventListener('click', () => _abrirForm('gasto'));
   const sc = _ov.querySelector('#cf-scroll');
   sc.addEventListener('click', _clique);
   sc.addEventListener('change', _mudou);
@@ -134,7 +131,9 @@ async function _carregarPeriodo() {
   const hojeMes = diaISO(new Date()).slice(0, 7), mesRef = _mesDaSemana(_p);
   // Pro saldo: do mês mais antigo (período ou data em que informou o saldo) até hoje
   const desde = [_p.ini.slice(0, 7), ...Object.values(_saldos).map(s => String(s.em || '').slice(0, 7)).filter(Boolean)].sort()[0];
-  const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes)])].filter(m => m <= hojeMes).sort();
+  // (11/12) O gráfico mostra 2 períodos antes e 2 depois: busca os meses deles também
+  const doGrafico = _periodosGrafico(_p).flatMap(mesesDo);
+  const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes), ...doGrafico])].filter(m => m <= hojeMes).sort();
   const [mpResp, manRows] = await Promise.all([
     _conectado ? Promise.all(meses.map(async m => _cacheMp[m] ||= await MP.lerRecebimentos(m)))
       .catch(e => { erros.push(`Mercado Pago: ${e.message}`); return []; }) : [],
@@ -456,37 +455,34 @@ function _porDia(itens) {
   }).join('');
 }
 
-// (11/12, Élton) Gráfico de ganhos × gastos: por dia na semana, por semana no mês.
+// (11/12, Élton) Gráfico de ganhos × gastos: o período escolhido no centro, os 2 anteriores à
+// esquerda e os 2 seguintes à direita (semana mostra semanas, mês mostra meses). Tocar numa barra
+// vai pra aquele período e a lista embaixo mostra as transações dele.
 // Gasto aqui é o mesmo do Resultado: o que é do negócio (conta e aporte) fica fora.
+const _periodosGrafico = p => [-2, -1, 0, 1, 2].map(n => andar(p, n));
 function _graficoHtml() {
-  const m = _todas(), fatias = [];
-  if (_p.tipo === 'semana') {
-    for (let d = new Date(_p.ini + 'T12:00:00'); diaISO(d) <= _p.fim; d.setDate(d.getDate() + 1))
-      fatias.push({ ini: diaISO(d), fim: diaISO(d), rot: DIAS[d.getDay()].slice(0, 3), sub: String(d.getDate()) });
-  } else {
-    const fimMes = Number(_p.fim.slice(8, 10)), ym = _p.ini.slice(0, 8);
-    for (let a = 1; a <= fimMes; a += 7) {
-      const b = Math.min(a + 6, fimMes), dd = n => ym + String(n).padStart(2, '0');
-      fatias.push({ ini: dd(a), fim: dd(b), rot: `${a}–${b}`, sub: '' });
-    }
-  }
-  for (const f of fatias) { f.g = 0; f.p = 0; }
-  for (const i of _j.itens) {
+  const m = _todas(), hoje = diaISO(new Date());
+  const fatias = _periodosGrafico(_p).map(per => {
+    const [y, mo, d] = per.ini.split('-').map(Number), [, mf, df] = per.fim.split('-').map(Number);
+    const rot = per.tipo === 'mes' ? MESES[mo - 1].slice(0, 3) : `${d}/${mo}`;
+    const sub = per.tipo === 'mes' ? String(y) : `a ${df}/${mf}`;
+    return { per, rot, sub, g: 0, p: 0, futuro: per.ini > hoje, atual: per.ini === _p.ini };
+  });
+  for (const i of _j.todos) {
     if (i.status !== 'approved') continue;
     const md = _modal(i);
     if (md === 'transf' || (md === 'gasto' && MP.DO_NEGOCIO.includes(_cat(i)))) continue;
-    const d = dataEfetiva(i, m), f = fatias.find(x => d >= x.ini && d <= x.fim); if (!f) continue;
+    const d = dataEfetiva(i, m), f = fatias.find(x => d >= x.per.ini && d <= x.per.fim); if (!f) continue;
     if (md === 'ganho') f.g += Number(i.valor) || 0; else f.p += Number(i.valor) || 0;
   }
-  const g = fatias.reduce((s, f) => s + f.g, 0), p = fatias.reduce((s, f) => s + f.p, 0), saldo = g - p;
-  if (!g && !p) return '';
+  const at = fatias[2], saldo = at.g - at.p;
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
   return `<div class="mp-res cf-graf">
-      <div class="cf-graf-top"><span class="mp-res-tit">Ganhos e gastos ${_doPeriodo()}</span><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b></div>
-      <div class="cf-graf-barras">${fatias.map(f => `<div class="cf-graf-col" title="${_esc(f.rot)}: ganhos ${brl(f.g)} · gastos ${brl(f.p)}">
-          <div class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></div>
-          <small>${_esc(f.rot)}${f.sub ? `<br>${f.sub}` : ''}</small></div>`).join('')}</div>
-      <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(p)}</b></span></div>
+      <div class="cf-graf-top"><span class="mp-res-tit">Ganhos e gastos</span><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b></div>
+      <div class="cf-graf-barras">${fatias.map(f => `<button class="cf-graf-col${f.atual ? ' cf-graf-atual' : ''}" type="button" ${f.futuro ? 'disabled' : `data-cf-ir="${f.per.ini}"`} aria-label="${_esc(f.rot)} ${_esc(f.sub)}: ganhos ${brl(f.g)}, gastos ${brl(f.p)}">
+          <span class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></span>
+          <small>${_esc(f.rot)}<br>${_esc(f.sub)}</small></button>`).join('')}</div>
+      <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
     </div>`;
 }
 
@@ -550,7 +546,7 @@ function _linha(i, cheio) {
   const mexer = ok && !t && (cheio || _pendente(i) || _mexidos.has(i.id));
   return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}">
       <div class="mp-item-linha">
-        <div class="mp-item-tx"><b>${_esc(nome)}</b><small>${sub}</small></div>
+        <div class="mp-item-tx"><b>${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}</div>
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}</div>
       </div>
       ${saldo ? `<small class="cf-saldo-mov">💰 ${saldo}</small>` : ''}
@@ -644,20 +640,38 @@ function _ondeChips(nome, sel, lado) {
     ...(lado === 'para' ? [[null, 'Mercado financeiro'], ['invest', '📈 Investimento']] : []),
   ], sel) + `<input class="rx-nome" name="${nome}_nova" maxlength="60" hidden>`;
 }
-// Atalhos do Raio-X: o que a pessoa pôs lá vira modalidade pronta (Élton, 09/12).
-// (11/12) Ficam guardados atrás de um botão: aparecer de cara poluía a tela.
-function _atalhos(tipo) {
+// Sugestões de nome (Raio-X + as mais comuns): (11/12, Élton) aparecem como opções do campo
+// "Nome da transação" quando a pessoa toca nele, e filtram enquanto digita. Cada uma já vem com a
+// categoria (supermercado é gasto fixo; comer fora e pedir comida, variável), mas a pessoa pode trocar.
+const COMUNS_GASTO = [['Supermercado', 'fixo'], ['Comer fora', 'variavel'], ['Pedir comida', 'variavel'], ['Gasolina', 'trabalho'], ['Farmácia', 'variavel']];
+function _sugestoes(tipo) {
   const nome = x => String(x.nome || '').trim();
   let lista = [];
   if (tipo === 'gasto') lista = [
     ...(_rx.fixos || []).filter(nome).map(x => ({ n: nome(x), cat: 'fixo', v: _num(x.valor) })),
     ...(_rx.dividas || []).filter(nome).map(x => ({ n: nome(x), cat: 'divida', v: _num(x.parcela) })),
     ...(_rx.variaveis || []).filter(nome).map(x => ({ n: nome(x).replace(/\s*\(.*\)$/, ''), cat: 'variavel', v: 0 })),
+    ...COMUNS_GASTO.map(([n, cat]) => ({ n, cat, v: 0 })),
   ];
   else if (tipo === 'ganho') lista = (_rx.rendas || []).filter(nome).map(x => ({ n: nome(x), renda: _rendas.find(r => r.replace(/^\S+\s/, '').toLowerCase() === nome(x).toLowerCase()) || `💵 ${nome(x)}`, v: 0 }));
-  if (!lista.length) return '';
-  return `<div class="cf-sug"><button class="cf-sug-btn" data-cf-sug type="button" aria-expanded="false">💡 Sugestões do teu Raio-X <b aria-hidden="true">▾</b></button>
-    <div class="cf-atalhos" hidden>${lista.map(a => `<button class="cf-atalho" type="button" data-cf-atalho="${_esc(JSON.stringify(a))}">${_esc(a.n)}</button>`).join('')}</div></div>`;
+  const vistos = new Set();
+  return lista.filter(a => { const k = a.n.toLowerCase(); return !vistos.has(k) && vistos.add(k); });
+}
+function _nomeHtml(tipo, t) {
+  const sug = t ? [] : _sugestoes(tipo);
+  return `<div class="cf-nome-box">
+      <input class="rx-nome" name="descricao" maxlength="120" autocomplete="off" placeholder="Nome da transação (ex.: ${tipo === 'gasto' ? 'Supermercado, Gasolina' : tipo === 'ganho' ? 'Uber, Cliente' : 'Guardar pra reserva'})" value="${_esc(t?.descricao || '')}" required aria-label="Nome da transação">
+      ${sug.length ? `<div class="cf-nomes" hidden>${sug.map(a => `<button class="cf-atalho" type="button" data-cf-atalho="${_esc(JSON.stringify(a))}"><span>${_esc(a.n)}</span><small>${_esc(a.cat ? MP.CATS[a.cat] : a.renda || '')}</small></button>`).join('')}</div>` : ''}
+    </div>`;
+}
+// Mostra as opções do nome que combinam com o que foi digitado (só no gasto pessoal)
+function _mostrarNomes(f, abrir) {
+  const box = f?.querySelector('.cf-nomes'); if (!box) return;
+  const nat = f.querySelector('[name="natureza"]')?.value;
+  const q = _semAcento(f.descricao.value);
+  let algum = false;
+  box.querySelectorAll('[data-cf-atalho]').forEach(b => { const ok = !q || _semAcento(b.querySelector('span').textContent).includes(q); b.hidden = !ok; algum ||= ok; });
+  box.hidden = !abrir || nat === 'negocio' || !algum;
 }
 
 function _formHtml(tipo, t = null) {
@@ -692,16 +706,16 @@ function _formHtml(tipo, t = null) {
     ${lbl('Saiu de')}${_ondeChips('conta', conta, 'de')}
     ${lbl('Entrou em')}${_ondeChips('destino', t?.destino || '', 'para')}
     <small class="mp-nota">Guardar no cofre, aportar no negócio e investir não é gasto: é o seu dinheiro mudando de lugar.</small>`;
-  return `<form class="ent-form cf-form cf-form-${tipo}" data-cf-salvar="${tipo}">
-    ${t ? `<div class="ent-form-tit">Editar ${NOME[tipo]}</div>` : ''}
+  // (11/12, Élton) Formulário numa folha que sobe de baixo: corpo rola, Cancelar e Salvar ficam fixos embaixo
+  return `<form class="ent-form cf-form cf-form-${tipo}" data-cf-salvar="${tipo}"><div class="cf-form-corpo">
     ${topo}
-    ${t ? '' : _atalhos(tipo).replace('<div class="cf-sug">', `<div class="cf-sug"${tipo === 'gasto' && MP.DO_NEGOCIO.includes(t?.categoria || '') ? ' hidden' : ''}>`)}
-    <input class="rx-nome" name="descricao" maxlength="120" placeholder="Nome da transação (ex.: ${tipo === 'gasto' ? 'Mercado, Gasolina, Aluguel' : tipo === 'ganho' ? 'Uber, Cliente, Salário' : 'Guardar pra reserva'})" value="${_esc(t?.descricao || '')}" required aria-label="Nome da transação">
+    ${_nomeHtml(tipo, t)}
+    <input class="rx-nome" name="detalhe" maxlength="200" placeholder="${tipo === 'gasto' ? 'Detalhe (opcional): o que comprou, ex.: material de limpeza e almoço' : 'Detalhe (opcional)'}" value="${_esc(t?.detalhe || '')}" aria-label="Detalhe">
     <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${valor}" required aria-label="Valor">
       <input class="rx-num ent-data" name="data" type="date" value="${t?.data || diaISO(new Date())}" required aria-label="Data"></div>
     ${campos}
     ${_conectado ? '<small class="mp-nota cf-aviso-mp">O que passa pelo Mercado Pago (Pix, cartão, cofrinho) já aparece sozinho: registre aqui só o que não aparece, pra não contar duas vezes.</small>' : ''}
-    <div class="rx-linha"><button class="btn-secondary" data-cf-cancelar type="button">Cancelar</button><button class="btn-primary" type="submit">${t ? 'Salvar' : 'Registrar'}</button></div>
+    </div><div class="rx-linha cf-form-pe"><button class="btn-secondary" data-cf-cancelar type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
   </form>`;
 }
 
@@ -722,7 +736,7 @@ function _escolher(box, v, mexeu = true) {
   if (nome === 'natureza' && f) {
     f.querySelector('.cf-pessoal')?.toggleAttribute('hidden', v !== 'pessoal');
     f.querySelector('.cf-negocio')?.toggleAttribute('hidden', v !== 'negocio');
-    f.querySelector('.cf-sug')?.toggleAttribute('hidden', v !== 'pessoal');   // as sugestões do Raio-X são gastos pessoais
+    if (v !== 'pessoal') _mostrarNomes(f, false);   // as sugestões de nome são gastos pessoais
   }
 }
 const _caixa = (f, nome) => f?.querySelector(`[data-cf-chips="${nome}"]`);
@@ -748,15 +762,16 @@ function _abrirForm(tipo, t = null, pre = null) {
   if (!_pop) {
     _pop = document.createElement('div');
     _pop.className = 'modal-overlay'; _pop.id = 'cf-pop';
-    _pop.innerHTML = '<div class="modal cf-pop" role="dialog" aria-modal="true" aria-label="Registrar transação"><div id="cf-pop-corpo"></div></div>';
+    _pop.innerHTML = '<div class="modal cf-pop" role="dialog" aria-modal="true" aria-label="Registrar transação"></div>';
     document.body.appendChild(_pop);
     _fecharPop = trapModalBack(() => { _pop?.remove(); _pop = null; _fecharPop = null; _form = null; });
     _pop.addEventListener('click', e => { if (e.target === _pop) _fecharForm(); else _clique(e); });
     _pop.addEventListener('input', _digitou);
+    _pop.addEventListener('focusin', e => { if (e.target.name === 'descricao') _mostrarNomes(e.target.closest('form'), true); });
     _pop.addEventListener('submit', _salvar);
   }
   const modal = [['gasto', '🔻 Gasto'], ['ganho', '🔺 Ganho'], ['transf', '🔁 Transferência']];
-  _pop.querySelector('#cf-pop-corpo').innerHTML = (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
+  _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit">${t ? `Editar ${NOME[tipo]}` : 'Registrar transação'}</div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
 }
@@ -765,6 +780,7 @@ function _fecharForm() { if (_fecharPop) _fecharPop(); else _form = null; }
 function _preencher(f, pre) {
   if (!f) return;
   if (pre.descricao) f.descricao.value = pre.descricao;
+  if (pre.detalhe) f.detalhe.value = pre.detalhe;
   if (pre.valor) f.valor.value = Number(pre.valor).toFixed(2).replace('.', ',');
   if (pre.data) f.data.value = pre.data;
   if (pre.natureza) _escolher(_caixa(f, 'natureza'), pre.natureza);
@@ -814,6 +830,8 @@ async function _clique(e) {
     localStorage.setItem('falcon_mp_tipo', tipo.dataset.cfTipo);
     _p = periodo(tipo.dataset.cfTipo, diaISO(new Date())); _carregarPeriodo(); return;
   }
+  const ir = e.target.closest('[data-cf-ir]');
+  if (ir) { if (ir.dataset.cfIr !== _p.ini) { _p = periodo(_p.tipo, ir.dataset.cfIr); _carregarPeriodo(); } return; }
   const nav = e.target.closest('[data-cf-andar]');
   if (nav) { const prox = andar(_p, Number(nav.dataset.cfAndar)); if (prox.ini > diaISO(new Date())) return; _p = prox; _carregarPeriodo(); return; }
   if (e.target.closest('[data-cf-raiox]')) {
@@ -828,25 +846,19 @@ async function _clique(e) {
     if (a.v) f.valor.value = a.v.toFixed(2).replace('.', ',');
     if (a.cat) { _escolher(_caixa(f, 'natureza'), 'pessoal'); _escolher(_caixa(f, 'categoria'), a.cat); }
     if (a.renda) _preencher(f, { categoria: a.renda });
-    f.querySelectorAll('.cf-atalho').forEach(b => b.classList.toggle('active', b === at));
-    (a.v ? f.querySelector('[type="submit"]') : f.valor)?.focus();
+    _mostrarNomes(f, false);
+    if (!a.v) f.valor.focus();
     return;
   }
-  const sug = e.target.closest('[data-cf-sug]');
-  if (sug) {
-    const lista = sug.nextElementSibling, abrir = lista.hidden;
-    lista.hidden = !abrir;
-    sug.setAttribute('aria-expanded', String(abrir));
-    sug.querySelector('b').textContent = abrir ? '▴' : '▾';
-    return;
-  }
+  // Tocou fora do nome: fecha as opções
+  if (_pop && !e.target.closest('.cf-nome-box')) _mostrarNomes(_pop.querySelector('.cf-form'), false);
   const ch = e.target.closest('[data-cf-chip]');
   if (ch) { _escolher(ch.closest('[data-cf-chips]'), ch.dataset.cfChip); return; }
   const mo = e.target.closest('[data-cf-modal]');
   if (mo) {
     if (mo.classList.contains('active')) return;
     // Troca a modalidade levando o que já foi digitado
-    const f = _pop?.querySelector('.cf-form'), pre = f ? { descricao: f.descricao.value, data: f.data.value } : {};
+    const f = _pop?.querySelector('.cf-form'), pre = f ? { descricao: f.descricao.value, detalhe: f.detalhe.value, data: f.data.value } : {};
     const v = f ? _num(f.valor.value) : 0; if (v) pre.valor = v;
     _abrirForm(mo.dataset.cfModal, null, pre);
     return;
@@ -903,6 +915,7 @@ const _recarregarNegocio = () => negocioManual().then(l => { _negAporte = l; }).
 
 // Nome do gasto que já tem regra: a categoria vem sozinha
 function _digitou(e) {
+  if (e.target.name === 'descricao') _mostrarNomes(e.target.closest('form'), true);
   const f = e.target.closest('.cf-form-gasto'); if (!f || e.target.name !== 'descricao') return;
   const r = _regras[MP.chaveDesc(e.target.value)];
   if (!r || ![...CATS_GASTO, 'negocio'].includes(r) || [_caixa(f, 'categoria'), _caixa(f, 'tipo_neg'), _caixa(f, 'natureza')].some(b => b?.dataset.mexeu)) return;
@@ -956,7 +969,7 @@ async function _salvar(e) {
   const doNeg = tipo === 'gasto' && fd.get('natureza') === 'negocio';
   const categoria = tipo === 'ganho' ? _valorOnde(fd, 'categoria') : doNeg ? String(fd.get('tipo_neg') || '') : String(fd.get('categoria') || '');
   const t = {
-    id: _form?.t?.id, tipo, descricao: fd.get('descricao'), valor: _num(fd.get('valor')), data: fd.get('data'),
+    id: _form?.t?.id, tipo, descricao: fd.get('descricao'), detalhe: fd.get('detalhe'), valor: _num(fd.get('valor')), data: fd.get('data'),
     conta: _valorOnde(fd, 'conta'), destino: tipo === 'transf' ? _valorOnde(fd, 'destino') : null, categoria,
     negocio: doNeg ? (String(fd.get('negocio') || '') || (_negocios.length === 1 ? _negocios[0].id : '')) : null,
   };
