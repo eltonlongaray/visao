@@ -18,11 +18,23 @@ export const TIPOS = [
 ];
 export const tipoDe = (k) => TIPOS.find(t => t.k === k) || TIPOS[0];
 
+// (11/12, Élton) ESTILO do negócio: o que ele é. Aparece embaixo do nome e define o que tem por dentro
+// (a Loja ganha o 📦 Estoque). Sem estilo escolhido, vale o do tipo (card de Mentoria é Mentoria…).
+export const ESTILOS = [
+  { k: 'mentoria', nome: 'Mentoria', icone: '🎓' },
+  { k: 'atendimentos', nome: 'Atendimentos', icone: '💆' },
+  { k: 'agencia', nome: 'Agência', icone: '🚀' },
+  { k: 'loja', nome: 'Loja', icone: '🛍️' },
+  { k: 'servico', nome: 'Prestação de serviço', icone: '🛠️' },
+];
+export const estiloDe = (f) => ESTILOS.find(e => e.k === (f?.estilo || (['mentoria', 'atendimentos'].includes(f?.tipo) ? f.tipo : ''))) || null;
+
 // Quem nunca montou nada começa com a Mentoria (como era antes)
 const INICIAIS = [{ nome: 'Mentoria', icone: '🎓', tipo: 'mentoria', ordem: 0 }];
 
 const _erro = (e) => {
   const m = e?.message || '';
+  if (/estilo|renda_produtos/i.test(m) && /does not exist|schema cache|relation|column/i.test(m)) return new Error('Falta rodar o SQL do estilo e estoque (sql/renda-estilo-estoque.sql)');
   if (/renda_(fontes|clientes)/i.test(m) && /does not exist|schema cache|relation/i.test(m)) return new Error('Falta rodar o SQL das Fontes de renda (sql/renda-fontes.sql)');
   if (/Limite de/.test(m)) return new Error(m.replace(/^.*?(Limite de[^"]*).*$/, '$1') + '.');
   return new Error(m || 'Erro');
@@ -162,3 +174,26 @@ export function dinheiro(v) {
 }
 export const reais = (v) => v == null ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const dataBR = (d) => d ? d.split('-').reverse().join('/') : '';
+
+// === BLOCO 5: 📦 ESTOQUE (negócio de estilo Loja) — Élton, 11/12 ===
+export async function lerProdutos(fonteId) {
+  const { data, error } = await supabase.from('renda_produtos').select('*').eq('fonte_id', fonteId)
+    .order('ordem', { ascending: true }).order('created_at', { ascending: true });
+  if (error) throw _erro(error);
+  return data || [];
+}
+export async function salvarProduto(p) {
+  const nome = String(p.nome || '').trim().slice(0, 80);
+  if (!nome) throw new Error('Coloque o nome do produto');
+  const row = { nome, custo: dinheiro(p.custo), preco: dinheiro(p.preco), qtd: Math.max(-100000, Math.min(1000000, Math.round(Number(p.qtd) || 0))) };
+  const q = p.id ? supabase.from('renda_produtos').update(row).eq('id', p.id) : supabase.from('renda_produtos').insert({ ...row, fonte_id: p.fonte_id, ordem: Date.now() / 1000 });
+  const { data, error } = await q.select('*').single();
+  if (error) throw _erro(error);
+  return data;
+}
+export async function apagarProduto(id) {
+  const { error } = await supabase.from('renda_produtos').delete().eq('id', id);
+  if (error) throw _erro(error);
+}
+// Lucro de uma unidade e a margem (% do preço que fica)
+export const lucroUn = (p) => (p.preco != null && p.custo != null) ? Number(p.preco) - Number(p.custo) : null;

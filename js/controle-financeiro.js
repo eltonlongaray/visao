@@ -661,8 +661,9 @@ function _sugestoes(tipo) {
 }
 function _nomeHtml(tipo, t) {
   const sug = t ? [] : _sugestoes(tipo);
-  return `<div class="cf-nome-box">
-      <input class="rx-nome" name="descricao" maxlength="120" autocomplete="off" placeholder="Nome da transação (ex.: ${tipo === 'gasto' ? 'Supermercado, Gasolina' : tipo === 'ganho' ? 'Uber, Cliente' : 'Guardar pra reserva'})" value="${_esc(t?.descricao || '')}" required aria-label="Nome da transação">
+  // (11/12, Élton) O nome do campo fica em cima, como título; dentro só o exemplo
+  return `<div class="cf-lbl">Nome da transação</div><div class="cf-nome-box">
+      <input class="rx-nome" name="descricao" maxlength="120" autocomplete="off" placeholder="Ex.: ${tipo === 'gasto' ? 'Supermercado, Gasolina' : tipo === 'ganho' ? 'Uber, Cliente' : 'Guardar pra reserva'}" value="${_esc(t?.descricao || '')}" required aria-label="Nome da transação">
       ${sug.length ? `<div class="cf-nomes" hidden>${sug.map(a => `<button class="cf-atalho" type="button" data-cf-atalho="${_esc(JSON.stringify(a))}"><span>${_esc(a.n)}</span><small>${_esc(a.cat ? MP.CATS[a.cat] : a.renda || '')}</small></button>`).join('')}</div>` : ''}
     </div>`;
 }
@@ -712,9 +713,10 @@ function _formHtml(tipo, t = null) {
   return `<form class="ent-form cf-form cf-form-${tipo}" data-cf-salvar="${tipo}"><div class="cf-form-corpo">
     ${topo}
     ${_nomeHtml(tipo, t)}
-    <input class="rx-nome" name="detalhe" maxlength="200" placeholder="${tipo === 'gasto' ? 'Detalhe (opcional): o que comprou, ex.: material de limpeza e almoço' : 'Detalhe (opcional)'}" value="${_esc(t?.detalhe || '')}" aria-label="Detalhe">
-    <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${valor}" required aria-label="Valor">
-      <input class="rx-num ent-data" name="data" type="date" value="${t?.data || diaISO(new Date())}" required aria-label="Data"></div>
+    <div class="cf-lbl">Detalhe <small>(opcional)</small></div>
+    <input class="rx-nome" name="detalhe" maxlength="200" placeholder="${tipo === 'gasto' ? 'Ex.: material de limpeza e almoço' : 'Ex.: o que foi'}" value="${_esc(t?.detalhe || '')}" aria-label="Detalhe">
+    <div class="rx-linha cf-vd"><label><span class="cf-lbl">Valor</span><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${valor}" required></label>
+      <label class="cf-data"><span class="cf-lbl">Data</span><input class="rx-num ent-data" name="data" type="date" value="${t?.data || diaISO(new Date())}" required></label></div>
     ${campos}
     ${_conectado ? '<small class="mp-nota cf-aviso-mp">O que passa pelo Mercado Pago (Pix, cartão, cofrinho) já aparece sozinho: registre aqui só o que não aparece, pra não contar duas vezes.</small>' : ''}
     </div><div class="rx-linha cf-form-pe"><button class="btn-secondary" data-cf-cancelar type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>

@@ -55,7 +55,12 @@ export async function abrirFontesRenda(paiId = null) {
   return fechar;
 }
 
+// (11/12, Élton) Embaixo do nome: o estilo do negócio e o resumo do que tem dentro
 function _sub(f) {
+  const e = R.estiloDe(f), r = _resumo(f);
+  return e && !(f.tipo === e.k) ? `${e.icone} ${e.nome} · ${r}` : r;
+}
+function _resumo(f) {
   if (f.tipo === 'grupo') {
     const n = _fontes.filter(x => x.pai_id === f.id).length;
     return n ? `${n} ${n === 1 ? 'card' : 'cards'} dentro` : 'Toque pra criar os cards de dentro';
@@ -88,8 +93,9 @@ function desenharCards(ov, paiId) {
         </button>`}
         ${pai ? '' : `<button class="fr-hubcard" data-anuncios type="button">
           <span class="fr-hub-ic">📣</span>
-          <span class="fr-hub-tx"><b>Campanhas</b><small>Captação de clientes: anúncios e resultados</small></span>
+          <span class="fr-hub-tx"><b>Todas as campanhas</b><small>Captação de clientes de todos os negócios</small></span>
         </button>`}
+        ${pai ? _estoqueHtml(pai) + _campHtml() : ''}
         <div class="mt-hub rd-lista">${cards.map(f => `
         <div class="rd-card-wrap">
           <button class="fr-hubcard rd-card" data-abrir="${f.id}" type="button">
@@ -106,10 +112,18 @@ function desenharCards(ov, paiId) {
   corpo.querySelector('[data-agenda-online]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda());
   // (05/12, Élton) 📊 Anúncios fica na raiz do Negócios: serve pra todos os negócios (atendimento, mentoria…)
   corpo.querySelector('[data-anuncios]')?.addEventListener('click', async () => (await import('./anuncios.js')).abrirAnuncios());
+  corpo.querySelector('[data-camp-neg]')?.addEventListener('click', () => _abrirCampanhas(pai));
+  corpo.querySelector('[data-estoque]')?.addEventListener('click', () => abrirEstoque(pai.id));
   corpo.querySelector('[data-novo]').onclick = () => editarFonte(null, paiId);
   corpo.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => editarFonte(b.dataset.editar));
   corpo.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirFonte(b.dataset.abrir));
 }
+
+// (11/12, Élton) Todo negócio tem o card das Campanhas dele (o de fora dos negócios mostra todas)
+const _campHtml = () => '<button class="rd-agenda" data-camp-neg type="button"><span>📣 Campanhas</span><small>Os anúncios desse negócio</small><b>›</b></button>';
+// (11/12, Élton) Negócio de estilo Loja tem o 📦 Estoque: custo, preço de venda e quantidade de cada produto
+const _estoqueHtml = f => R.estiloDe(f)?.k === 'loja' ? '<button class="rd-agenda" data-estoque type="button"><span>📦 Estoque</span><small>Custo, preço de venda e quantidade de cada produto</small><b>›</b></button>' : '';
+const _abrirCampanhas = async f => (await import('./anuncios.js')).abrirCampanhasDoNegocio(f);
 
 // (11/12, Élton) Segurar e arrastar os cards pra mudar a ordem, igual às atividades do Ritual (SortableJS)
 function _arrastavel(lista, paiId) {
@@ -179,6 +193,8 @@ function editarFonte(id, paiId = null) {
     <input class="input-field" id="rd-nome" maxlength="40" value="${_esc(f?.nome || '')}" placeholder="Ex.: Agência de marketing" autocomplete="off">
     <div class="mt-rot2">Ícone</div>
     <div class="mt-chips rd-icones">${ICONES.map(i => `<button class="mt-chip${i === icone ? ' on' : ''}" data-ic="${i}" type="button">${i}</button>`).join('')}</div>
+    <div class="mt-rot2">Estilo do negócio</div>
+    <div class="mt-chips rd-estilos">${R.ESTILOS.map(e => `<button class="mt-chip${e.k === (R.estiloDe(f)?.k || '') ? ' on' : ''}" data-estilo="${e.k}" type="button">${e.icone} ${e.nome}</button>`).join('')}</div>
     <div class="mt-rot2">O que tem dentro</div>
     ${temDentro ? `<div class="fi-secao-sub">${R.tipoDe(tipo).icone} ${R.tipoDe(tipo).nome} (pra trocar, o card precisa estar vazio)</div>`
       : `<div class="rd-tipos">${R.TIPOS.map(t => `<button class="rd-tipo${t.k === tipo ? ' on' : ''}" data-tipo="${t.k}" type="button"><b>${t.icone} ${t.nome}</b><small>${t.dica}</small></button>`).join('')}</div>`}
@@ -193,6 +209,8 @@ function editarFonte(id, paiId = null) {
   ov.querySelector('[data-x]').onclick = () => fechar();
   ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
   ov.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => { icone = b.dataset.ic; ov.querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('on', x === b)); });
+  let estilo = R.estiloDe(f)?.k || '';
+  ov.querySelectorAll('[data-estilo]').forEach(b => b.onclick = () => { estilo = estilo === b.dataset.estilo ? '' : b.dataset.estilo; ov.querySelectorAll('[data-estilo]').forEach(x => x.classList.toggle('on', x.dataset.estilo === estilo)); });
   let onde = f ? (f.pai_id || null) : null;
   ov.querySelectorAll('[data-onde]').forEach(b => b.onclick = () => { onde = b.dataset.onde || null; ov.querySelectorAll('[data-onde]').forEach(x => x.classList.toggle('on', x === b)); });
   ov.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { tipo = b.dataset.tipo; ov.querySelectorAll('[data-tipo]').forEach(x => x.classList.toggle('on', x === b)); });
@@ -211,11 +229,17 @@ function editarFonte(id, paiId = null) {
     const n = nome.value.trim();
     if (!n) { nome.focus(); return; }
     try {
+      let novo = f;
       if (f) {
         await R.mudarFonte(f.id, temDentro ? { nome: n, icone } : { nome: n, icone, tipo });
         if (onde !== (f.pai_id || null)) await R.moverFonte(f.id, onde, _fontes);
       }
-      else await R.criarFonte({ nome: n, icone, tipo, pai_id: paiId }, _fontes);
+      else novo = await R.criarFonte({ nome: n, icone, tipo, pai_id: paiId }, _fontes);
+      // Estilo à parte: sem o SQL novo, o resto salva e avisa
+      if ((estilo || null) !== (novo?.estilo || null) && (estilo || novo?.estilo)) {
+        try { await R.mudarFonte(novo.id, { estilo: estilo || null }); }
+        catch (e) { showToast(e.message, 'error'); }
+      }
       await _recarregar(); fechar(); _repintar();
     } catch (e) { showToast(e.message, 'error'); }
   };
@@ -254,6 +278,7 @@ function desenharClientes(ov, fonteId) {
         <div><small>Recebido</small><b>${R.reais(pago) || 'R$ 0,00'}</b></div>
         <div><small>A receber</small><b>${R.reais(aReceber) || 'R$ 0,00'}</b></div>
       </div>
+      ${_estoqueHtml(f)}${_campHtml()}
       ${_servicosDa(f).length ? `<button class="rd-agenda" data-agenda type="button"><span>📅 Marcaram pela Agenda</span><small>${_esc(_servicosDa(f).map(x => x.nome).join(', '))}</small><b>›</b></button>` : ''}
       <button class="rd-novo" data-novo type="button">＋ Novo cliente</button>
       ${lista.length ? lista.map(c => `
@@ -265,6 +290,8 @@ function desenharClientes(ov, fonteId) {
     </div>`;
   corpo.querySelector('[data-voltar]').onclick = () => history.back();
   corpo.querySelector('[data-novo]').onclick = () => editarCliente(null, fonteId);
+  corpo.querySelector('[data-camp-neg]')?.addEventListener('click', () => _abrirCampanhas(f));
+  corpo.querySelector('[data-estoque]')?.addEventListener('click', () => abrirEstoque(f.id));
   // (10/12, Élton) campanha não fica mais solta no negócio: cada cliente tem a sua (toca na cliente → 📣 Campanhas)
   corpo.querySelector('[data-agenda]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda({ modo: 'clientes', titulo: `📅 ${f.nome} · Agenda`, fonteId: f.id, padrao: false }));
   corpo.querySelectorAll('[data-cli]').forEach(b => b.onclick = () => {
@@ -369,3 +396,96 @@ function editarCliente(id, fonteId) {
 
 // O Pet mexeu: as telas abertas se atualizam
 export async function recarregarRenda() { try { await _recarregar(); _repintar(); } catch { /* sem tela */ } }
+
+// ═══════════════════════════════════════════════════════════════
+// BLOCO 6: 📦 ESTOQUE (negócio de estilo Loja) — Élton, 11/12
+// Cada produto: custo, preço de venda e quantidade. Em cima: quanto tem parado no estoque,
+// quanto entra se vender tudo e o lucro disso. − e + mudam a quantidade na hora.
+// ═══════════════════════════════════════════════════════════════
+export async function abrirEstoque(fonteId) {
+  const f = _fontes.find(x => x.id === fonteId); if (!f) return;
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay'; ov.id = `renda-est-${fonteId}`;
+  ov.innerHTML = `<div class="modal ag-modal"><div class="ag-corpo"><div class="ag-load">Carregando…</div></div></div>`;
+  document.body.appendChild(ov);
+  trapModalBack(() => ov.remove());
+  let prods = [];
+  const pintar = () => {
+    const tot = prods.reduce((a, p) => {
+      const q = Math.max(0, Number(p.qtd) || 0);
+      a.itens += q; a.custo += q * (Number(p.custo) || 0); a.venda += q * (Number(p.preco) || 0); return a;
+    }, { itens: 0, custo: 0, venda: 0 });
+    const corpo = ov.querySelector('.ag-corpo');
+    corpo.innerHTML = `
+      <div class="ag-header"><button class="fr-voltar" data-voltar type="button" aria-label="Voltar">${SVG_VOLTAR}</button>
+        <div class="ag-title">📦 Estoque · ${_esc(f.nome)}</div></div>
+      <div class="ag-scroll">
+        <div class="rd-totais rd-est-tot">
+          <div><small>Produtos parados</small><b>${tot.itens}</b></div>
+          <div><small>Custo do estoque</small><b>${R.reais(tot.custo)}</b></div>
+          <div><small>Se vender tudo</small><b>${R.reais(tot.venda)}</b></div>
+          <div><small>Lucro disso</small><b class="${tot.venda - tot.custo >= 0 ? 'rd-mais-v' : 'rd-menos-v'}">${R.reais(tot.venda - tot.custo)}</b></div>
+        </div>
+        <button class="rd-novo" data-novo type="button">＋ Novo produto</button>
+        ${prods.length ? prods.map(p => {
+          const l = R.lucroUn(p), pc = l != null && Number(p.preco) > 0 ? Math.round(l / Number(p.preco) * 100) : null;
+          return `<div class="rd-prod${Number(p.qtd) <= 0 ? ' rd-prod-zero' : ''}">
+            <button class="rd-prod-tx" data-ed="${p.id}" type="button"><b>${_esc(p.nome)}</b>
+              <small>${[p.custo != null && `custo ${R.reais(p.custo)}`, p.preco != null && `venda ${R.reais(p.preco)}`].filter(Boolean).join(' · ') || 'Toque pra pôr custo e preço'}</small>
+              ${l != null ? `<small class="${l >= 0 ? 'rd-mais-v' : 'rd-menos-v'}">lucro ${R.reais(l)} por unidade${pc != null ? ` (${pc}%)` : ''}</small>` : ''}</button>
+            <div class="rd-qtd"><button data-q="${p.id}" data-d="-1" type="button" aria-label="Tirar um">−</button><b>${Number(p.qtd) || 0}</b><button data-q="${p.id}" data-d="1" type="button" aria-label="Pôr um">＋</button></div>
+          </div>`;
+        }).join('') : '<div class="fr-vazio-grupo">Nenhum produto ainda. Toque em ＋ Novo produto.</div>'}
+      </div>`;
+    corpo.querySelector('[data-voltar]').onclick = () => history.back();
+    corpo.querySelector('[data-novo]').onclick = () => _editarProduto(null, fonteId, recarregar);
+    corpo.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => _editarProduto(prods.find(p => p.id === b.dataset.ed), fonteId, recarregar));
+    corpo.querySelectorAll('[data-q]').forEach(b => b.onclick = async () => {
+      const p = prods.find(x => x.id === b.dataset.q); if (!p) return;
+      const antes = p.qtd; p.qtd = (Number(p.qtd) || 0) + Number(b.dataset.d); pintar();
+      try { await R.salvarProduto({ ...p }); } catch (e) { p.qtd = antes; pintar(); showToast(e.message, 'error'); }
+    });
+  };
+  const recarregar = async () => {
+    try { prods = await R.lerProdutos(fonteId); pintar(); }
+    catch (e) {
+      ov.querySelector('.ag-corpo').innerHTML = `<div class="ag-header"><button class="fr-voltar" data-voltar type="button" aria-label="Voltar">${SVG_VOLTAR}</button><div class="ag-title">📦 Estoque</div></div>
+        <div class="ag-erro">Não deu pra carregar.<br><small>${_esc(e.message)}</small></div>`;
+      ov.querySelector('[data-voltar]').onclick = () => history.back();
+    }
+  };
+  await recarregar();
+}
+
+function _editarProduto(p, fonteId, aoSalvar) {
+  const v = x => x == null ? '' : Number(x).toFixed(2).replace('.', ',');
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay';
+  ov.innerHTML = `<div class="modal rd-modal"><div class="modal-title">${p ? '✏️ Editar produto' : '＋ Novo produto'}</div>
+    <label class="mt-rot2" for="rp-nome">Nome</label>
+    <input class="input-field" id="rp-nome" maxlength="80" value="${_esc(p?.nome || '')}" placeholder="Ex.: Perfume Malbec 100 ml" autocomplete="off">
+    <div class="rd-prod-linha">
+      <label><span class="mt-rot2">Custo</span><input class="input-field" id="rp-custo" inputmode="decimal" placeholder="R$ 0,00" value="${v(p?.custo)}"></label>
+      <label><span class="mt-rot2">Preço de venda</span><input class="input-field" id="rp-preco" inputmode="decimal" placeholder="R$ 0,00" value="${v(p?.preco)}"></label>
+    </div>
+    <label class="mt-rot2" for="rp-qtd">Quantidade no estoque</label>
+    <input class="input-field" id="rp-qtd" inputmode="numeric" value="${p ? Number(p.qtd) || 0 : 1}">
+    ${p ? '<button class="mt-apagar" data-apagar type="button">Apagar produto</button>' : ''}
+    <div class="modal-actions"><button class="btn-secondary" data-x type="button">Cancelar</button><button class="btn-primary" data-ok type="button">Salvar</button></div></div>`;
+  document.body.appendChild(ov);
+  const fechar = trapModalBack(() => ov.remove());
+  if (!p) setTimeout(() => ov.querySelector('#rp-nome').focus(), 50);
+  ov.querySelector('[data-x]').onclick = () => fechar();
+  ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
+  ov.querySelector('[data-apagar]')?.addEventListener('click', async () => {
+    if (!await confirmModal({ title: `Apagar ${p.nome}?`, message: 'Some do estoque.', confirmText: 'Apagar', cancelText: 'Manter', danger: true })) return;
+    try { await R.apagarProduto(p.id); fechar(); aoSalvar(); } catch (e) { showToast(e.message, 'error'); }
+  });
+  ov.querySelector('[data-ok]').onclick = async () => {
+    const g = id => ov.querySelector(id).value;
+    try {
+      await R.salvarProduto({ id: p?.id, fonte_id: fonteId, nome: g('#rp-nome'), custo: g('#rp-custo'), preco: g('#rp-preco'), qtd: g('#rp-qtd') });
+      fechar(); aoSalvar(); showToast('Salvo ✓', 'success');
+    } catch (e) { showToast(e.message, 'error'); }
+  };
+}
