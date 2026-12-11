@@ -589,11 +589,16 @@ export async function abrirVendas(fonteId, pre = null) {
 
 async function _apagarVenda(v, prods, aoMudar) {
   if (!v) return;
-  const ok = await confirmModal({ title: `Apagar a venda de ${v.produto}?`, message: `${v.qtd > 1 ? v.qtd + '× · ' : ''}${R.reais(v.valor)} · ${R.dataBR(v.data)}. O produto volta pro estoque e o ganho sai do Controle financeiro.`, confirmText: 'Apagar', cancelText: 'Manter', danger: true });
+  const ok = await confirmModal({ title: `Apagar a venda de ${v.produto}?`, message: `${v.qtd > 1 ? v.qtd + '× · ' : ''}${R.reais(v.valor)} · ${R.dataBR(v.data)}. O produto volta pro estoque${v.transacao_id ? ' e o ganho sai do Controle financeiro' : ''}.`, confirmText: 'Apagar', cancelText: 'Manter', danger: true });
   if (!ok) return;
   try {
     await R.apagarVenda(v.id);
     if (v.transacao_id) await (await import('./transacoes.js')).apagarTransacao(v.transacao_id).catch(() => {});
+    else {   // venda recebida no Mercado Pago: o Pix volta a ficar sem marca
+      const MP = await import('./mp-conexao.js');
+      const { marcas } = await MP.lerDadosFin().catch(() => ({ marcas: {} }));
+      for (const [id, m] of Object.entries(marcas)) if (m.venda === v.id) await MP.salvarMarca(id, { fonte: '', venda: '' }).catch(() => {});
+    }
     const p = prods.find(x => x.id === v.produto_id);
     if (p) await R.salvarProduto({ ...p, qtd: (Number(p.qtd) || 0) + v.qtd });
     showToast('Venda apagada', 'success'); aoMudar();
@@ -628,6 +633,7 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
     </div>
     <div class="mt-rot2">Recebido em</div>
     <div class="mt-chips">${contas.map(c => chip('data-k', c, c, conta === c)).join('')}</div>
+    <div class="rv-pix" hidden></div>
     <div class="modal-actions"><button class="btn-secondary" data-x type="button">Cancelar</button><button class="btn-primary" data-ok type="button">Registrar venda</button></div></div>`;
   document.body.appendChild(ov);
   const fechar = trapModalBack(() => ov.remove());
@@ -639,9 +645,37 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
   const marcar = (attr, b) => ov.querySelectorAll(`[${attr}]`).forEach(x => x.classList.toggle('on', x === b));
   ov.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { prod = prods.find(p => p.id === b.dataset.p); marcar('data-p', b); recalc(); });
   ov.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { cli = b.dataset.c; marcar('data-c', b); $('.rv-novo-cli').hidden = cli !== '__novo'; if (cli === '__novo') $('#rv-cli-nome').focus(); });
-  ov.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { conta = b.dataset.k; marcar('data-k', b); });
+  // (11/12, Élton) Recebido no Mercado Pago: o Pix já aparece sozinho no Controle financeiro. A venda NÃO lança
+  // outro ganho (contaria 2×): escolhe o Pix dela e ele fica marcado como dessa loja.
+  let mpOn = null, pixes = [], pix = '';
+  const MP = await import('./mp-conexao.js');
+  const pintarPix = async () => {
+    const box = $('.rv-pix');
+    if (conta !== 'Mercado Pago') { box.hidden = true; return; }
+    if (mpOn == null) mpOn = await MP.mpConectado().catch(() => false);
+    if (!mpOn) { box.hidden = true; return; }
+    box.hidden = false;
+    const data = $('#rv-data').value || hoje, valor = R.dinheiro($('#rv-valor').value);
+    try {
+      const meses = [...new Set([data.slice(0, 7), hoje.slice(0, 7)])];
+      const [movs, dados] = await Promise.all([Promise.all(meses.map(m => MP.lerRecebimentos(m))), MP.lerDadosFin()]);
+      const dia = d => new Date(d).getTime() / 864e5, alvo = dia(data + 'T12:00:00');
+      pixes = movs.flatMap(j => j.itens || []).filter(i => i.tipo === 'entrada' && i.status === 'approved' && !dados.marcas[i.id]?.fonte && Math.abs(dia(i.data) - alvo) <= 3)
+        .sort((a, b) => (Math.abs(a.valor - (valor || 0)) - Math.abs(b.valor - (valor || 0))) || (Math.abs(dia(a.data) - alvo) - Math.abs(dia(b.data) - alvo))).slice(0, 6);
+    } catch { pixes = []; }
+    if (pix && !pixes.some(i => i.id === pix)) pix = '';
+    if (!pix && valor != null) { const iguais = pixes.filter(i => Math.abs(i.valor - valor) < 0.005); if (iguais.length === 1) pix = iguais[0].id; }
+    box.innerHTML = `<div class="mt-rot2">Qual Pix é desta venda?</div>
+      <div class="fi-secao-sub">Ele já entrou sozinho no Controle financeiro; aqui só fica marcado como da loja, pra não contar 2 vezes.</div>
+      <div class="mt-chips">${pixes.map(i => chip('data-pix', i.id, `${R.reais(i.valor)}${i.quem ? ' · ' + i.quem.split(' ')[0] : ''} · ${new Date(i.data).toLocaleDateString('pt-BR').slice(0, 5)}`, pix === i.id)).join('')}${chip('data-pix', '', 'Ainda não caiu', !pix)}</div>`;
+    box.querySelectorAll('[data-pix]').forEach(b => b.onclick = () => { pix = b.dataset.pix; box.querySelectorAll('[data-pix]').forEach(x => x.classList.toggle('on', x === b)); });
+  };
+  ov.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { conta = b.dataset.k; marcar('data-k', b); pintarPix(); });
+  $('#rv-data').onchange = pintarPix;
+  pintarPix();
   $('#rv-qtd').oninput = recalc;
   $('#rv-valor').oninput = () => { mexeuValor = true; };
+  $('#rv-valor').onchange = pintarPix;
   $('[data-x]').onclick = () => fechar();
   ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
   $('[data-ok]').onclick = async () => {
@@ -657,13 +691,16 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
         cliente = await R.criarCliente(f.id, { nome, contato: $('#rv-cli-contato').value });
         _clientes.push(cliente);
       }
-      // O dinheiro entra como ganho dessa renda no Controle financeiro
-      tx = await T.salvarTransacao({ tipo: 'ganho', descricao: `Venda: ${qtd > 1 ? qtd + '× ' : ''}${prod.nome}`.slice(0, 120), valor, data, conta,
+      const viaMp = conta === 'Mercado Pago' && mpOn;
+      // O dinheiro entra como ganho dessa renda no Controle financeiro (no Mercado Pago ele já entrou sozinho)
+      if (!viaMp) tx = await T.salvarTransacao({ tipo: 'ganho', descricao: `Venda: ${qtd > 1 ? qtd + '× ' : ''}${prod.nome}`.slice(0, 120), valor, data, conta,
         categoria: `${f.icone || '💼'} ${f.nome}`, detalhe: cliente ? `Cliente: ${cliente.nome}` : null });
-      await R.registrarVenda({ fonte_id: f.id, produto_id: prod.id, produto: prod.nome, qtd, valor, custo: prod.custo, cliente_id: cliente?.id, transacao_id: tx?.id, data });
+      const venda = await R.registrarVenda({ fonte_id: f.id, produto_id: prod.id, produto: prod.nome, qtd, valor, custo: prod.custo, cliente_id: cliente?.id, transacao_id: tx?.id, data });
       await R.salvarProduto({ ...prod, qtd: (Number(prod.qtd) || 0) - qtd });
+      if (viaMp && pix) await MP.salvarMarca(pix, { fonte: `${f.icone || '💼'} ${f.nome}`, venda: venda?.id || '' }).catch(() => {});
       localStorage.setItem('falcon_cf_conta_ganho', conta);
-      fechar(); aoSalvar(); _repintar(); showToast('Venda registrada ✓', 'success');
+      fechar(); aoSalvar(); _repintar();
+      showToast(viaMp && !pix ? 'Venda registrada ✓ Quando o Pix cair, marca ele no Controle financeiro como dessa loja' : 'Venda registrada ✓', 'success');
     } catch (e) {
       if (tx?.id) await T.apagarTransacao(tx.id).catch(() => {});   // a venda não entrou: tira o ganho também
       bt.disabled = false; showToast(e.message, 'error');
