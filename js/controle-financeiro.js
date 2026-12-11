@@ -42,7 +42,7 @@ const SVG_VOLTAR = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const ABAS = [['raiox', '🩻', 'Raio-X'], ['negocios', '💼', 'Negócios'], ['pessoal', '👤', 'Pessoal'], ['transacoes', '📋', 'Transações'], ['cofres', '🐷', 'Cofrinhos']];
-const FILTROS = [['todas', 'Todas'], ['gasto', '🔻 Gastos'], ['ganho', '🔺 Ganhos'], ['transf', '🔁 Transf.']];
+const FILTROS = [['todas', 'Todas'], ['gasto', 'Gastos'], ['ganho', 'Ganhos'], ['transf', '🔁 Transf.']];
 const NOME = { gasto: 'gasto', ganho: 'ganho', transf: 'transferência' };
 const SEM = 4.33;   // semanas por mês (igual ao Raio-X)
 // Categorias que dá pra escolher num gasto (aporte e investimento são transferência)
@@ -372,7 +372,7 @@ function _abaPessoal() {
   return `${_resultadoHtml(r, _doPeriodo())}${doMes}
     <div class="mp-res">
       <div class="mp-res-tit">📂 Por grupo</div>
-      ${_linhaRes('🔺 Ganhos', r.renda, 'mp-v-mais', '+')}${_recado(r.renda, _estimado('renda'), false)}
+      ${_linhaRes('Ganhos', r.renda, 'mp-v-mais', '+')}${_recado(r.renda, _estimado('renda'), false)}
       ${_linhaRes(MP.CATS.fixo, g.fixo + r.separado - g.abate, 'mp-v-menos')}${_recado(g.fixo + r.separado - g.abate, _estimado('fixos'))}
       ${_linhaRes(MP.CATS.variavel, g.variavel, 'mp-v-menos')}${_recado(g.variavel, _estimado('variaveis'))}
       ${_linhaRes(MP.CATS.divida, g.divida, 'mp-v-menos')}${_recado(g.divida, _estimado('divida'))}
@@ -388,8 +388,8 @@ function _resultadoHtml(r, titulo, curto = false) {
   const g = _gastos(r), sobrou = r.renda - g.total;
   const aCofre = r.guardou + (r.porCat.cofre || 0), aInvest = r.porCat.investimento || 0, aNeg = r.porCat.negocio || 0, cNeg = r.porCat.conta_negocio || 0;
   const topo = `<div class="mp-res-tit">📊 Resultado ${titulo}</div>
-      ${_linhaRes('🔺 Ganhos', r.renda, 'mp-v-mais', '+')}
-      ${_linhaRes('🔻 Gastos', g.total, 'mp-v-menos', '−')}
+      ${_linhaRes('Ganhos', r.renda, 'mp-v-mais', '+')}
+      ${_linhaRes('Gastos', g.total, 'mp-v-menos', '−')}
       <div class="mp-grupo mp-total"><span>${sobrou >= 0 ? '✅ Sobrou' : '⚠️ Gastou mais do que ganhou'}</span><b class="${sobrou >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${sobrou > 0 ? '+' : ''}${brl(sobrou)}</b></div>`;
   if (curto) return `<div class="mp-res mp-res-mes">${topo}</div>`;
   return `<div class="mp-res">${topo}
@@ -424,7 +424,7 @@ function _abaNegocios() {
   return `${so1 ? '' : `<div class="cf-filtros">${_negocios.map(x => `<button class="cf-filtro ${x.id === n.id ? 'active' : ''}" data-cf-neg="${_esc(x.id)}" type="button">${_esc(x.nome)}</button>`).join('')}</div>`}
     <div class="mp-res cf-res-neg">
       <div class="mp-res-tit">${_esc(n.nome)} · ${_doPeriodo()}</div>
-      ${_linhaRes('🔺 Ganhos', gn, 'mp-v-mais', '+')}
+      ${_linhaRes('Ganhos', gn, 'mp-v-mais', '+')}
       ${_linhaRes('🏢 Custos', cs, 'mp-v-menos', '−')}
       <div class="mp-grupo mp-total"><span>${lucro >= 0 ? '✅ Lucro' : '⚠️ Prejuízo'}</span><b class="${lucro >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${lucro > 0 ? '+' : ''}${brl(lucro)}</b></div>
       ${gn ? `<small class="mp-nota">Margem: ${Math.round(lucro / gn * 100)}% do que entrou ficou de lucro.</small>` : '<small class="mp-nota">Pra um ganho aparecer aqui, ele precisa estar marcado com a renda deste negócio.</small>'}
@@ -544,7 +544,7 @@ function _linha(i, cheio) {
     if (CATS_TRANSF.includes(cat)) oque = (MP.CATS[cat] || '') + (cat === 'negocio' && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : '');
     else if (i.tipo === 'transferencia' && !_fonte(i)) oque = '❔ de onde veio?';
   }
-  const tipoTx = { gasto: '🔻 Gasto', ganho: '🔺 Ganho', transf: '🔁 Transferência' }[md];
+  const tipoTx = { gasto: 'Gasto', ganho: 'Ganho', transf: '🔁 Transferência' }[md];
   const quando = _aba === 'transacoes' ? (t ? '' : _hora(i.data)) : _dataBr(dataEfetiva(i, _todas()));
   const sub = [_aba === 'transacoes' && _filtro === 'todas' ? tipoTx : '', onde, oque, quando, MP.STATUS[i.status] || ''].filter(Boolean).map(_esc).join(' · ');
   const saldo = (_sal?.porItem[i.id] || []).map(s => `${_esc(_nomeConta(s.conta))}: ${brl(s.antes)} → ${brl(s.depois)}`).join(' · ');
@@ -777,7 +777,7 @@ function _abrirForm(tipo, t = null, pre = null) {
     _pop.addEventListener('focusin', e => { if (e.target.name === 'descricao') _mostrarNomes(e.target.closest('form'), true); });
     _pop.addEventListener('submit', _salvar);
   }
-  const modal = [['gasto', '🔻 Gasto'], ['ganho', '🔺 Ganho'], ['transf', '🔁 Transferência']];
+  const modal = [['gasto', 'Gasto'], ['ganho', 'Ganho'], ['transf', '🔁 Transferência']];
   _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit"><span>${t ? `Editar ${NOME[tipo][0].toUpperCase() + NOME[tipo].slice(1)}` : 'Registrar Transação'}</span><button class="cf-setas" data-cf-cancelar type="button" aria-label="Fechar">${_setas(false)}</button></div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
