@@ -58,6 +58,19 @@ export async function mudarFonte(id, patch) {
   if (error) throw _erro(error);
 }
 
+// (11/12) Mover o card pra dentro de outro (ou pro topo, novoPai = null). Vai pro fim da fila do destino.
+// Destino que não é "com divisões" (card de clientes vazio) vira "com divisões".
+export const descendentes = (fontes, id) => { const out = new Set(); const ir = p => fontes.filter(f => f.pai_id === p).forEach(f => { out.add(f.id); ir(f.id); }); ir(id); return out; };
+export async function moverFonte(id, novoPai, fontes = []) {
+  novoPai = novoPai || null;
+  if (novoPai && (novoPai === id || descendentes(fontes, id).has(novoPai))) throw new Error('Não dá pra pôr um card dentro dele mesmo.');
+  const dest = novoPai ? fontes.find(f => f.id === novoPai) : null;
+  if (dest && dest.tipo !== 'grupo') await mudarFonte(dest.id, { tipo: 'grupo' });
+  const irmas = filhas(fontes, novoPai).filter(f => f.id !== id);
+  const ordem = irmas.length ? Math.max(...irmas.map(f => f.ordem)) + 1 : 0;
+  await mudarFonte(id, { pai_id: novoPai, ordem });
+}
+
 // Apaga o card, os de dentro e os clientes deles (o banco apaga em cascata)
 export async function apagarFonte(id) {
   const { error } = await supabase.from('renda_fontes').delete().eq('id', id);

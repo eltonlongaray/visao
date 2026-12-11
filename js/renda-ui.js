@@ -137,6 +137,14 @@ export async function abrirAtendimentos() {
 // ═══════════════════════════════════════════════════════════════
 // BLOCO 2: CRIAR / EDITAR / APAGAR CARD
 // ═══════════════════════════════════════════════════════════════
+// (11/12, Élton) "Onde fica": topo dos Negócios, qualquer card com divisões ou um card de clientes
+// ainda vazio (esse vira "com divisões" ao receber o card). Nunca dentro dele mesmo.
+function _destinos(f) {
+  const fora = R.descendentes(_fontes, f.id); fora.add(f.id);
+  const vazio = x => !_fontes.some(y => y.pai_id === x.id) && !_clientes.some(c => c.fonte_id === x.id);
+  const ok = _fontes.filter(x => !fora.has(x.id) && !String(x.id).startsWith('__') && (x.tipo === 'grupo' || (x.tipo === 'clientes' && vazio(x))));
+  return [{ id: null, rot: '💼 Negócios (fora dos outros)' }, ...ok.map(x => ({ id: x.id, rot: `${x.icone} Dentro de ${R.caminho(_fontes, x)}` }))];
+}
 function editarFonte(id, paiId = null) {
   const f = id ? _fontes.find(x => x.id === id) : null;
   const temDentro = f && (_fontes.some(x => x.pai_id === f.id) || _clientes.some(c => c.fonte_id === f.id));
@@ -151,6 +159,8 @@ function editarFonte(id, paiId = null) {
     <div class="mt-rot2">O que tem dentro</div>
     ${temDentro ? `<div class="fi-secao-sub">${R.tipoDe(tipo).icone} ${R.tipoDe(tipo).nome} (pra trocar, o card precisa estar vazio)</div>`
       : `<div class="rd-tipos">${R.TIPOS.map(t => `<button class="rd-tipo${t.k === tipo ? ' on' : ''}" data-tipo="${t.k}" type="button"><b>${t.icone} ${t.nome}</b><small>${t.dica}</small></button>`).join('')}</div>`}
+    ${f ? `<div class="mt-rot2">Onde fica</div>
+    <div class="mt-chips rd-onde">${_destinos(f).map(d => `<button class="mt-chip${(d.id || null) === (f.pai_id || null) ? ' on' : ''}" data-onde="${d.id || ''}" type="button">${_esc(d.rot)}</button>`).join('')}</div>` : ''}
     ${f ? '<button class="mt-apagar" data-apagar type="button">Apagar card</button>' : ''}
     <div class="modal-actions"><button class="btn-secondary" data-x type="button">Cancelar</button><button class="btn-primary" data-ok type="button">${f ? 'Salvar' : 'Criar'}</button></div></div>`;
   document.body.appendChild(ov);
@@ -160,6 +170,8 @@ function editarFonte(id, paiId = null) {
   ov.querySelector('[data-x]').onclick = () => fechar();
   ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
   ov.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => { icone = b.dataset.ic; ov.querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('on', x === b)); });
+  let onde = f ? (f.pai_id || null) : null;
+  ov.querySelectorAll('[data-onde]').forEach(b => b.onclick = () => { onde = b.dataset.onde || null; ov.querySelectorAll('[data-onde]').forEach(x => x.classList.toggle('on', x === b)); });
   ov.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { tipo = b.dataset.tipo; ov.querySelectorAll('[data-tipo]').forEach(x => x.classList.toggle('on', x === b)); });
   ov.querySelector('[data-apagar]')?.addEventListener('click', async () => {
     const nDentro = _fontes.filter(x => x.pai_id === f.id).length, nCli = _clientes.filter(c => c.fonte_id === f.id).length;
@@ -176,7 +188,10 @@ function editarFonte(id, paiId = null) {
     const n = nome.value.trim();
     if (!n) { nome.focus(); return; }
     try {
-      if (f) await R.mudarFonte(f.id, temDentro ? { nome: n, icone } : { nome: n, icone, tipo });
+      if (f) {
+        await R.mudarFonte(f.id, temDentro ? { nome: n, icone } : { nome: n, icone, tipo });
+        if (onde !== (f.pai_id || null)) await R.moverFonte(f.id, onde, _fontes);
+      }
       else await R.criarFonte({ nome: n, icone, tipo, pai_id: paiId }, _fontes);
       await _recarregar(); fechar(); _repintar();
     } catch (e) { showToast(e.message, 'error'); }
