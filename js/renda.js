@@ -34,7 +34,7 @@ const INICIAIS = [{ nome: 'Mentoria', icone: '🎓', tipo: 'mentoria', ordem: 0 
 
 const _erro = (e) => {
   const m = e?.message || '';
-  if (/estilo|renda_produtos/i.test(m) && /does not exist|schema cache|relation|column/i.test(m)) return new Error('Falta rodar o SQL do estilo e estoque (sql/renda-estilo-estoque.sql)');
+  if (/estilo|renda_produtos|renda_vendas/i.test(m) && /does not exist|schema cache|relation|column/i.test(m)) return new Error('Falta rodar o SQL do estilo e estoque (sql/renda-estilo-estoque.sql)');
   if (/renda_(fontes|clientes)/i.test(m) && /does not exist|schema cache|relation/i.test(m)) return new Error('Falta rodar o SQL das Fontes de renda (sql/renda-fontes.sql)');
   if (/Limite de/.test(m)) return new Error(m.replace(/^.*?(Limite de[^"]*).*$/, '$1') + '.');
   return new Error(m || 'Erro');
@@ -197,3 +197,25 @@ export async function apagarProduto(id) {
 }
 // Lucro de uma unidade e a margem (% do preço que fica)
 export const lucroUn = (p) => (p.preco != null && p.custo != null) ? Number(p.preco) - Number(p.custo) : null;
+
+// 🧾 Vendas (Élton, 11/12): cada venda baixa o estoque; o ganho vai pro Controle financeiro (quem chama grava)
+export async function lerVendas(fonteId) {
+  const { data, error } = await supabase.from('renda_vendas').select('*').eq('fonte_id', fonteId)
+    .order('data', { ascending: false }).order('created_at', { ascending: false }).limit(500);
+  if (error) throw _erro(error);
+  return data || [];
+}
+export async function registrarVenda(v) {
+  const row = { fonte_id: v.fonte_id, produto_id: v.produto_id || null, produto: String(v.produto || '').trim().slice(0, 80),
+    qtd: Math.max(1, Math.round(Number(v.qtd) || 1)), valor: dinheiro(v.valor), custo: dinheiro(v.custo),
+    cliente_id: v.cliente_id || null, transacao_id: v.transacao_id || null, data: v.data };
+  if (!row.produto) throw new Error('Escolha o produto');
+  if (!(row.valor >= 0) || row.valor == null) throw new Error('Coloque o valor da venda');
+  const { data, error } = await supabase.from('renda_vendas').insert(row).select('*').single();
+  if (error) throw _erro(error);
+  return data;
+}
+export async function apagarVenda(id) {
+  const { error } = await supabase.from('renda_vendas').delete().eq('id', id);
+  if (error) throw _erro(error);
+}
