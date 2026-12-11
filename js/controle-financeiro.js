@@ -35,6 +35,8 @@ const brl = n => (n < 0 ? '−' : '') + 'R$ ' + Math.abs(Number(n) || 0).toLocal
 const _dataBr = s => String(s).slice(8, 10) + '/' + String(s).slice(5, 7);
 const _hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 const _num = v => { const s = String(v ?? '').replace(/[^\d,.-]/g, ''); if (!s) return 0; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : 0; };
+// (11/12, Élton) Botão verde com 3 setinhas: pra cima com a folha fechada, pra baixo aberta
+const _setas = cima => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${cima ? '' : ' style="transform:rotate(180deg)"'}><path d="M6 9l6-5 6 5M6 15l6-5 6 5M6 21l6-5 6 5"/></svg>`;
 const SVG_VOLTAR = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg>';
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -75,7 +77,7 @@ export async function abrirControle({ aba } = {}) {
       <div id="cf-per"></div>
       <div id="cf-lista"><div class="ag-load">Carregando…</div></div>
     </div>
-    <button class="cf-barra" data-cf-fab type="button">＋ Registrar transação <b aria-hidden="true">▴</b></button>
+    <button class="cf-barra" data-cf-fab type="button"><span>Registrar transação</span><i class="cf-setas" aria-hidden="true">${_setas(true)}</i></button>
   </div></div>`;
   document.body.appendChild(_ov);
   trapModalBack(() => { _ov?.remove(); _ov = null; });
@@ -771,7 +773,7 @@ function _abrirForm(tipo, t = null, pre = null) {
     _pop.addEventListener('submit', _salvar);
   }
   const modal = [['gasto', '🔻 Gasto'], ['ganho', '🔺 Ganho'], ['transf', '🔁 Transferência']];
-  _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit">${t ? `Editar ${NOME[tipo]}` : 'Registrar transação'}</div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
+  _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit"><span>${t ? `Editar ${NOME[tipo]}` : 'Registrar transação'}</span><button class="cf-setas" data-cf-cancelar type="button" aria-label="Fechar">${_setas(false)}</button></div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
 }
