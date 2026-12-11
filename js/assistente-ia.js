@@ -66,7 +66,7 @@ import { currentTheme, applyTheme } from './tema.js';
 import * as PCT from './pet-contas.js?v=20261008a';
 import * as PAJ from './pet-ajustes.js?v=20261103a';
 import * as PKB from './pet-kanban.js?v=20261129a';
-import * as PRD from './pet-renda.js?v=20261211b';
+import * as PRD from './pet-renda.js?v=20261211c';
 import * as PFI from './pet-financas.js?v=20261211b';
 import { anotarNoDiario } from './pet-diario.js?v=20261007a';
 
@@ -7291,6 +7291,29 @@ async function tentarRenda(text) {
   const abrir = [{ label: '💼 Abrir Negócios', action: () => { _abrirRendaTela(); return null; } }];
 
   if (p.acao === 'abrir') { _abrirRendaTela(); return 'Abrindo teus Negócios 💼'; }
+  // (11/12) Estilo do negócio e 📦 Estoque da Loja
+  if (p.acao === 'estilo') {
+    const f = achar(p.alvo), e = R.ESTILOS.find(x => x.k === p.estilo);
+    if (!f) return `Não achei o negócio <b>${_esc(p.alvo)}</b>. Os teus:<br>${arvore()}`;
+    cardConfirmarLista(`🏷️ Deixar <b>${_esc(f.nome)}</b> com o estilo <b>${e.icone} ${e.nome}</b>?${e.k === 'loja' ? '<br><small>Ele ganha o 📦 Estoque por dentro.</small>' : ''}`, async () => {
+      await R.mudarFonte(f.id, { estilo: e.k });
+      return `Pronto: <b>${_esc(f.nome)}</b> agora é ${e.icone} ${e.nome}.`;
+    }, _rendaDepois);
+    return null;
+  }
+  if (p.acao === 'estoque' || p.acao === 'estoque_add') {
+    const lojas = fontes.filter(x => R.estiloDe(x)?.k === 'loja');
+    const f = p.alvo ? achar(p.alvo) : lojas.length === 1 ? lojas[0] : null;
+    if (!f) return lojas.length ? `De qual negócio? As tuas lojas: ${lojas.map(x => `<b>${_esc(x.nome)}</b>`).join(', ')}.` : 'Nenhum negócio teu está com o estilo <b>🛍️ Loja</b> ainda. Fala, por exemplo, <em>"o estilo da Venda de Perfumes é loja"</em>.';
+    const UI = await import('./renda-ui.js');
+    if (p.acao === 'estoque') { UI.abrirEstoque(f.id); return `Abrindo o <b>📦 Estoque</b> de ${_esc(f.icone)} <b>${_esc(f.nome)}</b>`; }
+    const qtd = p.qtd != null ? Number(p.qtd) : 1;
+    cardConfirmarLista(`📦 Pôr no estoque de <b>${_esc(f.nome)}</b>: <b>${_esc(p.nome)}</b>, ${qtd} ${qtd === 1 ? 'unidade' : 'unidades'}${p.custo ? `, custo <b>${R.reais(Number(p.custo))}</b>` : ''}${p.preco ? `, venda <b>${R.reais(Number(p.preco))}</b>` : ''}?`, async () => {
+      await R.salvarProduto({ fonte_id: f.id, nome: p.nome, custo: p.custo, preco: p.preco, qtd });
+      return `<b>${_esc(p.nome)}</b> no estoque. 📦`;
+    }, _rendaDepois, async () => addChoices('Quer ver?', [{ label: '📦 Abrir o estoque', action: () => { UI.abrirEstoque(f.id); return null; } }]));
+    return null;
+  }
   if (p.acao === 'campanhas') {
     const A = await import('./anuncios.js');
     if (!p.alvo) { A.abrirAnuncios(); return 'Abrindo <b>📣 Todas as campanhas</b>'; }

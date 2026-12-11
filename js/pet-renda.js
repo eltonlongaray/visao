@@ -33,6 +33,23 @@ export function lerRenda(texto) {
   if (FONTE.test(t) && /\b(abr\w*|mostr\w*|ver|entra\w*|ir pra|vai pra)\b/.test(t) && !/\b(cri\w*|adicion\w*|nov[oa])\b/.test(t)) return { acao: 'abrir' };
   if (FONTE.test(t) && /\b(quais|quantas|lista\w*|que)\b/.test(t) && !/\b(cri\w*|adicion\w*)\b/.test(t)) return { acao: 'listar' };
 
+  // (11/12) Estilo do negócio: "o estilo da Altas Vendas é mentoria", "muda o estilo dos Perfumes pra loja"
+  const ES = { mentoria: 'mentoria', loja: 'loja', 'loja fisica': 'loja', 'e commerce': 'loja', ecommerce: 'loja', agencia: 'agencia', atendimentos: 'atendimentos', atendimento: 'atendimentos', servico: 'servico', 'prestacao de servico': 'servico' };
+  const est = t.match(/\bestilo\s+d[aoe]s?\s+(?:card\s+|negocio\s+)?(.+?)\s+(?:e|eh|pra|para|vira|como|de)\s+(?:uma?\s+|o\s+|a\s+)?(mentoria|loja fisica|loja|e commerce|ecommerce|agencia|atendimentos?|prestacao de servico|servico)\s*$/);
+  if (est) { const i = t.indexOf(est[1]); return { acao: 'estilo', alvo: limpa(orig.slice(i, i + est[1].length)), estilo: ES[est[2]] }; }
+  // Estoque: "abre o estoque dos perfumes"; "adiciona o perfume Malbec no estoque custo 22 venda 47, 3 unidades"
+  const add = t.match(/\b(?:adicion\w*|coloc\w*|bot\w*|p[oõ]e|cadastr\w*)\s+(?:o\s+|a\s+|um\s+|uma\s+)?(?:produto\s+)?(.+?)\s+no\s+estoque\b(.*)$/);
+  if (add) {
+    const i = t.indexOf(add[1]), resto = add[2];
+    const n = (re) => { const m = resto.match(re); return m ? m[1].replace(',', '.') : null; };
+    const dono = resto.match(/^\s+d[aoe]s?\s+(.+?)(?=\s+(?:custo|custa|compr|venda|vend|preco|por|\d)|,|$)/);
+    return { acao: 'estoque_add', nome: limpa(orig.slice(i, i + add[1].length)), alvo: dono ? limpa(dono[1]) : null,
+      custo: n(/\b(?:custo|custa|comprei por|paguei)\s+(?:de\s+)?(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/), preco: n(/\b(?:venda|vendo por|vende por|preco)\s+(?:de\s+)?(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/),
+      qtd: n(/\b(\d+)\s+(?:unidades?|pecas?|frascos?|itens?)\b/) };
+  }
+  const veEst = t.match(/\b(?:abr\w*|mostr\w*|ver|quanto\w*|como\s+(?:ta|esta))\b.*?\bestoque\b(?:\s+d[aoe]s?\s+(.+?))?\s*$/);
+  if (veEst) { const a = veEst[1]; const i = a ? t.lastIndexOf(a) : -1; return { acao: 'estoque', alvo: a ? limpa(orig.slice(i, i + a.length)) : null }; }
+
   // (11/12) Campanhas: "abre as campanhas" (todas) ou "abre as campanhas da Venda de Perfumes" (do negócio)
   const cp = orig.match(/\b(?:abr\w*|mostr\w*|ver|entra\w*|ir pra|vai pra|quais)\b.*?\bcampanhas?\b(?:\s+(?:d[aoe]s?|na|no)\s+(.+?))?\s*[.!?]*$/i);
   if (cp && !/\b(cri\w*|nov[oa])\b/.test(t)) return { acao: 'campanhas', alvo: cp[1] && !/^tod[ao]s/i.test(cp[1]) ? limpa(cp[1]) : null };
