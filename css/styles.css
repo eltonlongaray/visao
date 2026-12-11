@@ -10155,6 +10155,9 @@ button.anu-aviso { width: 100%; margin: 0; border: 0; border-left: 4px solid #f5
 #cf-ov .cf-saldo-total { float: right; font-variant-numeric: tabular-nums; }
 #cf-ov .cf-saldo-form { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
 #cf-ov .cf-saldo-form .rx-linha button { flex: 0 0 auto; margin: 0; padding: 8px 12px; }
+/* (11/12) O campo do saldo ficava espremido: os botões tinham largura cheia */
+#cf-ov .cf-saldo-form .rx-linha button { width: auto; min-width: 0; }
+#cf-ov .cf-saldo-form .rx-valor { flex: 1 1 auto; width: auto; min-width: 0; }
 #cf-ov .cf-saldo-mov { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 #cf-ov .cf-cofre { flex-direction: column; align-items: stretch; }
 #cf-ov .cf-cofre .cf-saldo, #cf-ov .cf-cofre .cf-saldo-form { border-top: 0; padding-bottom: 0; }
@@ -10166,12 +10169,58 @@ button.anu-aviso { width: 100%; margin: 0; border: 0; border-left: 4px solid #f5
 #cf-ov .cf-atalho.active { border-color: #4ade80; color: #4ade80; }
 #cf-ov .cf-lista { display: flex; flex-direction: column; gap: 8px; }
 #cf-ov .cf-dia { font-weight: 700; font-size: 13px; color: var(--muted); margin: 16px 2px 8px; }
-#cf-ov .cf-registrar { margin: 12px 0; }
-#cf-ov .cf-mais { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
-#cf-ov .cf-mais b { color: var(--muted); font-size: 13px; }
-#cf-ov .cf-novos { display: flex; gap: 8px; margin: 8px 0 0; }
-#cf-ov .cf-novos[hidden] { display: none; }
-#cf-ov .cf-novos button { flex: 1; margin: 0; padding: 10px 4px; font-size: 13.5px; }
+/* (11/12) Barra fixa "Registrar transação" embaixo, gráfico e filtros em modalidade */
+#cf-ov .ag-corpo { position: relative; }
+#cf-ov .cf-barra { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)) 18px; border: 1px solid var(--border); border-bottom: 0; border-radius: 18px 18px 0 0; background: var(--card); color: var(--text); font: inherit; font-size: 16px; font-weight: 700; box-shadow: 0 -6px 18px rgba(0,0,0,.35); cursor: pointer; }
+.cf-setas { flex: 0 0 auto; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 12px; background: #22c55e; color: #fff; padding: 0; cursor: pointer; }
+#cf-ov .cf-barra[hidden] { display: none; }
+#cf-ov #cf-lista { padding-bottom: 150px; }
+#cf-ov .cf-seg-filtro { margin: 12px 0 4px; }
+#cf-ov .cf-graf { margin-bottom: 10px; }
+#cf-ov .cf-graf-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+#cf-ov .cf-graf-top b { font-variant-numeric: tabular-nums; font-size: 15px; }
+#cf-ov .cf-graf-barras { display: flex; align-items: stretch; gap: 4px; height: 140px; margin: 10px 0 6px; }
+#cf-ov .cf-graf-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 2px; border: 1px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; }
+#cf-ov .cf-graf-col.cf-graf-atual { border-color: var(--accent); background: rgba(124, 58, 237, .12); }
+#cf-ov .cf-graf-col:disabled { opacity: .35; cursor: default; }
+#cf-ov .cf-graf-par { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; border-bottom: 1px solid var(--border); }
+#cf-ov .cf-graf-par i { width: 34%; max-width: 16px; border-radius: 4px 4px 0 0; }
+#cf-ov .cf-graf-col small { font-size: 10.5px; color: var(--muted); text-align: center; line-height: 1.2; white-space: nowrap; }
+#cf-ov .cf-graf-atual small { color: var(--text); font-weight: 700; }
+#cf-ov .cf-graf i.cf-g { background: #4ade80; }
+#cf-ov .cf-graf i.cf-p { background: #f87171; }
+#cf-ov .cf-graf-leg { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
+#cf-ov .cf-graf-leg span { display: flex; align-items: center; gap: 6px; }
+#cf-ov .cf-graf-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+#cf-ov .cf-graf-leg b { font-variant-numeric: tabular-nums; }
+#cf-ov .cf-detalhe { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+/* Folha de registrar: sobe de baixo ocupando pouco mais da metade; Cancelar e Salvar fixos embaixo */
+#cf-pop { padding: 0; place-items: end center; }
+#cf-pop .cf-pop { width: 100%; max-width: 520px; height: 66dvh; max-height: 92dvh; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; padding: 14px 14px 0; border-radius: 18px 18px 0 0; animation: cfSobe .22s ease-out; }
+@keyframes cfSobe { from { transform: translateY(100%); } to { transform: none; } }
+#cf-pop .cf-pop-tit { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; font-size: 16px; margin: -4px 0 10px 4px; }
+#cf-pop .cf-modal { margin-bottom: 10px; flex: 0 0 auto; }
+#cf-pop .cf-form { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; background: none; gap: 0; }
+#cf-pop .cf-form-corpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+#cf-pop .cf-form-pe { flex: 0 0 auto; padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border); }
+#cf-pop .cf-form-pe button { flex: 1; margin: 0; }
+#cf-pop .cf-seg { margin-bottom: 0; }
+#cf-pop .cf-seg .tab-btn { font-size: 13px; }
+#cf-pop .cf-lbl { font-size: 12px; font-weight: 700; color: var(--muted); margin: 4px 0 -2px; }
+#cf-pop .cf-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#cf-pop .cf-chips-g { width: 100%; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+#cf-pop .cf-chip { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+#cf-pop .cf-chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+#cf-pop .cf-pessoal, #cf-pop .cf-negocio { display: flex; flex-direction: column; gap: 8px; }
+#cf-pop .cf-pessoal[hidden], #cf-pop .cf-negocio[hidden] { display: none; }
+#cf-pop .cf-neg-nota { line-height: 1.4; }
+#cf-pop .cf-nome-box { display: flex; flex-direction: column; }
+#cf-pop .cf-nome-box .rx-nome { width: 100%; }
+#cf-pop .cf-nomes { display: flex; flex-direction: column; margin-top: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); max-height: 210px; overflow-y: auto; }
+#cf-pop .cf-nomes[hidden], #cf-pop .cf-atalho[hidden] { display: none; }
+#cf-pop .cf-atalho { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+#cf-pop .cf-atalho:last-child { border-bottom: 0; }
+#cf-pop .cf-atalho small { color: var(--muted); font-size: 12px; white-space: nowrap; }
 #cf-ov .cf-add { width: 100%; margin: 12px 0; }
 #cf-ov .cf-form { margin: 12px 0; }
 #cf-ov .cf-form .mp-marca { margin-top: 0; }
