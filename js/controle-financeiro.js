@@ -77,7 +77,7 @@ export async function abrirControle({ aba } = {}) {
       <div id="cf-per"></div>
       <div id="cf-lista"><div class="ag-load">Carregando…</div></div>
     </div>
-    <button class="cf-barra" data-cf-fab type="button"><span>Registrar transação</span><i class="cf-setas" aria-hidden="true">${_setas(true)}</i></button>
+    <button class="cf-barra" data-cf-fab type="button"><span>Registrar Transação</span><i class="cf-setas" aria-hidden="true">${_setas(true)}</i></button>
   </div></div>`;
   document.body.appendChild(_ov);
   trapModalBack(() => { _ov?.remove(); _ov = null; });
@@ -773,7 +773,7 @@ function _abrirForm(tipo, t = null, pre = null) {
     _pop.addEventListener('submit', _salvar);
   }
   const modal = [['gasto', '🔻 Gasto'], ['ganho', '🔺 Ganho'], ['transf', '🔁 Transferência']];
-  _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit"><span>${t ? `Editar ${NOME[tipo]}` : 'Registrar transação'}</span><button class="cf-setas" data-cf-cancelar type="button" aria-label="Fechar">${_setas(false)}</button></div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
+  _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit"><span>${t ? `Editar ${NOME[tipo][0].toUpperCase() + NOME[tipo].slice(1)}` : 'Registrar Transação'}</span><button class="cf-setas" data-cf-cancelar type="button" aria-label="Fechar">${_setas(false)}</button></div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
 }
