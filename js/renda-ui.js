@@ -90,24 +90,47 @@ function desenharCards(ov, paiId) {
           <span class="fr-hub-ic">📣</span>
           <span class="fr-hub-tx"><b>Campanhas</b><small>Captação de clientes: anúncios e resultados</small></span>
         </button>`}
-        ${cards.map(f => `
+        <div class="mt-hub rd-lista">${cards.map(f => `
         <div class="rd-card-wrap">
           <button class="fr-hubcard rd-card" data-abrir="${f.id}" type="button">
             <span class="fr-hub-ic">${_esc(f.icone)}</span>
             <span class="fr-hub-tx"><b>${_esc(f.nome)}</b><small>${_esc(_sub(f))}</small></span>
           </button>
           <button class="rd-mais" data-editar="${f.id}" type="button" aria-label="Editar ${_esc(f.nome)}">⋯</button>
-        </div>`).join('')}
+        </div>`).join('')}</div>
         <button class="rd-novo" data-novo type="button">＋ ${pai ? `Novo card em ${_esc(pai.nome)}` : 'Novo negócio'}</button>
       </div>
     </div>`;
   corpo.querySelector('[data-voltar]').onclick = () => history.back();
+  _arrastavel(corpo.querySelector('.rd-lista'), paiId);
   corpo.querySelector('[data-agenda-online]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda());
   // (05/12, Élton) 📊 Anúncios fica na raiz do Negócios: serve pra todos os negócios (atendimento, mentoria…)
   corpo.querySelector('[data-anuncios]')?.addEventListener('click', async () => (await import('./anuncios.js')).abrirAnuncios());
   corpo.querySelector('[data-novo]').onclick = () => editarFonte(null, paiId);
   corpo.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => editarFonte(b.dataset.editar));
   corpo.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirFonte(b.dataset.abrir));
+}
+
+// (11/12, Élton) Segurar e arrastar os cards pra mudar a ordem, igual às atividades do Ritual (SortableJS)
+function _arrastavel(lista, paiId) {
+  if (!lista || typeof Sortable === 'undefined' || lista.children.length < 2) return;
+  new Sortable(lista, {
+    animation: 180, filter: '.rd-mais', preventOnFilter: false,
+    delay: 250, delayOnTouchOnly: true, touchStartThreshold: 5,
+    scroll: true, scrollSensitivity: 80, scrollSpeed: 18,
+    ghostClass: 'task-ghost', chosenClass: 'task-chosen', dragClass: 'task-dragging',
+    onChoose: () => { if (navigator.vibrate) navigator.vibrate(15); },
+    onEnd: async (evt) => {
+      if (evt.oldIndex === evt.newIndex) return;
+      const ids = [...lista.querySelectorAll('[data-abrir]')].map(b => b.dataset.abrir);
+      try {
+        for (let n = 0; n < ids.length; n++) {
+          const f = _fontes.find(x => x.id === ids[n]);
+          if (f && f.ordem !== n) { await R.mudarFonte(f.id, { ordem: n }); f.ordem = n; }
+        }
+      } catch (e) { showToast(e.message, 'error'); await _recarregar().catch(() => {}); _repintar(); }
+    },
+  });
 }
 
 export async function abrirFonte(id) {
@@ -160,9 +183,7 @@ function editarFonte(id, paiId = null) {
     ${temDentro ? `<div class="fi-secao-sub">${R.tipoDe(tipo).icone} ${R.tipoDe(tipo).nome} (pra trocar, o card precisa estar vazio)</div>`
       : `<div class="rd-tipos">${R.TIPOS.map(t => `<button class="rd-tipo${t.k === tipo ? ' on' : ''}" data-tipo="${t.k}" type="button"><b>${t.icone} ${t.nome}</b><small>${t.dica}</small></button>`).join('')}</div>`}
     ${f ? `<div class="mt-rot2">Onde fica</div>
-    <div class="mt-chips rd-onde">${_destinos(f).map(d => `<button class="mt-chip${(d.id || null) === (f.pai_id || null) ? ' on' : ''}" data-onde="${d.id || ''}" type="button">${_esc(d.rot)}</button>`).join('')}</div>
-    <div class="mt-rot2">Posição</div>
-    <select class="input-field" id="rd-pos"></select>` : ''}
+    <div class="mt-chips rd-onde">${_destinos(f).map(d => `<button class="mt-chip${(d.id || null) === (f.pai_id || null) ? ' on' : ''}" data-onde="${d.id || ''}" type="button">${_esc(d.rot)}</button>`).join('')}</div>` : ''}
     ${f ? '<button class="mt-apagar" data-apagar type="button">Apagar card</button>' : ''}
     <div class="modal-actions"><button class="btn-secondary" data-x type="button">Cancelar</button><button class="btn-primary" data-ok type="button">${f ? 'Salvar' : 'Criar'}</button></div></div>`;
   document.body.appendChild(ov);
@@ -173,20 +194,7 @@ function editarFonte(id, paiId = null) {
   ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
   ov.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => { icone = b.dataset.ic; ov.querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('on', x === b)); });
   let onde = f ? (f.pai_id || null) : null;
-  // Posição: lista os cards do destino ("Logo abaixo de X"); no lugar de sempre, marca onde ele está
-  const sel = ov.querySelector('#rd-pos');
-  const pintarPos = () => {
-    if (!sel) return;
-    const irmas = R.filhas(_fontes, onde).filter(x => x.id !== f.id);
-    const mesmo = onde === (f.pai_id || null);
-    const fila = R.filhas(_fontes, onde), i = fila.findIndex(x => x.id === f.id);
-    const atual = mesmo ? (i > 0 ? fila[i - 1].id : 'inicio') : '';
-    sel.innerHTML = `<option value="">No fim</option><option value="inicio">No começo</option>` +
-      irmas.map(x => `<option value="${_esc(x.id)}">Logo abaixo de ${_esc(x.icone)} ${_esc(x.nome)}</option>`).join('');
-    sel.value = atual; if (mesmo) sel.dataset.ini = atual;
-  };
-  pintarPos();
-  ov.querySelectorAll('[data-onde]').forEach(b => b.onclick = () => { onde = b.dataset.onde || null; ov.querySelectorAll('[data-onde]').forEach(x => x.classList.toggle('on', x === b)); pintarPos(); });
+  ov.querySelectorAll('[data-onde]').forEach(b => b.onclick = () => { onde = b.dataset.onde || null; ov.querySelectorAll('[data-onde]').forEach(x => x.classList.toggle('on', x === b)); });
   ov.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { tipo = b.dataset.tipo; ov.querySelectorAll('[data-tipo]').forEach(x => x.classList.toggle('on', x === b)); });
   ov.querySelector('[data-apagar]')?.addEventListener('click', async () => {
     const nDentro = _fontes.filter(x => x.pai_id === f.id).length, nCli = _clientes.filter(c => c.fonte_id === f.id).length;
@@ -205,9 +213,7 @@ function editarFonte(id, paiId = null) {
     try {
       if (f) {
         await R.mudarFonte(f.id, temDentro ? { nome: n, icone } : { nome: n, icone, tipo });
-        const pos = sel ? sel.value : '';
-        const mesmo = onde === (f.pai_id || null);
-        if (!mesmo || pos !== sel.dataset.ini) await R.moverFonte(f.id, onde, _fontes, pos || null);
+        if (onde !== (f.pai_id || null)) await R.moverFonte(f.id, onde, _fontes);
       }
       else await R.criarFonte({ nome: n, icone, tipo, pai_id: paiId }, _fontes);
       await _recarregar(); fechar(); _repintar();
