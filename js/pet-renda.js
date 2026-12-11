@@ -33,6 +33,10 @@ export function lerRenda(texto) {
   if (FONTE.test(t) && /\b(abr\w*|mostr\w*|ver|entra\w*|ir pra|vai pra)\b/.test(t) && !/\b(cri\w*|adicion\w*|nov[oa])\b/.test(t)) return { acao: 'abrir' };
   if (FONTE.test(t) && /\b(quais|quantas|lista\w*|que)\b/.test(t) && !/\b(cri\w*|adicion\w*)\b/.test(t)) return { acao: 'listar' };
 
+  // (11/12) Campanhas: "abre as campanhas" (todas) ou "abre as campanhas da Venda de Perfumes" (do negócio)
+  const cp = orig.match(/\b(?:abr\w*|mostr\w*|ver|entra\w*|ir pra|vai pra|quais)\b.*?\bcampanhas?\b(?:\s+(?:d[aoe]s?|na|no)\s+(.+?))?\s*[.!?]*$/i);
+  if (cp && !/\b(cri\w*|nov[oa])\b/.test(t)) return { acao: 'campanhas', alvo: cp[1] && !/^tod[ao]s/i.test(cp[1]) ? limpa(cp[1]) : null };
+
   // Clientes de um card: "quais os clientes da Altas Vendas"
   const vc = orig.match(/\b(?:quais|quem s[aã]o|mostra|ver|lista)\b.*?\bclientes?\s+(?:d[aoe]s?|na|no)\s+(.+?)\s*\??$/i);
   if (vc) return { acao: 'ver_clientes', alvo: limpa(vc[1]) };

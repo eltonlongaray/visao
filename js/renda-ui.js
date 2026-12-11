@@ -88,8 +88,9 @@ function desenharCards(ov, paiId) {
         </button>`}
         ${pai ? '' : `<button class="fr-hubcard" data-anuncios type="button">
           <span class="fr-hub-ic">📣</span>
-          <span class="fr-hub-tx"><b>Campanhas</b><small>Captação de clientes: anúncios e resultados</small></span>
+          <span class="fr-hub-tx"><b>Todas as campanhas</b><small>Captação de clientes de todos os negócios</small></span>
         </button>`}
+        ${pai ? _campHtml() : ''}
         <div class="mt-hub rd-lista">${cards.map(f => `
         <div class="rd-card-wrap">
           <button class="fr-hubcard rd-card" data-abrir="${f.id}" type="button">
@@ -106,10 +107,15 @@ function desenharCards(ov, paiId) {
   corpo.querySelector('[data-agenda-online]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda());
   // (05/12, Élton) 📊 Anúncios fica na raiz do Negócios: serve pra todos os negócios (atendimento, mentoria…)
   corpo.querySelector('[data-anuncios]')?.addEventListener('click', async () => (await import('./anuncios.js')).abrirAnuncios());
+  corpo.querySelector('[data-camp-neg]')?.addEventListener('click', () => _abrirCampanhas(pai));
   corpo.querySelector('[data-novo]').onclick = () => editarFonte(null, paiId);
   corpo.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => editarFonte(b.dataset.editar));
   corpo.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirFonte(b.dataset.abrir));
 }
+
+// (11/12, Élton) Todo negócio tem o card das Campanhas dele (o de fora dos negócios mostra todas)
+const _campHtml = () => '<button class="rd-agenda" data-camp-neg type="button"><span>📣 Campanhas</span><small>Os anúncios desse negócio</small><b>›</b></button>';
+const _abrirCampanhas = async f => (await import('./anuncios.js')).abrirCampanhasDoNegocio(f);
 
 // (11/12, Élton) Segurar e arrastar os cards pra mudar a ordem, igual às atividades do Ritual (SortableJS)
 function _arrastavel(lista, paiId) {
@@ -254,6 +260,7 @@ function desenharClientes(ov, fonteId) {
         <div><small>Recebido</small><b>${R.reais(pago) || 'R$ 0,00'}</b></div>
         <div><small>A receber</small><b>${R.reais(aReceber) || 'R$ 0,00'}</b></div>
       </div>
+      ${_campHtml()}
       ${_servicosDa(f).length ? `<button class="rd-agenda" data-agenda type="button"><span>📅 Marcaram pela Agenda</span><small>${_esc(_servicosDa(f).map(x => x.nome).join(', '))}</small><b>›</b></button>` : ''}
       <button class="rd-novo" data-novo type="button">＋ Novo cliente</button>
       ${lista.length ? lista.map(c => `
@@ -265,6 +272,7 @@ function desenharClientes(ov, fonteId) {
     </div>`;
   corpo.querySelector('[data-voltar]').onclick = () => history.back();
   corpo.querySelector('[data-novo]').onclick = () => editarCliente(null, fonteId);
+  corpo.querySelector('[data-camp-neg]')?.addEventListener('click', () => _abrirCampanhas(f));
   // (10/12, Élton) campanha não fica mais solta no negócio: cada cliente tem a sua (toca na cliente → 📣 Campanhas)
   corpo.querySelector('[data-agenda]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda({ modo: 'clientes', titulo: `📅 ${f.nome} · Agenda`, fonteId: f.id, padrao: false }));
   corpo.querySelectorAll('[data-cli]').forEach(b => b.onclick = () => {

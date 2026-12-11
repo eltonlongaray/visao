@@ -66,7 +66,7 @@ import { currentTheme, applyTheme } from './tema.js';
 import * as PCT from './pet-contas.js?v=20261008a';
 import * as PAJ from './pet-ajustes.js?v=20261103a';
 import * as PKB from './pet-kanban.js?v=20261129a';
-import * as PRD from './pet-renda.js?v=20261211a';
+import * as PRD from './pet-renda.js?v=20261211b';
 import * as PFI from './pet-financas.js?v=20261211b';
 import { anotarNoDiario } from './pet-diario.js?v=20261007a';
 
@@ -7291,6 +7291,13 @@ async function tentarRenda(text) {
   const abrir = [{ label: '💼 Abrir Negócios', action: () => { _abrirRendaTela(); return null; } }];
 
   if (p.acao === 'abrir') { _abrirRendaTela(); return 'Abrindo teus Negócios 💼'; }
+  if (p.acao === 'campanhas') {
+    const A = await import('./anuncios.js');
+    if (!p.alvo) { A.abrirAnuncios(); return 'Abrindo <b>📣 Todas as campanhas</b>'; }
+    const f = achar(p.alvo);
+    if (!f) return `Não achei um negócio chamado <b>${_esc(p.alvo)}</b>. Os teus: ${fontes.map(x => `<b>${_esc(x.nome)}</b>`).join(', ')}.`;
+    A.abrirCampanhasDoNegocio(f); return `Abrindo as <b>📣 Campanhas</b> de ${_esc(f.icone)} <b>${_esc(f.nome)}</b>`;
+  }
   if (p.acao === 'listar') return `💼 Teus negócios:<br>${arvore()}<br><small>Pra abrir: "abre os negócios".</small>`;
 
   if (p.acao === 'ver_clientes') {
