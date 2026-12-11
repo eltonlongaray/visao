@@ -95,7 +95,7 @@ function desenharCards(ov, paiId) {
           <span class="fr-hub-ic">📣</span>
           <span class="fr-hub-tx"><b>Todas as campanhas</b><small>Captação de clientes de todos os negócios</small></span>
         </button>`}
-        ${pai ? _estoqueHtml(pai) + _campHtml() : ''}
+        ${pai ? _campHtml() + _estoqueHtml(pai) + (R.estiloDe(pai)?.k === 'loja' ? _vendasHtml : '') : ''}
         <div class="mt-hub rd-lista">${cards.map(f => `
         <div class="rd-card-wrap">
           <button class="fr-hubcard rd-card" data-abrir="${f.id}" type="button">
@@ -114,6 +114,7 @@ function desenharCards(ov, paiId) {
   corpo.querySelector('[data-anuncios]')?.addEventListener('click', async () => (await import('./anuncios.js')).abrirAnuncios());
   corpo.querySelector('[data-camp-neg]')?.addEventListener('click', () => _abrirCampanhas(pai));
   corpo.querySelector('[data-estoque]')?.addEventListener('click', () => abrirEstoque(pai.id));
+  corpo.querySelector('[data-vendas]')?.addEventListener('click', () => abrirVendas(pai.id));
   corpo.querySelector('[data-novo]').onclick = () => editarFonte(null, paiId);
   corpo.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => editarFonte(b.dataset.editar));
   corpo.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirFonte(b.dataset.abrir));
@@ -122,6 +123,7 @@ function desenharCards(ov, paiId) {
 // (11/12, Élton) Todo negócio tem o card das Campanhas dele (o de fora dos negócios mostra todas)
 const _campHtml = () => '<button class="rd-agenda" data-camp-neg type="button"><span>📣 Campanhas</span><small>Os anúncios desse negócio</small><b>›</b></button>';
 // (11/12, Élton) Negócio de estilo Loja tem o 📦 Estoque: custo, preço de venda e quantidade de cada produto
+const _vendasHtml = '<button class="rd-agenda" data-vendas type="button"><span>🧾 Vendas</span><small>Registrar venda: baixa o estoque e entra no Controle financeiro</small><b>›</b></button>';
 const _estoqueHtml = f => R.estiloDe(f)?.k === 'loja' ? '<button class="rd-agenda" data-estoque type="button"><span>📦 Estoque</span><small>Custo, preço de venda e quantidade de cada produto</small><b>›</b></button>' : '';
 const _abrirCampanhas = async f => (await import('./anuncios.js')).abrirCampanhasDoNegocio(f);
 
@@ -267,6 +269,7 @@ function desenharClientes(ov, fonteId) {
   const lista = _clientes.filter(c => c.fonte_id === fonteId);
   const pago = lista.reduce((s, c) => s + _pagoDe(c), 0);
   const aReceber = lista.reduce((s, c) => s + (Number(c.proximo_valor) || 0), 0);
+  const loja = R.estiloDe(f)?.k === 'loja';   // (11/12) Loja: Campanhas, Estoque, Vendas e o cadastro de clientes
   const corpo = ov.querySelector('.ag-corpo');
   corpo.innerHTML = `
     <div class="ag-header">
@@ -274,11 +277,12 @@ function desenharClientes(ov, fonteId) {
       <div class="ag-title">${_esc(f.icone)} ${_esc(f.nome)}</div>
     </div>
     <div class="ag-scroll">
-      <div class="rd-totais">
+      ${loja ? '' : `<div class="rd-totais">
         <div><small>Recebido</small><b>${R.reais(pago) || 'R$ 0,00'}</b></div>
         <div><small>A receber</small><b>${R.reais(aReceber) || 'R$ 0,00'}</b></div>
-      </div>
-      ${_estoqueHtml(f)}${_campHtml()}
+      </div>`}
+      ${_campHtml()}${_estoqueHtml(f)}${loja ? _vendasHtml : ''}
+      ${loja ? '<div class="rd-sec-tit">👥 Clientes <small>pra fazer campanha pra eles depois</small></div>' : ''}
       ${_servicosDa(f).length ? `<button class="rd-agenda" data-agenda type="button"><span>📅 Marcaram pela Agenda</span><small>${_esc(_servicosDa(f).map(x => x.nome).join(', '))}</small><b>›</b></button>` : ''}
       <button class="rd-novo" data-novo type="button">＋ Novo cliente</button>
       ${lista.length ? lista.map(c => `
@@ -292,6 +296,7 @@ function desenharClientes(ov, fonteId) {
   corpo.querySelector('[data-novo]').onclick = () => editarCliente(null, fonteId);
   corpo.querySelector('[data-camp-neg]')?.addEventListener('click', () => _abrirCampanhas(f));
   corpo.querySelector('[data-estoque]')?.addEventListener('click', () => abrirEstoque(f.id));
+  corpo.querySelector('[data-vendas]')?.addEventListener('click', () => abrirVendas(f.id));
   // (10/12, Élton) campanha não fica mais solta no negócio: cada cliente tem a sua (toca na cliente → 📣 Campanhas)
   corpo.querySelector('[data-agenda]')?.addEventListener('click', async () => (await import('./agenda-ui.js')).abrirAgenda({ modo: 'clientes', titulo: `📅 ${f.nome} · Agenda`, fonteId: f.id, padrao: false }));
   corpo.querySelectorAll('[data-cli]').forEach(b => b.onclick = () => {
@@ -403,6 +408,7 @@ export async function recarregarRenda() { try { await _recarregar(); _repintar()
 // quanto entra se vender tudo e o lucro disso. − e + mudam a quantidade na hora.
 // ═══════════════════════════════════════════════════════════════
 export async function abrirEstoque(fonteId) {
+  if (!_fontes.find(x => x.id === fonteId)) await _recarregar().catch(() => {});   // aberto pelo Pet, sem a tela de Negócios
   const f = _fontes.find(x => x.id === fonteId); if (!f) return;
   const ov = document.createElement('div');
   ov.className = 'modal-overlay'; ov.id = `renda-est-${fonteId}`;
@@ -487,5 +493,141 @@ function _editarProduto(p, fonteId, aoSalvar) {
       await R.salvarProduto({ id: p?.id, fonte_id: fonteId, nome: g('#rp-nome'), custo: g('#rp-custo'), preco: g('#rp-preco'), qtd: g('#rp-qtd') });
       fechar(); aoSalvar(); showToast('Salvo ✓', 'success');
     } catch (e) { showToast(e.message, 'error'); }
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BLOCO 7: 🧾 VENDAS DA LOJA — Élton, 11/12
+// Registrar venda: produto do estoque, quantidade, valor, cliente (ou cadastra na hora: nome e
+// contato, pra campanha depois) e onde recebeu. Baixa o estoque e vira ganho no Controle financeiro.
+// ═══════════════════════════════════════════════════════════════
+const _mesAtual = () => new Date().toISOString().slice(0, 7);
+export async function abrirVendas(fonteId, pre = null) {
+  if (!_fontes.find(x => x.id === fonteId)) await _recarregar().catch(() => {});   // aberto pelo Pet, sem a tela de Negócios
+  const f = _fontes.find(x => x.id === fonteId); if (!f) return;
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay'; ov.id = `renda-ven-${fonteId}`;
+  ov.innerHTML = `<div class="modal ag-modal"><div class="ag-corpo"><div class="ag-load">Carregando…</div></div></div>`;
+  document.body.appendChild(ov);
+  trapModalBack(() => ov.remove());
+  let vendas = [], prods = [];
+  const pintar = () => {
+    const mes = vendas.filter(v => String(v.data).slice(0, 7) === _mesAtual());
+    const vendido = mes.reduce((s, v) => s + Number(v.valor), 0), custo = mes.reduce((s, v) => s + (Number(v.custo) || 0) * v.qtd, 0);
+    const corpo = ov.querySelector('.ag-corpo');
+    corpo.innerHTML = `
+      <div class="ag-header"><button class="fr-voltar" data-voltar type="button" aria-label="Voltar">${SVG_VOLTAR}</button>
+        <div class="ag-title">🧾 Vendas · ${_esc(f.nome)}</div></div>
+      <div class="ag-scroll">
+        <div class="rd-totais rd-est-tot">
+          <div><small>Vendido no mês</small><b>${R.reais(vendido)}</b></div>
+          <div><small>Lucro no mês</small><b class="${vendido - custo >= 0 ? 'rd-mais-v' : 'rd-menos-v'}">${R.reais(vendido - custo)}</b></div>
+        </div>
+        <button class="rd-novo" data-nova type="button">＋ Nova venda</button>
+        ${vendas.length ? vendas.map(v => {
+          const cli = _clientes.find(c => c.id === v.cliente_id), luc = v.custo != null ? Number(v.valor) - Number(v.custo) * v.qtd : null;
+          return `<button class="rd-prod rd-venda" data-v="${v.id}" type="button"><span class="rd-prod-tx"><b>${v.qtd > 1 ? v.qtd + '× ' : ''}${_esc(v.produto)}</b>
+            <small>${[R.dataBR(v.data), cli && `👤 ${cli.nome}`].filter(Boolean).map(_esc).join(' · ')}</small>
+            ${luc != null ? `<small class="${luc >= 0 ? 'rd-mais-v' : 'rd-menos-v'}">lucro ${R.reais(luc)}</small>` : ''}</span>
+            <b class="rd-venda-v">${R.reais(v.valor)}</b></button>`;
+        }).join('') : '<div class="fr-vazio-grupo">Nenhuma venda ainda.</div>'}
+      </div>`;
+    corpo.querySelector('[data-voltar]').onclick = () => history.back();
+    corpo.querySelector('[data-nova]').onclick = () => _novaVenda(f, prods, recarregar);
+    corpo.querySelectorAll('[data-v]').forEach(b => b.onclick = () => _apagarVenda(vendas.find(v => v.id === b.dataset.v), prods, recarregar));
+  };
+  const recarregar = async () => {
+    try { [vendas, prods] = await Promise.all([R.lerVendas(fonteId), R.lerProdutos(fonteId)]); pintar(); }
+    catch (e) {
+      ov.querySelector('.ag-corpo').innerHTML = `<div class="ag-header"><button class="fr-voltar" data-voltar type="button" aria-label="Voltar">${SVG_VOLTAR}</button><div class="ag-title">🧾 Vendas</div></div>
+        <div class="ag-erro">Não deu pra carregar.<br><small>${_esc(e.message)}</small></div>`;
+      ov.querySelector('[data-voltar]').onclick = () => history.back();
+    }
+  };
+  await recarregar();
+  if (pre) _novaVenda(f, prods, recarregar, pre);
+}
+
+async function _apagarVenda(v, prods, aoMudar) {
+  if (!v) return;
+  const ok = await confirmModal({ title: `Apagar a venda de ${v.produto}?`, message: `${v.qtd > 1 ? v.qtd + '× · ' : ''}${R.reais(v.valor)} · ${R.dataBR(v.data)}. O produto volta pro estoque e o ganho sai do Controle financeiro.`, confirmText: 'Apagar', cancelText: 'Manter', danger: true });
+  if (!ok) return;
+  try {
+    await R.apagarVenda(v.id);
+    if (v.transacao_id) await (await import('./transacoes.js')).apagarTransacao(v.transacao_id).catch(() => {});
+    const p = prods.find(x => x.id === v.produto_id);
+    if (p) await R.salvarProduto({ ...p, qtd: (Number(p.qtd) || 0) + v.qtd });
+    showToast('Venda apagada', 'success'); aoMudar();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+async function _novaVenda(f, prods, aoSalvar, pre = null) {
+  const T = await import('./transacoes.js');
+  const usadas = await T.contasUsadas().catch(() => ({ contas: [] }));
+  const contas = [...new Set(['Dinheiro', 'Mercado Pago', ...usadas.contas])];
+  const clientes = _clientes.filter(c => c.fonte_id === f.id);
+  const hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  let prod = pre?.produto_id ? prods.find(p => p.id === pre.produto_id) : null, cli = pre?.cliente_id || '', conta = localStorage.getItem('falcon_cf_conta_ganho') || 'Dinheiro', mexeuValor = !!pre?.valor;
+  const chip = (attr, v, t, on) => `<button class="mt-chip${on ? ' on' : ''}" ${attr}="${_esc(v)}" type="button">${_esc(t)}</button>`;
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay';
+  ov.innerHTML = `<div class="modal rd-modal"><div class="modal-title">🧾 Nova venda</div>
+    <div class="mt-rot2">Produto</div>
+    ${prods.length ? `<div class="mt-chips">${prods.map(p => chip('data-p', p.id, `${p.nome} (${Number(p.qtd) || 0})`, prod?.id === p.id)).join('')}</div>`
+      : '<div class="fi-secao-sub">Nenhum produto no estoque ainda: cadastre em 📦 Estoque.</div>'}
+    <div class="rd-prod-linha">
+      <label><span class="mt-rot2">Quantidade</span><input class="input-field" id="rv-qtd" inputmode="numeric" value="${pre?.qtd || 1}"></label>
+      <label><span class="mt-rot2">Valor total</span><input class="input-field" id="rv-valor" inputmode="decimal" placeholder="R$ 0,00" value="${pre?.valor ? Number(pre.valor).toFixed(2).replace('.', ',') : ''}"></label>
+    </div>
+    <label class="mt-rot2" for="rv-data">Data</label>
+    <input class="input-field" id="rv-data" type="date" value="${hoje}">
+    <div class="mt-rot2">Cliente</div>
+    <div class="mt-chips">${chip('data-c', '', 'Sem cliente', !cli)}${clientes.map(c => chip('data-c', c.id, c.nome, cli === c.id)).join('')}${chip('data-c', '__novo', '＋ Cadastrar cliente', cli === '__novo')}</div>
+    <div class="rv-novo-cli" ${cli === '__novo' ? '' : 'hidden'}>
+      <input class="input-field" id="rv-cli-nome" maxlength="80" placeholder="Nome" value="${_esc(pre?.cliente_nome || '')}">
+      <input class="input-field" id="rv-cli-contato" maxlength="40" inputmode="tel" placeholder="WhatsApp (pra campanha depois)">
+    </div>
+    <div class="mt-rot2">Recebido em</div>
+    <div class="mt-chips">${contas.map(c => chip('data-k', c, c, conta === c)).join('')}</div>
+    <div class="modal-actions"><button class="btn-secondary" data-x type="button">Cancelar</button><button class="btn-primary" data-ok type="button">Registrar venda</button></div></div>`;
+  document.body.appendChild(ov);
+  const fechar = trapModalBack(() => ov.remove());
+  const $ = s => ov.querySelector(s);
+  const recalc = () => { if (!mexeuValor && prod?.preco != null) $('#rv-valor').value = (Number(prod.preco) * (Math.round(Number($('#rv-qtd').value)) || 1)).toFixed(2).replace('.', ','); };
+  if (pre?.cliente_nome && !cli) { const n = R.norm(pre.cliente_nome); const c = clientes.find(x => R.norm(x.nome) === n) || clientes.find(x => R.norm(x.nome).split(' ')[0] === n); if (c) { cli = c.id; ov.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x.dataset.c === c.id)); } }
+  if (pre?.cliente_nome && !cli) { cli = '__novo'; $('.rv-novo-cli').hidden = false; ov.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x.dataset.c === '__novo')); }
+  recalc();
+  const marcar = (attr, b) => ov.querySelectorAll(`[${attr}]`).forEach(x => x.classList.toggle('on', x === b));
+  ov.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { prod = prods.find(p => p.id === b.dataset.p); marcar('data-p', b); recalc(); });
+  ov.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { cli = b.dataset.c; marcar('data-c', b); $('.rv-novo-cli').hidden = cli !== '__novo'; if (cli === '__novo') $('#rv-cli-nome').focus(); });
+  ov.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { conta = b.dataset.k; marcar('data-k', b); });
+  $('#rv-qtd').oninput = recalc;
+  $('#rv-valor').oninput = () => { mexeuValor = true; };
+  $('[data-x]').onclick = () => fechar();
+  ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
+  $('[data-ok]').onclick = async () => {
+    if (!prod) return showToast('Escolha o produto', 'error');
+    const qtd = Math.max(1, Math.round(Number($('#rv-qtd').value) || 1)), valor = R.dinheiro($('#rv-valor').value), data = $('#rv-data').value || hoje;
+    if (valor == null) return showToast('Coloque o valor da venda', 'error');
+    const bt = $('[data-ok]'); bt.disabled = true;
+    let tx = null;
+    try {
+      let cliente = cli && cli !== '__novo' ? clientes.find(c => c.id === cli) : null;
+      if (cli === '__novo') {
+        const nome = $('#rv-cli-nome').value.trim(); if (!nome) { bt.disabled = false; return showToast('Coloque o nome do cliente', 'error'); }
+        cliente = await R.criarCliente(f.id, { nome, contato: $('#rv-cli-contato').value });
+        _clientes.push(cliente);
+      }
+      // O dinheiro entra como ganho dessa renda no Controle financeiro
+      tx = await T.salvarTransacao({ tipo: 'ganho', descricao: `Venda: ${qtd > 1 ? qtd + '× ' : ''}${prod.nome}`.slice(0, 120), valor, data, conta,
+        categoria: `${f.icone || '💼'} ${f.nome}`, detalhe: cliente ? `Cliente: ${cliente.nome}` : null });
+      await R.registrarVenda({ fonte_id: f.id, produto_id: prod.id, produto: prod.nome, qtd, valor, custo: prod.custo, cliente_id: cliente?.id, transacao_id: tx?.id, data });
+      await R.salvarProduto({ ...prod, qtd: (Number(prod.qtd) || 0) - qtd });
+      localStorage.setItem('falcon_cf_conta_ganho', conta);
+      fechar(); aoSalvar(); _repintar(); showToast('Venda registrada ✓', 'success');
+    } catch (e) {
+      if (tx?.id) await T.apagarTransacao(tx.id).catch(() => {});   // a venda não entrou: tira o ganho também
+      bt.disabled = false; showToast(e.message, 'error');
+    }
   };
 }

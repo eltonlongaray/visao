@@ -47,6 +47,12 @@ export function lerRenda(texto) {
       custo: n(/\b(?:custo|custa|comprei por|paguei)\s+(?:de\s+)?(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/), preco: n(/\b(?:venda|vendo por|vende por|preco)\s+(?:de\s+)?(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/),
       qtd: n(/\b(\d+)\s+(?:unidades?|pecas?|frascos?|itens?)\b/) };
   }
+  // Venda: "vendi 1 perfume Malbec por 47 pra Maria" (abre a Nova venda já preenchida pra conferir)
+  const vd = t.match(/^(?:eu\s+)?vendi\s+(?:(\d+)\s+|um\s+|uma\s+|o\s+|a\s+)?(.+?)(?:\s+(?:por|a)\s+(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)(?:\s*reais)?)?(?:\s+(?:pra|para|pro|a|ao)\s+(?:o\s+|a\s+)?(.+?))?\s*$/);
+  if (vd) {
+    const sl = (x) => { if (!x) return null; const i = t.lastIndexOf(x); return limpa(i >= 0 && t.length === orig.length ? orig.slice(i, i + x.length) : x); };
+    return { acao: 'venda', qtd: vd[1] ? Number(vd[1]) : 1, produto: sl(vd[2]), valor: vd[3] ? Number(vd[3].replace(',', '.')) : null, cliente: sl(vd[4]) };
+  }
   const veEst = t.match(/\b(?:abr\w*|mostr\w*|ver|quanto\w*|como\s+(?:ta|esta))\b.*?\bestoque\b(?:\s+d[aoe]s?\s+(.+?))?\s*$/);
   if (veEst) { const a = veEst[1]; const i = a ? t.lastIndexOf(a) : -1; return { acao: 'estoque', alvo: a ? limpa(orig.slice(i, i + a.length)) : null }; }
 

@@ -66,7 +66,7 @@ import { currentTheme, applyTheme } from './tema.js';
 import * as PCT from './pet-contas.js?v=20261008a';
 import * as PAJ from './pet-ajustes.js?v=20261103a';
 import * as PKB from './pet-kanban.js?v=20261129a';
-import * as PRD from './pet-renda.js?v=20261211c';
+import * as PRD from './pet-renda.js?v=20261211d';
 import * as PFI from './pet-financas.js?v=20261211b';
 import { anotarNoDiario } from './pet-diario.js?v=20261007a';
 
@@ -7300,6 +7300,19 @@ async function tentarRenda(text) {
       return `Pronto: <b>${_esc(f.nome)}</b> agora é ${e.icone} ${e.nome}.`;
     }, _rendaDepois);
     return null;
+  }
+  if (p.acao === 'venda') {
+    const lojas = fontes.filter(x => R.estiloDe(x)?.k === 'loja');
+    if (!lojas.length) return undefined;   // sem loja, "vendi…" não é com os Negócios
+    const prods = (await Promise.all(lojas.map(l => R.lerProdutos(l.id).then(ps => ps.map(x => ({ ...x, loja: l }))).catch(() => [])))).flat();
+    const a = R.norm(p.produto || '');
+    const prod = prods.find(x => R.norm(x.nome) === a) || prods.find(x => a && (R.norm(x.nome).includes(a) || a.includes(R.norm(x.nome))))
+      || prods.find(x => a.split(' ').some(w => w.length >= 4 && R.norm(x.nome).includes(w)));
+    const loja = prod?.loja || (lojas.length === 1 ? lojas[0] : null);
+    if (!loja) return `De qual loja? ${lojas.map(x => `<b>${_esc(x.nome)}</b>`).join(', ')}.`;
+    const UI = await import('./renda-ui.js');
+    UI.abrirVendas(loja.id, { produto_id: prod?.id, qtd: p.qtd, valor: p.valor, cliente_nome: p.cliente || '' });
+    return `Abri a <b>🧾 Nova venda</b> de ${_esc(loja.icone)} <b>${_esc(loja.nome)}</b>${prod ? ` com <b>${_esc(prod.nome)}</b>` : ''}. Confere e toca em <b>Registrar venda</b> ✅`;
   }
   if (p.acao === 'estoque' || p.acao === 'estoque_add') {
     const lojas = fontes.filter(x => R.estiloDe(x)?.k === 'loja');
