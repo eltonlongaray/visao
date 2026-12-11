@@ -160,7 +160,9 @@ function editarFonte(id, paiId = null) {
     ${temDentro ? `<div class="fi-secao-sub">${R.tipoDe(tipo).icone} ${R.tipoDe(tipo).nome} (pra trocar, o card precisa estar vazio)</div>`
       : `<div class="rd-tipos">${R.TIPOS.map(t => `<button class="rd-tipo${t.k === tipo ? ' on' : ''}" data-tipo="${t.k}" type="button"><b>${t.icone} ${t.nome}</b><small>${t.dica}</small></button>`).join('')}</div>`}
     ${f ? `<div class="mt-rot2">Onde fica</div>
-    <div class="mt-chips rd-onde">${_destinos(f).map(d => `<button class="mt-chip${(d.id || null) === (f.pai_id || null) ? ' on' : ''}" data-onde="${d.id || ''}" type="button">${_esc(d.rot)}</button>`).join('')}</div>` : ''}
+    <div class="mt-chips rd-onde">${_destinos(f).map(d => `<button class="mt-chip${(d.id || null) === (f.pai_id || null) ? ' on' : ''}" data-onde="${d.id || ''}" type="button">${_esc(d.rot)}</button>`).join('')}</div>
+    <div class="mt-rot2">Posição</div>
+    <select class="input-field" id="rd-pos"></select>` : ''}
     ${f ? '<button class="mt-apagar" data-apagar type="button">Apagar card</button>' : ''}
     <div class="modal-actions"><button class="btn-secondary" data-x type="button">Cancelar</button><button class="btn-primary" data-ok type="button">${f ? 'Salvar' : 'Criar'}</button></div></div>`;
   document.body.appendChild(ov);
@@ -171,7 +173,20 @@ function editarFonte(id, paiId = null) {
   ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
   ov.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => { icone = b.dataset.ic; ov.querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('on', x === b)); });
   let onde = f ? (f.pai_id || null) : null;
-  ov.querySelectorAll('[data-onde]').forEach(b => b.onclick = () => { onde = b.dataset.onde || null; ov.querySelectorAll('[data-onde]').forEach(x => x.classList.toggle('on', x === b)); });
+  // Posição: lista os cards do destino ("Logo abaixo de X"); no lugar de sempre, marca onde ele está
+  const sel = ov.querySelector('#rd-pos');
+  const pintarPos = () => {
+    if (!sel) return;
+    const irmas = R.filhas(_fontes, onde).filter(x => x.id !== f.id);
+    const mesmo = onde === (f.pai_id || null);
+    const fila = R.filhas(_fontes, onde), i = fila.findIndex(x => x.id === f.id);
+    const atual = mesmo ? (i > 0 ? fila[i - 1].id : 'inicio') : '';
+    sel.innerHTML = `<option value="">No fim</option><option value="inicio">No começo</option>` +
+      irmas.map(x => `<option value="${_esc(x.id)}">Logo abaixo de ${_esc(x.icone)} ${_esc(x.nome)}</option>`).join('');
+    sel.value = atual; if (mesmo) sel.dataset.ini = atual;
+  };
+  pintarPos();
+  ov.querySelectorAll('[data-onde]').forEach(b => b.onclick = () => { onde = b.dataset.onde || null; ov.querySelectorAll('[data-onde]').forEach(x => x.classList.toggle('on', x === b)); pintarPos(); });
   ov.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { tipo = b.dataset.tipo; ov.querySelectorAll('[data-tipo]').forEach(x => x.classList.toggle('on', x === b)); });
   ov.querySelector('[data-apagar]')?.addEventListener('click', async () => {
     const nDentro = _fontes.filter(x => x.pai_id === f.id).length, nCli = _clientes.filter(c => c.fonte_id === f.id).length;
@@ -190,7 +205,9 @@ function editarFonte(id, paiId = null) {
     try {
       if (f) {
         await R.mudarFonte(f.id, temDentro ? { nome: n, icone } : { nome: n, icone, tipo });
-        if (onde !== (f.pai_id || null)) await R.moverFonte(f.id, onde, _fontes);
+        const pos = sel ? sel.value : '';
+        const mesmo = onde === (f.pai_id || null);
+        if (!mesmo || pos !== sel.dataset.ini) await R.moverFonte(f.id, onde, _fontes, pos || null);
       }
       else await R.criarFonte({ nome: n, icone, tipo, pai_id: paiId }, _fontes);
       await _recarregar(); fechar(); _repintar();

@@ -7296,7 +7296,19 @@ async function tentarRenda(text) {
   if (p.acao === 'mover') {
     const f = R.acharFonte(fontes, p.nome);
     if (!f) return p.fraco ? undefined : `Não achei o card <b>${_esc(p.nome)}</b>. Os teus:<br>${arvore()}`;
-    let dest = null;
+    let dest = null, depois = null;
+    if (p.abaixoDe) {
+      const y = R.acharFonte(fontes, p.abaixoDe);
+      if (!y) return p.fraco ? undefined : `Não achei <b>${_esc(p.abaixoDe)}</b> nos teus Negócios. Os teus:<br>${arvore()}`;
+      if (y.id === f.id) return `<b>${_esc(f.nome)}</b> não fica embaixo dele mesmo. 😅`;
+      if (y.pai_id && (y.pai_id === f.id || R.descendentes(fontes, f.id).has(y.pai_id))) return 'Não dá pra pôr um card dentro dele mesmo. 😅';
+      dest = y.pai_id ? fontes.find(x => x.id === y.pai_id) : null; depois = y.id;
+      cardConfirmarLista(`📂 Pôr <b>${_esc(f.nome)}</b> logo abaixo de <b>${_esc(y.nome)}</b>${dest ? ` (dentro de ${_esc(dest.nome)})` : ' nos Negócios'}?`, async () => {
+        await R.moverFonte(f.id, dest?.id || null, fontes, depois);
+        return `<b>${_esc(f.nome)}</b> agora fica logo abaixo de ${_esc(y.nome)}. 📂`;
+      }, _rendaDepois, async () => addChoices('Quer ver?', abrir));
+      return null;
+    }
     if (p.destino) {
       dest = R.acharFonte(fontes, p.destino);
       if (!dest) return p.fraco ? undefined : `Não achei <b>${_esc(p.destino)}</b> nos teus Negócios. Os teus:<br>${arvore()}`;

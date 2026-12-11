@@ -58,17 +58,29 @@ export async function mudarFonte(id, patch) {
   if (error) throw _erro(error);
 }
 
-// (11/12) Mover o card pra dentro de outro (ou pro topo, novoPai = null). Vai pro fim da fila do destino.
+// (11/12) Mover o card pra dentro de outro (ou pro topo, novoPai = null), no fim da fila ou logo abaixo de `depois`.
 // Destino que não é "com divisões" (card de clientes vazio) vira "com divisões".
 export const descendentes = (fontes, id) => { const out = new Set(); const ir = p => fontes.filter(f => f.pai_id === p).forEach(f => { out.add(f.id); ir(f.id); }); ir(id); return out; };
-export async function moverFonte(id, novoPai, fontes = []) {
+export async function moverFonte(id, novoPai, fontes = [], depois = null) {
   novoPai = novoPai || null;
   if (novoPai && (novoPai === id || descendentes(fontes, id).has(novoPai))) throw new Error('Não dá pra pôr um card dentro dele mesmo.');
   const dest = novoPai ? fontes.find(f => f.id === novoPai) : null;
   if (dest && dest.tipo !== 'grupo') await mudarFonte(dest.id, { tipo: 'grupo' });
-  const irmas = filhas(fontes, novoPai).filter(f => f.id !== id);
-  const ordem = irmas.length ? Math.max(...irmas.map(f => f.ordem)) + 1 : 0;
-  await mudarFonte(id, { pai_id: novoPai, ordem });
+  await posicionarFonte(id, novoPai, depois, fontes);
+}
+// Põe o card na fila de `paiId`: depois = null (no fim), 'inicio' ou o id do card que fica logo acima.
+// Regrava a ordem só de quem mudou de lugar.
+export async function posicionarFonte(id, paiId, depois = null, fontes = []) {
+  paiId = paiId || null;
+  const f = fontes.find(x => x.id === id);
+  const irmas = filhas(fontes, paiId).filter(x => x.id !== id);
+  const i = depois === 'inicio' ? 0 : depois ? irmas.findIndex(x => x.id === depois) + 1 : irmas.length;
+  irmas.splice(i > 0 ? i : (depois === 'inicio' ? 0 : irmas.length), 0, { id, ordem: null });
+  for (let n = 0; n < irmas.length; n++) {
+    const x = irmas[n];
+    if (x.id === id) { if (n !== f?.ordem || paiId !== (f?.pai_id || null)) await mudarFonte(id, { pai_id: paiId, ordem: n }); }
+    else if (x.ordem !== n) await mudarFonte(x.id, { ordem: n });
+  }
 }
 
 // Apaga o card, os de dentro e os clientes deles (o banco apaga em cascata)
