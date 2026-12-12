@@ -232,13 +232,21 @@ function _efeitos(i) {
   const conta = c => c && !(c === CONTA_MP && _conectado) && !c.startsWith('negocio:') && c !== 'invest';
   const out = [];
   if (t.tipo === 'gasto' && conta(t.conta)) out.push([t.conta, -v]);
-  if (t.tipo === 'ganho' && conta(t.conta)) out.push([t.conta, v]);
+  if (t.tipo === 'ganho' && conta(t.conta) && !_aReceber(t)) out.push([t.conta, v]);   // a receber: só no dia que cai
   if (t.tipo === 'transf') { if (conta(t.conta)) out.push([t.conta, -v]); if (conta(t.destino)) out.push([t.destino, v]); }
   return out;
+}
+// (12/12, Élton) Ganho que ainda não caiu na conta (ex.: Uber paga na segunda)
+const _aReceber = t => t?.tipo === 'ganho' && !!t.recebe_em && t.recebe_em > diaISO(new Date());
+function _proxSegunda(dataIso) {
+  const [y, m, d] = dataIso.split('-').map(Number), dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + (((8 - dt.getDay()) % 7) || 7));
+  return diaISO(dt);
 }
 // Hora do movimento (o da mão: a hora em que foi registrado, se foi no mesmo dia; senão meio-dia)
 function _quando(i) {
   if (!i.manual) return Date.parse(i.data) || 0;
+  if (i.manual.recebe_em) { const [y, m, d] = i.manual.recebe_em.split('-').map(Number); return new Date(y, m - 1, d, 8).getTime(); }
   const c = i.manual.created_at ? new Date(i.manual.created_at) : null;
   if (c && diaISO(c) === i.manual.data) return c.getTime();
   const [y, m, d] = i.manual.data.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime();
@@ -287,12 +295,23 @@ function _saldoLinha(conta, rotulo = conta) {
         : `<button class="mt-link-mini" data-cf-saldo="${_esc(conta)}" type="button">Informar saldo</button>`}
     </div>`;
 }
+function _aReceberHtml() {
+  const pend = (_j?.todos || []).filter(i => _aReceber(i.manual));
+  if (!pend.length) return '';
+  const porDia = {};
+  pend.forEach(i => { const k = i.manual.recebe_em + '|' + (i.manual.conta || ''); porDia[k] = (porDia[k] || 0) + Number(i.valor); });
+  const tot = pend.reduce((s, i) => s + Number(i.valor), 0);
+  return `<div class="cf-saldo cf-areceber"><span>⏳ A receber</span><b class="mp-v-mais">${brl(tot)}</b></div>
+    <small class="mp-nota">${Object.entries(porDia).sort().map(([k, v]) => { const [d, c] = k.split('|'); return `${brl(v)} cai ${_esc(_diaSemana(d))} ${_dataBr(d)}${c ? ' no ' + _esc(_nomeConta(c)) : ''}`; }).join(' · ')}</small>`;
+}
+const _diaSemana = d => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(d + 'T12:00:00').getDay()];
 function _saldosHtml() {
   const contas = _contasSaldo(), comSaldo = contas.filter(c => c in _saldos);
   const total = comSaldo.reduce((s, c) => s + (_sal?.atual[c] || 0), 0);
   return `<div class="mp-res cf-saldos">
       <div class="mp-res-tit">💰 Saldo nas contas${comSaldo.length > 1 ? ` <span class="cf-saldo-total">${brl(total)}</span>` : ''}</div>
       ${contas.map(c => _saldoLinha(c)).join('')}
+      ${_aReceberHtml()}
       ${!comSaldo.length ? '<small class="mp-nota">Informe uma vez quanto tem em cada conta: daí pra frente o Falcon mostra quanto tinha antes e depois de cada transação.</small>' : ''}
     </div>`;
 }
@@ -529,7 +548,8 @@ function _linha(i, cheio) {
   let nome, onde, oque = '', cls = 'mp-v-neutro', sinal = '';
   if (t) {
     nome = t.descricao;
-    onde = t.tipo === 'transf' ? `${_nomeConta(t.conta)} → ${_nomeConta(t.destino)}` : `${t.tipo === 'gasto' ? 'pago com' : 'em'} ${_nomeConta(t.conta) || '—'}`;
+    onde = t.tipo === 'transf' ? `${_nomeConta(t.conta)} → ${_nomeConta(t.destino)}` : `${t.tipo === 'gasto' ? 'pago com' : _aReceber(t) ? 'a receber em' : 'em'} ${_nomeConta(t.conta) || '—'}`;
+    if (t.tipo === 'ganho' && t.recebe_em) onde += _aReceber(t) ? ` · ⏳ cai ${_diaSemana(t.recebe_em)} ${_dataBr(t.recebe_em)}` : ` · caiu ${_dataBr(t.recebe_em)}`;
   } else if (i.tipo === 'cofre') {
     nome = `🐷 ${i.cofre || 'Cofrinho'}`;
     onde = i.direcao === 'guardou' ? 'Mercado Pago → cofre' : 'cofre → Mercado Pago';
@@ -749,7 +769,10 @@ function _formHtml(tipo, t = null) {
     campos = `
     ${lbl('De qual renda?')}${_chips('categoria', [...rendas.map(n => [n, n]), [NOVA, '＋ Outra renda']], t?.categoria || '')}
     <input class="rx-nome" name="categoria_nova" maxlength="60" placeholder="Nome da renda (ex.: Uber, Freela)" hidden>
-    ${lbl('Recebido em')}${_contaChips('conta', conta)}`;
+    ${lbl('Recebido em')}${_contaChips('conta', conta)}
+    ${lbl('Já caiu na conta?')}${_seg('quando', [['ja', '✅ Já recebi'], ['vai', '⏳ Vou receber']], t?.recebe_em ? 'vai' : 'ja')}
+    <label class="cf-recebe" ${t?.recebe_em ? '' : 'hidden'}><span class="cf-lbl">Cai na conta em</span><input class="rx-num" name="recebe_em" type="date" value="${t?.recebe_em || _proxSegunda(t?.data || diaISO(new Date()))}"></label>
+    <small class="mp-nota cf-recebe" ${t?.recebe_em ? '' : 'hidden'}>O ganho conta no dia em que tu ganhou; o saldo da conta só muda no dia em que o dinheiro cai.</small>`;
   } else campos = `
     ${lbl('Saiu de')}${_ondeChips('conta', conta, 'de')}
     ${lbl('Entrou em')}${_ondeChips('destino', t?.destino || '', 'para')}
@@ -782,6 +805,7 @@ function _escolher(box, v, mexeu = true) {
     txt.placeholder = v === NOVO_COFRE ? 'Nome do cofre (ex.: Reserva, Aluguel - Dia 5)' : nome === 'categoria' ? 'Nome da renda (ex.: Uber, Freela)' : 'Nome da conta (ex.: Next, Nubank)';
     if (abre && mexeu) txt.focus();
   }
+  if (nome === 'quando' && f) f.querySelectorAll('.cf-recebe').forEach(x => x.toggleAttribute('hidden', v !== 'vai'));
   if (nome === 'natureza' && f) {
     f.querySelector('.cf-pessoal')?.toggleAttribute('hidden', v !== 'pessoal');
     f.querySelector('.cf-negocio')?.toggleAttribute('hidden', v !== 'negocio');
@@ -833,6 +857,7 @@ function _preencher(f, pre) {
   if (pre.valor) f.valor.value = Number(pre.valor).toFixed(2).replace('.', ',');
   if (pre.data) f.data.value = pre.data;
   if (pre.natureza) _escolher(_caixa(f, 'natureza'), pre.natureza);
+  if (pre.recebe_em && f.recebe_em) { _escolher(_caixa(f, 'quando'), 'vai'); f.recebe_em.value = pre.recebe_em; }
   if (pre.negocio) _escolher(_caixa(f, 'negocio'), pre.negocio);
   if (pre.tipo_neg) _escolher(_caixa(f, 'tipo_neg'), pre.tipo_neg);
   if (pre.categoria) {
@@ -1030,7 +1055,9 @@ async function _salvar(e) {
     id: _form?.t?.id, tipo, descricao: fd.get('descricao'), detalhe: fd.get('detalhe'), valor: _num(fd.get('valor')), data: fd.get('data'),
     conta: _valorOnde(fd, 'conta'), destino: tipo === 'transf' ? _valorOnde(fd, 'destino') : null, categoria,
     negocio: doNeg ? (String(fd.get('negocio') || '') || (_negocios.length === 1 ? _negocios[0].id : '')) : null,
+    recebe_em: tipo === 'ganho' && fd.get('quando') === 'vai' ? String(fd.get('recebe_em') || '') : null,
   };
+  if (t.recebe_em === '') return showToast('Diga em que dia o dinheiro cai na conta', 'error');
   if (tipo === 'ganho' && !t.categoria) return showToast('Diga de qual renda é', 'error');
   if (doNeg && !t.negocio) return showToast('Escolha de qual negócio é', 'error');
   if (doNeg && !t.categoria) return showToast('Diga se é reinvestimento ou aporte', 'error');

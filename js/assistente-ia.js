@@ -67,7 +67,7 @@ import * as PCT from './pet-contas.js?v=20261008a';
 import * as PAJ from './pet-ajustes.js?v=20261103a';
 import * as PKB from './pet-kanban.js?v=20261129a';
 import * as PRD from './pet-renda.js?v=20261211d';
-import * as PFI from './pet-financas.js?v=20261211b';
+import * as PFI from './pet-financas.js?v=20261212a';
 import { anotarNoDiario } from './pet-diario.js?v=20261007a';
 
 // O que o Pet grava avisa a tela aberta (o Ritual recarrega a semana).
@@ -7266,7 +7266,8 @@ async function tentarFinancas(text) {
   catch (e) { return `Não consegui abrir o Controle financeiro agora 😕 ${_esc(e.message || '')}`; }
   const oque = p.tipo === 'ganho' ? 'ganho' : p.natureza === 'negocio' ? 'gasto do negócio' : 'gasto';
   const falta = p.tipo === 'gasto' && p.natureza === 'negocio' && !p.tipo_neg ? ' Só falta dizer se foi <b>reinvestimento</b> (dinheiro do próprio negócio) ou <b>aporte</b> (dinheiro teu).' : '';
-  return `Abri o registro do ${oque}${p.valor ? ` de <b>R$ ${p.valor.toFixed(2).replace('.', ',')}</b>` : ''}${p.descricao ? ` (<b>${_esc(p.descricao)}</b>)` : ''} com o que tu falou.${falta} Confere e toca em <b>Registrar</b> ✅`;
+  const cai = p.recebe_em ? ` A receber: cai na conta ${p.recebe_em.slice(8, 10)}/${p.recebe_em.slice(5, 7)}.` : '';
+  return `Abri o registro do ${oque}${p.valor ? ` de <b>R$ ${p.valor.toFixed(2).replace('.', ',')}</b>` : ''}${p.descricao ? ` (<b>${_esc(p.descricao)}</b>)` : ''} com o que tu falou.${falta}${cai} Confere e toca em <b>Registrar</b> ✅`;
 }
 
 function _abrirRendaTela() { import('./renda-ui.js').then(m => m.abrirFontesRenda()).catch(() => {}); }
