@@ -896,7 +896,8 @@ function _sugestoes(tipo) {
     ...(_rx.variaveis || []).filter(nome).map(x => ({ n: nome(x).replace(/\s*\(.*\)$/, ''), cat: 'variavel', v: 0 })),
     ...COMUNS_GASTO.map(([n, cat]) => ({ n, cat, v: 0 })),
   ];
-  else if (tipo === 'ganho') lista = [...usados.filter(x => x.renda), ...(_rx.rendas || []).filter(nome).map(x => ({ n: nome(x), renda: _rendas.find(r => r.replace(/^\S+\s/, '').toLowerCase() === nome(x).toLowerCase()) || `💵 ${nome(x)}`, v: 0 }))];
+  else if (tipo === 'transf') lista = usados;
+  else if (tipo === 'ganho') lista = [...usados, ...(_rx.rendas || []).filter(nome).map(x => ({ n: nome(x), renda: _rendas.find(r => r.replace(/^\S+\s/, '').toLowerCase() === nome(x).toLowerCase()) || `💵 ${nome(x)}`, v: 0 }))];
   const vistos = new Set();
   return lista.filter(a => { const k = a.n.toLowerCase(); return !vistos.has(k) && vistos.add(k); });
 }
@@ -915,7 +916,10 @@ function _mostrarNomes(f, abrir) {
   const q = _semAcento(f.descricao.value);
   let algum = false;
   box.querySelectorAll('[data-cf-atalho]').forEach(b => { const ok = !q || _semAcento(b.querySelector('span').textContent).includes(q); b.hidden = !ok; algum ||= ok; });
-  box.hidden = !abrir || nat === 'negocio' || !algum;
+  // No negócio só aparecem os nomes sem categoria pessoal (os que já foram do negócio)
+  if (nat === 'negocio') box.querySelectorAll('[data-cf-atalho]').forEach(b => { if (JSON.parse(b.dataset.cfAtalho).cat) b.hidden = true; });
+  algum = [...box.querySelectorAll('[data-cf-atalho]')].some(b => !b.hidden);
+  box.hidden = !abrir || !algum;
 }
 
 function _formHtml(tipo, t = null) {
@@ -1342,6 +1346,14 @@ async function _salvar(e) {
     if (tipo !== 'transf' && t.conta) localStorage.setItem('falcon_cf_conta_' + tipo, t.conta);
     const novo = !t.id;
     _fecharForm(true); _cacheMan = {};
+    // (12/12) O nome entra na hora no histórico (não espera a busca no banco)
+    if (t.descricao && !/^venda:/i.test(t.descricao)) {
+      const ns = { ...(_usadas.nomes || {}) }, k = t.descricao.trim().toLowerCase();
+      const doNeg = tipo === 'gasto' && MP.DO_NEGOCIO.includes(t.categoria);
+      const novoN = tipo === 'gasto' ? { n: t.descricao.trim(), cat: doNeg ? '' : (t.categoria || '') } : tipo === 'ganho' ? { n: t.descricao.trim(), renda: t.categoria || '' } : { n: t.descricao.trim() };
+      ns[tipo] = [novoN, ...(ns[tipo] || []).filter(x => x.n.toLowerCase() !== k)];
+      _usadas = { ..._usadas, nomes: ns };
+    }
     contasUsadas().then(u => { _usadas = u; }).catch(() => {});
     _recarregarNegocio();
     if (tipo === 'ganho' && t.categoria && !_rendas.includes(t.categoria)) _rendas = [..._rendas, t.categoria];
