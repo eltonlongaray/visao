@@ -635,6 +635,7 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
     <div class="mt-rot2">Recebido em</div>
     <div class="mt-chips">${contas.map(c => chip('data-k', c, c, conta === c)).join('')}</div>
     <div class="rv-pix" hidden></div>
+    ${pre?.pix ? `<button class="rv-so-marcar" data-so-marcar type="button">Não lembro o produto: só marcar esse Pix como ${_esc(f.nome)}</button>` : ''}
     <div class="modal-actions"><button class="btn-secondary" data-x type="button">Cancelar</button><button class="btn-primary" data-ok type="button">Registrar venda</button></div></div>`;
   document.body.appendChild(ov);
   const fechar = trapModalBack(() => ov.remove());
@@ -679,6 +680,14 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
   $('#rv-valor').onchange = pintarPix;
   $('[data-x]').onclick = () => fechar();
   ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
+  // (12/12, Élton) Venda antiga sem saber o produto: o Pix fica como dessa loja, sem baixar o estoque (e a setinha some)
+  if (pre?.pix) $('[data-so-marcar]').onclick = async () => {
+    try {
+      await MP.salvarMarca(pre.pix, { fonte: `${f.icone || '💼'} ${f.nome}`, venda: 'sem-produto' });
+      fechar(); window.dispatchEvent(new Event('falcon:fin-mudou'));
+      showToast(`Marcado como ${f.nome} ✓ (o estoque não mudou)`, 'success');
+    } catch (e) { showToast(e.message, 'error'); }
+  };
   $('[data-ok]').onclick = async () => {
     if (!prod) return showToast('Escolha o produto', 'error');
     const qtd = Math.max(1, Math.round(Number($('#rv-qtd').value) || 1)), valor = R.dinheiro($('#rv-valor').value), data = $('#rv-data').value || hoje;
