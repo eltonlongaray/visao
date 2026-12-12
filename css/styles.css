@@ -10374,3 +10374,16 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-pop .cf-repete span { display: flex; flex-direction: column; font-weight: 700; }
 #cf-pop .cf-repete small { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 #cf-pop .cf-repete-off { opacity: .6; cursor: default; }
+
+/* (12/12, Élton) 🎯 Limites do mês */
+#cf-ov .cf-lim { display: flex; flex-direction: column; gap: 6px; width: 100%; background: none; border: 0; border-top: 1px solid var(--border); padding: 12px 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+#cf-ov .cf-lim-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+#cf-ov .cf-lim-top b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#cf-ov .cf-lim-top small { color: var(--muted); font-weight: 400; }
+#cf-ov .cf-lim-barra { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+#cf-ov .cf-lim-barra i { display: block; height: 100%; border-radius: 99px; background: #22c55e; }
+#cf-ov .cf-lim-perto .cf-lim-barra i { background: #f59e0b; }
+#cf-ov .cf-lim-estourou .cf-lim-barra i { background: #ef4444; }
+#cf-ov .cf-lim-txt { color: var(--muted); font-size: 12.5px; }
+#cf-ov .cf-lim-estourou .cf-lim-txt { color: #ef4444; }
+#cf-ov .cf-lim-form { margin-top: 8px; }
