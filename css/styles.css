@@ -10240,10 +10240,10 @@ button.anu-aviso { width: 100%; margin: 0; border: 0; border-left: 4px solid #f5
 #cf-pop .cf-vd input { flex: 0 0 auto; width: 100%; box-sizing: border-box; }
 /* (11/12, Élton) No Controle financeiro o Pet some (tampava os campos) */
 body:has(#cf-ov) #visao-pet { display: none !important; }
-#cf-pop .cf-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#cf-pop .cf-chips, .cf-bancos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #cf-pop .cf-chips-g { width: 100%; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-#cf-pop .cf-chip { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
-#cf-pop .cf-chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+#cf-pop .cf-chip, .cf-bancos .cf-chip { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+#cf-pop .cf-chip.active, .cf-bancos .cf-chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
 #cf-pop .cf-pessoal, #cf-pop .cf-negocio { display: flex; flex-direction: column; gap: 8px; }
 #cf-pop .cf-pessoal[hidden], #cf-pop .cf-negocio[hidden] { display: none; }
 #cf-pop .cf-neg-nota { line-height: 1.4; }
@@ -10345,3 +10345,5 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 /* (12/12, Élton) Ajustar / Informar saldo viraram botões */
 .cf-saldo-bt { background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.45); color: #f59e0b; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 10px; cursor: pointer; margin-left: 10px; white-space: nowrap; }
 .cf-saldo-bt:active { transform: scale(.97); }
+.cf-conta-nova { margin: 10px 0 2px; width: 100%; padding: 9px 12px; }
+.cf-bancos { margin: 6px 0 8px; }

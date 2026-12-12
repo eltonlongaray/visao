@@ -306,12 +306,28 @@ function _aReceberHtml() {
     <small class="mp-nota">${Object.entries(porDia).sort().map(([k, v]) => { const [d, c] = k.split('|'); return `${brl(v)} cai ${_esc(_diaSemana(d))} ${_dataBr(d)}${c ? ' no ' + _esc(_nomeConta(c)) : ''}`; }).join(' · ')}</small>`;
 }
 const _diaSemana = d => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(d + 'T12:00:00').getDay()];
+// (12/12, Élton) Cadastrar uma conta/banco direto no card, sem precisar de uma transação antes
+const BANCOS = ['Nubank', 'InfinitePay', 'Inter', 'Itaú', 'Bradesco', 'Caixa', 'Banco do Brasil', 'Santander', 'C6 Bank', 'PicPay', 'PagBank'];
+function _novaContaHtml(contas) {
+  if (_saldoAberto !== '__nova') return '<button class="cf-saldo-bt cf-conta-nova" data-cf-conta-nova type="button">＋ Adicionar conta</button>';
+  const tem = new Set(contas.map(c => c.toLowerCase()));
+  const sug = BANCOS.filter(b => !tem.has(b.toLowerCase()));
+  return `<form class="cf-saldo-form" data-cf-saldo-salvar="__nova">
+      <span>Qual conta?</span>
+      ${sug.length ? `<div class="cf-chips cf-bancos">${sug.map(b => `<button class="cf-chip" data-cf-banco="${_esc(b)}" type="button">${_esc(b)}</button>`).join('')}</div>` : ''}
+      <input class="rx-nome" name="conta" maxlength="40" placeholder="Nome da conta (ou toque num banco acima)" required aria-label="Nome da conta" autocomplete="off">
+      <span>Quanto tem <b>agora</b> nela?</span>
+      <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" required aria-label="Saldo agora">
+        <button class="btn-primary" type="submit">Salvar</button><button class="btn-secondary" data-cf-saldo-x type="button">✕</button></div>
+    </form>`;
+}
 function _saldosHtml() {
   const contas = _contasSaldo(), comSaldo = contas.filter(c => c in _saldos);
   const total = comSaldo.reduce((s, c) => s + (_sal?.atual[c] || 0), 0);
   return `<div class="mp-res cf-saldos">
       <div class="mp-res-tit">💰 Saldo nas contas${comSaldo.length > 1 ? ` <span class="cf-saldo-total">${brl(total)}</span>` : ''}</div>
       ${contas.map(c => _saldoLinha(c)).join('')}
+      ${_novaContaHtml(contas)}
       ${_aReceberHtml()}
       ${!comSaldo.length ? '<small class="mp-nota">Informe uma vez quanto tem em cada conta: daí pra frente o Falcon mostra quanto tinha antes e depois de cada transação.</small>' : ''}
     </div>`;
@@ -673,7 +689,7 @@ function _catSelect(i) {
 
 // === BLOCO 7: FORMULÁRIO ===
 // Contas pra escolher: Mercado Pago, Dinheiro e as que a pessoa já usou
-function _contas() { return [...new Set([CONTA_MP, 'Dinheiro', ..._usadas.contas])]; }
+function _contas() { return [...new Set([CONTA_MP, 'Dinheiro', ..._usadas.contas, ...Object.keys(_saldos).filter(c => !c.includes(':'))])]; }
 function _cofres() {
   const doMp = (_j?.todos || []).filter(i => i.tipo === 'cofre' && i.cofre).map(i => i.cofre);
   return [...new Set([..._usadas.cofres, ...doMp])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -999,6 +1015,9 @@ async function _clique(e) {
   const sa = e.target.closest('[data-cf-saldo]');
   if (sa) { _saldoAberto = sa.dataset.cfSaldo; _pintarLista(); _ov.querySelector('.cf-saldo-form input')?.focus(); return; }
   if (e.target.closest('[data-cf-saldo-x]')) { _saldoAberto = ''; _pintarLista(); return; }
+  if (e.target.closest('[data-cf-conta-nova]')) { _saldoAberto = '__nova'; _pintarLista(); _ov.querySelector('.cf-saldo-form [name=conta]')?.focus(); return; }
+  const bc = e.target.closest('[data-cf-banco]');
+  if (bc) { const f = bc.closest('form'); f.conta.value = bc.dataset.cfBanco; f.querySelectorAll('[data-cf-banco]').forEach(x => x.classList.toggle('active', x === bc)); f.valor.focus(); return; }
   const st = e.target.closest('[data-cf-saldo-tirar]');
   if (st) {
     try { await _salvarSaldo(st.dataset.cfSaldoTirar, null); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Pronto.', 'success'); }
@@ -1095,7 +1114,13 @@ async function _salvar(e) {
   if (fs) {
     e.preventDefault();
     const v = _num(new FormData(fs).get('valor'));
-    try { await _salvarSaldo(fs.dataset.cfSaldoSalvar, v); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Saldo anotado ✓', 'success'); }
+    let conta = fs.dataset.cfSaldoSalvar;
+    if (conta === '__nova') {
+      const nome = String(new FormData(fs).get('conta') || '').trim().replace(/\s+/g, ' ');
+      if (!nome) return showToast('Diga o nome da conta', 'error');
+      conta = _contasSaldo().find(c => c.toLowerCase() === nome.toLowerCase()) || nome;
+    }
+    try { await _salvarSaldo(conta, v); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Saldo anotado ✓', 'success'); }
     catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); }
     return;
   }
