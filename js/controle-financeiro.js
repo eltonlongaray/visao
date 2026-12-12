@@ -710,17 +710,19 @@ function _ondeChips(nome, sel, lado) {
 // Sugestões de nome (Raio-X + as mais comuns): (11/12, Élton) aparecem como opções do campo
 // "Nome da transação" quando a pessoa toca nele, e filtram enquanto digita. Cada uma já vem com a
 // categoria (supermercado é gasto fixo; comer fora e pedir comida, variável), mas a pessoa pode trocar.
-const COMUNS_GASTO = [['Supermercado', 'fixo'], ['Comer fora', 'variavel'], ['Pedir comida', 'variavel'], ['Gasolina', 'trabalho'], ['Farmácia', 'variavel']];
+const COMUNS_GASTO = [['Supermercado', 'fixo'], ['Comer fora', 'variavel'], ['Pedir comida', 'variavel'], ['Gasolina', 'trabalho'], ['Farmácia', 'variavel'], ['Presente', 'variavel']];
 function _sugestoes(tipo) {
   const nome = x => String(x.nome || '').trim();
   let lista = [];
+  const usados = (_usadas.nomes?.[tipo] || []).map(x => ({ ...x, v: 0 }));   // os que a pessoa já usou vêm primeiro
   if (tipo === 'gasto') lista = [
+    ...usados,
     ...(_rx.fixos || []).filter(nome).map(x => ({ n: nome(x), cat: 'fixo', v: _num(x.valor) })),
     ...(_rx.dividas || []).filter(nome).map(x => ({ n: nome(x), cat: 'divida', v: _num(x.parcela) })),
     ...(_rx.variaveis || []).filter(nome).map(x => ({ n: nome(x).replace(/\s*\(.*\)$/, ''), cat: 'variavel', v: 0 })),
     ...COMUNS_GASTO.map(([n, cat]) => ({ n, cat, v: 0 })),
   ];
-  else if (tipo === 'ganho') lista = (_rx.rendas || []).filter(nome).map(x => ({ n: nome(x), renda: _rendas.find(r => r.replace(/^\S+\s/, '').toLowerCase() === nome(x).toLowerCase()) || `💵 ${nome(x)}`, v: 0 }));
+  else if (tipo === 'ganho') lista = [...usados.filter(x => x.renda), ...(_rx.rendas || []).filter(nome).map(x => ({ n: nome(x), renda: _rendas.find(r => r.replace(/^\S+\s/, '').toLowerCase() === nome(x).toLowerCase()) || `💵 ${nome(x)}`, v: 0 }))];
   const vistos = new Set();
   return lista.filter(a => { const k = a.n.toLowerCase(); return !vistos.has(k) && vistos.add(k); });
 }

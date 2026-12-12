@@ -62,15 +62,23 @@ export async function apagarTransacao(id) {
 
 // Contas e cofres que a pessoa já usou (pra sugerir no "pago com", "saiu de", "entrou em")
 export async function contasUsadas() {
-  const { data, error } = await supabase.from('fin_transacoes').select('conta,destino').order('created_at', { ascending: false }).limit(500);
-  if (error) return { contas: [], cofres: [] };
+  const { data, error } = await supabase.from('fin_transacoes').select('conta,destino,tipo,descricao,categoria').order('created_at', { ascending: false }).limit(500);
+  if (error) return { contas: [], cofres: [], nomes: { gasto: [], ganho: [] } };
   const contas = new Set(), cofres = new Set();
-  for (const r of data || []) for (const c of [r.conta, r.destino]) {
-    if (!c) continue;
-    if (c.startsWith('cofre:')) cofres.add(c.slice(6));
-    else if (!c.startsWith('negocio:') && c !== 'invest') contas.add(c);
+  // (12/12, Élton) Nomes já usados (o mais recente primeiro, com a categoria/renda da última vez) pras sugestões
+  const nomes = { gasto: new Map(), ganho: new Map() };
+  for (const r of data || []) {
+    for (const c of [r.conta, r.destino]) {
+      if (!c) continue;
+      if (c.startsWith('cofre:')) cofres.add(c.slice(6));
+      else if (!c.startsWith('negocio:') && c !== 'invest') contas.add(c);
+    }
+    const n = String(r.descricao || '').trim(), k = n.toLowerCase();
+    if (!n || /^venda:/i.test(n) || !nomes[r.tipo] || nomes[r.tipo].has(k)) continue;
+    if (r.tipo === 'gasto' && ['negocio', 'conta_negocio'].includes(r.categoria)) continue;
+    nomes[r.tipo].set(k, r.tipo === 'gasto' ? { n, cat: r.categoria || '' } : { n, renda: r.categoria || '' });
   }
-  return { contas: [...contas], cofres: [...cofres] };
+  return { contas: [...contas], cofres: [...cofres], nomes: { gasto: [...nomes.gasto.values()].slice(0, 40), ganho: [...nomes.ganho.values()].slice(0, 40) } };
 }
 
 // === BLOCO 2: VIRAR MOVIMENTO ===
