@@ -10347,3 +10347,23 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 .cf-saldo-bt:active { transform: scale(.97); }
 .cf-conta-nova { margin: 10px 0 2px; width: 100%; padding: 9px 12px; }
 .cf-bancos { margin: 6px 0 8px; }
+
+/* (12/12, Élton) Ganhos e gastos / Saldo nas contas abrem e fecham pra baixo */
+#cf-ov .cf-dobra-top { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+#cf-ov .cf-dobra-top .mp-res-tit { flex: 1; margin: 0; }
+#cf-ov .cf-dobra-top b { font-variant-numeric: tabular-nums; font-size: 15px; }
+#cf-ov .cf-dobra-top .cf-saldo-total { float: none; }
+#cf-ov .cf-setas-mini { width: 32px; height: 32px; border-radius: 10px; }
+#cf-ov .cf-setas-mini svg { width: 18px; height: 18px; }
+#cf-ov .cf-dobra-corpo { margin-top: 12px; }
+#cf-ov #cf-per { margin-bottom: 14px; }
+
+/* (12/12, Élton) Transações de cada dia num bloco, com o dia preso no topo ao rolar */
+#cf-ov .cf-dia-bloco { background: var(--card); border: 1px solid var(--border); border-radius: 14px; margin: 14px 0; }
+#cf-ov .cf-dia-bloco .cf-dia { position: sticky; top: -16px; z-index: 3; margin: 0; padding: 14px 14px 10px; background: var(--card); border-radius: 14px 14px 0 0; color: var(--text); font-size: 15px; }
+#cf-ov .cf-dia-bloco .cf-lista { gap: 0; padding: 0 2px 4px; }
+#cf-ov .cf-dia-bloco .mp-item { background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+#cf-ov .cf-dia-bloco .mp-item.cf-item-pend { border-left: 4px solid #f59e0b; border-radius: 0 0 0 4px; }
+#cf-ov .cf-item-tocar { cursor: pointer; }
+#cf-ov .cf-item-tocar:active { background: rgba(245,158,11,.08); }
+#cf-pop .cf-apagar-tx { display: block; margin: 22px auto 6px; background: none; border: 0; color: #ef4444; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; padding: 8px 14px; }

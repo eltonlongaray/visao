@@ -38,6 +38,10 @@ const _dataBr = s => String(s).slice(8, 10) + '/' + String(s).slice(5, 7);
 const _hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 const _num = v => { const s = String(v ?? '').replace(/[^\d,.-]/g, ''); if (!s) return 0; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : 0; };
 // (11/12, Élton) Botão verde com 3 setinhas: pra cima com a folha fechada, pra baixo aberta
+// (12/12, Élton) Cards que abrem e fecham pra baixo (Ganhos e gastos aberto, Saldo nas contas fechado)
+const _DOBRA_PADRAO = { graf: true, saldo: false };
+function _dobraAberta(k) { try { const v = localStorage.getItem('falcon_cf_dobra_' + k); return v == null ? _DOBRA_PADRAO[k] : v === '1'; } catch (_) { return _DOBRA_PADRAO[k]; } }
+const _dobraTopo = (k, titulo, valor = '') => `<button class="cf-dobra-top" data-cf-dobra="${k}" type="button" aria-expanded="${_dobraAberta(k)}"><span class="mp-res-tit">${titulo}</span>${valor}<i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(_dobraAberta(k))}</i></button>`;
 const _setas = cima => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${cima ? '' : ' style="transform:rotate(180deg)"'}><path d="M6 9l6-5 6 5M6 15l6-5 6 5M6 21l6-5 6 5"/></svg>`;
 const SVG_VOLTAR = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg>';
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -325,11 +329,13 @@ function _saldosHtml() {
   const contas = _contasSaldo(), comSaldo = contas.filter(c => c in _saldos);
   const total = comSaldo.reduce((s, c) => s + (_sal?.atual[c] || 0), 0);
   return `<div class="mp-res cf-saldos">
-      <div class="mp-res-tit">💰 Saldo nas contas${comSaldo.length > 1 ? ` <span class="cf-saldo-total">${brl(total)}</span>` : ''}</div>
+      ${_dobraTopo('saldo', '💰 Saldo nas contas', comSaldo.length ? `<b class="cf-saldo-total">${brl(total)}</b>` : '')}
+      <div class="cf-dobra-corpo" ${_dobraAberta('saldo') || _saldoAberto ? '' : 'hidden'}>
       ${contas.map(c => _saldoLinha(c)).join('')}
       ${_novaContaHtml(contas)}
       ${_aReceberHtml()}
       ${!comSaldo.length ? '<small class="mp-nota">Informe uma vez quanto tem em cada conta: daí pra frente o Falcon mostra quanto tinha antes e depois de cada transação.</small>' : ''}
+      </div>
     </div>`;
 }
 
@@ -495,7 +501,8 @@ function _porDia(itens) {
   for (const i of itens) { const d = dataEfetiva(i, m); if (!dias.has(d)) dias.set(d, []); dias.get(d).push(i); }
   return [...dias].map(([d, l]) => {
     const [y, mo, dd] = d.split('-').map(Number), dt = new Date(y, mo - 1, dd);
-    return `<div class="cf-dia">${DIAS[dt.getDay()]}, ${dd} de ${MESES[mo - 1]}</div><div class="cf-lista">${l.map(i => _linha(i, _filtro !== 'todas')).join('')}</div>`;
+    // (12/12, Élton) Cada dia num bloco só; o nome do dia fica preso no topo enquanto rola e troca no dia seguinte
+    return `<section class="cf-dia-bloco"><div class="cf-dia">${DIAS[dt.getDay()]}, ${dd} de ${MESES[mo - 1]}</div><div class="cf-lista">${l.map(i => _linha(i, _filtro !== 'todas')).join('')}</div></section>`;
   }).join('');
 }
 
@@ -522,11 +529,13 @@ function _graficoHtml() {
   const at = fatias[2], saldo = at.g - at.p;
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
   return `<div class="mp-res cf-graf">
-      <div class="cf-graf-top"><span class="mp-res-tit">Ganhos e gastos</span><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b></div>
+      ${_dobraTopo('graf', 'Ganhos e gastos', `<b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`)}
+      <div class="cf-dobra-corpo" ${_dobraAberta('graf') ? '' : 'hidden'}>
       <div class="cf-graf-barras">${fatias.map(f => `<button class="cf-graf-col${f.atual ? ' cf-graf-atual' : ''}" type="button" ${f.futuro ? 'disabled' : `data-cf-ir="${f.per.ini}"`} aria-label="${_esc(f.rot)} ${_esc(f.sub)}: ganhos ${brl(f.g)}, gastos ${brl(f.p)}">
           <span class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></span>
           <small>${_esc(f.rot)}<br>${_esc(f.sub)}</small></button>`).join('')}</div>
       <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
+      </div>
     </div>`;
 }
 
@@ -589,7 +598,9 @@ function _linha(i, cheio) {
   const sub = [_aba === 'transacoes' && _filtro === 'todas' ? tipoTx : '', onde, oque, quando, MP.STATUS[i.status] || ''].filter(Boolean).map(_esc).join(' · ');
   const saldo = (_sal?.porItem[i.id] || []).map(s => `${_esc(_nomeConta(s.conta))}: ${brl(s.antes)} → ${brl(s.depois)}`).join(' · ');
   const mexer = ok && !t && (cheio || _pendente(i) || _mexidos.has(i.id));
-  return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}">
+  // (12/12, Élton) Sem Editar/Apagar na lista: tocar na transação abre pra editar (o Apagar fica lá dentro)
+  const tocar = t && _aba === 'transacoes';
+  return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}${tocar ? ' cf-item-tocar' : ''}"${tocar ? ` data-cf-editar="${_esc(t.id)}" role="button" tabindex="0"` : ''}>
       <div class="mp-item-linha">
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}</div>
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}</div>
@@ -600,7 +611,6 @@ function _linha(i, cheio) {
       ${mexer && i.tipo === 'entrada' && cheio ? _marcaSelect(i, true) : ''}
       ${mexer && cheio && md === 'ganho' ? _semanaSelect(i) : ''}
       ${mexer && i.tipo === 'gasto' ? _catSelect(i) : ''}
-      ${t && _aba === 'transacoes' ? `<div class="cf-acoes"><button class="mt-link-mini" data-cf-editar="${_esc(t.id)}" type="button">✏️ Editar</button><button class="mt-link-mini" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar</button></div>` : ''}
     </div>`;
 }
 
@@ -816,6 +826,7 @@ function _formHtml(tipo, t = null) {
       <label class="cf-data"><span class="cf-lbl">Data</span><input class="rx-num ent-data" name="data" type="date" value="${t?.data || diaISO(new Date())}" required></label></div>
     ${campos}
     ${_conectado ? '<small class="mp-nota cf-aviso-mp">O que passa pelo Mercado Pago (Pix, cartão, cofrinho) já aparece sozinho: registre aqui só o que não aparece, pra não contar duas vezes.</small>' : ''}
+    ${t?.id ? `<button class="cf-apagar-tx" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar transação</button>` : ''}
     </div><div class="rx-linha cf-form-pe"><button class="btn-secondary" data-cf-cancelar type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
   </form>`;
 }
@@ -1014,6 +1025,14 @@ async function _clique(e) {
   if (cc) { _fecharForm(!!cc.closest('.cf-form-pe')); return; }
   const sa = e.target.closest('[data-cf-saldo]');
   if (sa) { _saldoAberto = sa.dataset.cfSaldo; _pintarLista(); _ov.querySelector('.cf-saldo-form input')?.focus(); return; }
+  const db = e.target.closest('[data-cf-dobra]');
+  if (db) {
+    const k = db.dataset.cfDobra, corpo = db.nextElementSibling, abrir = corpo.hidden;
+    corpo.hidden = !abrir; db.setAttribute('aria-expanded', abrir);
+    db.querySelector('.cf-setas').innerHTML = _setas(abrir);
+    try { localStorage.setItem('falcon_cf_dobra_' + k, abrir ? '1' : '0'); } catch (_) {}
+    return;
+  }
   if (e.target.closest('[data-cf-saldo-x]')) { _saldoAberto = ''; _pintarLista(); return; }
   if (e.target.closest('[data-cf-conta-nova]')) { _saldoAberto = '__nova'; _pintarLista(); _ov.querySelector('.cf-saldo-form [name=conta]')?.focus(); return; }
   const bc = e.target.closest('[data-cf-banco]');
@@ -1031,7 +1050,7 @@ async function _clique(e) {
     const t = (_j?.itens || []).find(i => i.manual?.id === ap.dataset.cfApagar)?.manual; if (!t) return;
     const ok = await confirmModal({ title: 'Apagar essa transação?', message: `${t.descricao} · ${brl(t.valor)} · ${_dataBr(t.data)}. Não dá pra desfazer.`, confirmText: 'Sim, apagar', cancelText: 'Não', danger: true });
     if (!ok) return;
-    try { await apagarTransacao(t.id); _cacheMan = {}; showToast('Apagada.', 'success'); _recarregarNegocio(); _carregarPeriodo(); }
+    try { await apagarTransacao(t.id); if (ap.closest('#cf-pop')) _fecharForm(true); _cacheMan = {}; showToast('Apagada.', 'success'); _recarregarNegocio(); _carregarPeriodo(); }
     catch (er) { showToast(`Não apagou: ${er.message}`, 'error'); }
     return;
   }
