@@ -611,7 +611,8 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
   const contas = [...new Set(['Dinheiro', 'Mercado Pago', ...usadas.contas])];
   const clientes = _clientes.filter(c => c.fonte_id === f.id);
   const hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  let prod = pre?.produto_id ? prods.find(p => p.id === pre.produto_id) : null, cli = pre?.cliente_id || '', conta = localStorage.getItem('falcon_cf_conta_ganho') || 'Dinheiro', mexeuValor = !!pre?.valor;
+  let prod = pre?.produto_id ? prods.find(p => p.id === pre.produto_id) : null, cli = pre?.cliente_id || '', conta = pre?.conta || localStorage.getItem('falcon_cf_conta_ganho') || 'Dinheiro', mexeuValor = !!pre?.valor;
+  if (!prod && prods.length === 1) prod = prods[0];   // um produto só: já vem escolhido
   const chip = (attr, v, t, on) => `<button class="mt-chip${on ? ' on' : ''}" ${attr}="${_esc(v)}" type="button">${_esc(t)}</button>`;
   const ov = document.createElement('div');
   ov.className = 'modal-overlay';
@@ -624,7 +625,7 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
       <label><span class="mt-rot2">Valor total</span><input class="input-field" id="rv-valor" inputmode="decimal" placeholder="R$ 0,00" value="${pre?.valor ? Number(pre.valor).toFixed(2).replace('.', ',') : ''}"></label>
     </div>
     <label class="mt-rot2" for="rv-data">Data</label>
-    <input class="input-field" id="rv-data" type="date" value="${hoje}">
+    <input class="input-field" id="rv-data" type="date" value="${pre?.data || hoje}">
     <div class="mt-rot2">Cliente</div>
     <div class="mt-chips">${chip('data-c', '', 'Sem cliente', !cli)}${clientes.map(c => chip('data-c', c.id, c.nome, cli === c.id)).join('')}${chip('data-c', '__novo', '＋ Cadastrar cliente', cli === '__novo')}</div>
     <div class="rv-novo-cli" ${cli === '__novo' ? '' : 'hidden'}>
@@ -647,7 +648,7 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
   ov.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { cli = b.dataset.c; marcar('data-c', b); $('.rv-novo-cli').hidden = cli !== '__novo'; if (cli === '__novo') $('#rv-cli-nome').focus(); });
   // (11/12, Élton) Recebido no Mercado Pago: o Pix já aparece sozinho no Controle financeiro. A venda NÃO lança
   // outro ganho (contaria 2×): escolhe o Pix dela e ele fica marcado como dessa loja.
-  let mpOn = null, pixes = [], pix = '';
+  let mpOn = null, pixes = [], pix = pre?.pix || '';
   const MP = await import('./mp-conexao.js');
   const pintarPix = async () => {
     const box = $('.rv-pix');
@@ -700,6 +701,7 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
       if (viaMp && pix) await MP.salvarMarca(pix, { fonte: `${f.icone || '💼'} ${f.nome}`, venda: venda?.id || '' }).catch(() => {});
       localStorage.setItem('falcon_cf_conta_ganho', conta);
       fechar(); aoSalvar(); _repintar();
+      if (viaMp && pix) window.dispatchEvent(new Event('falcon:fin-mudou'));   // o Controle financeiro aberto atrás atualiza
       showToast(viaMp && !pix ? 'Venda registrada ✓ Quando o Pix cair, marca ele no Controle financeiro como dessa loja' : 'Venda registrada ✓', 'success');
     } catch (e) {
       if (tx?.id) await T.apagarTransacao(tx.id).catch(() => {});   // a venda não entrou: tira o ganho também
