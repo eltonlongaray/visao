@@ -10312,3 +10312,9 @@ body:has(#cf-ov) #visao-pet { display: none !important; }
 .rv-prod-it small { color: var(--muted, #9a9aa6); font-size: .78rem; white-space: nowrap; }
 .rv-prod-novo span { color: #f59e0b; font-weight: 700; }
 .rv-prod-vazio { padding: 11px 14px; color: var(--muted, #9a9aa6); font-size: .85rem; }
+/* (12/12, Élton) Venda paga em partes */
+.rd-falta { color: #f59e0b; }
+.rd-areceber { margin: 10px 0 0; padding: 10px 12px; border: 1px solid rgba(245,158,11,.4); border-left-width: 4px; border-radius: 12px; color: var(--text-secondary, #9a9aa6); font-size: .9rem; }
+.rd-areceber b { color: #f59e0b; }
+.rv-falta { color: #f59e0b; margin-top: 6px; }
+.rv-prox[hidden], .rv-falta[hidden] { display: none; }
