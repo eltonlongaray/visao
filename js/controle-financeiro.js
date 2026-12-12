@@ -292,8 +292,8 @@ function _saldoLinha(conta, rotulo = conta) {
       ${tem ? `<button class="mt-link-mini" data-cf-saldo-tirar="${_esc(conta)}" type="button">Parar de acompanhar esse saldo</button>` : ''}
     </form>`;
   return `<div class="cf-saldo"><span>${_esc(rotulo)}</span>
-      ${tem ? `<b class="${v < 0 ? 'mp-v-menos' : ''}">${brl(v)}</b><button class="mt-link-mini" data-cf-saldo="${_esc(conta)}" type="button">Ajustar</button>`
-        : `<button class="mt-link-mini" data-cf-saldo="${_esc(conta)}" type="button">Informar saldo</button>`}
+      ${tem ? `<b class="${v < 0 ? 'mp-v-menos' : ''}">${brl(v)}</b><button class="cf-saldo-bt" data-cf-saldo="${_esc(conta)}" type="button">✏️ Ajustar</button>`
+        : `<button class="cf-saldo-bt" data-cf-saldo="${_esc(conta)}" type="button">＋ Informar saldo</button>`}
     </div>`;
 }
 function _aReceberHtml() {

@@ -10344,3 +10344,7 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 
 /* (12/12) Pop-up de transação escondido guarda o rascunho */
 #cf-pop[hidden] { display: none !important; }
+
+/* (12/12, Élton) Ajustar / Informar saldo viraram botões */
+.cf-saldo-bt { background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.45); color: #f59e0b; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 10px; cursor: pointer; margin-left: 10px; white-space: nowrap; }
+.cf-saldo-bt:active { transform: scale(.97); }
