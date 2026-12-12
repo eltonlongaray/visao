@@ -10301,3 +10301,12 @@ body:has(#cf-ov) #visao-pet { display: none !important; }
 /* (12/12, Élton) Ganho de negócio que vende: atalho pra Nova venda */
 #cf-pop .cf-vende { display: block; width: 100%; margin-top: 10px; padding: 10px; background: none; border: 1px dashed rgba(245,158,11,.5); border-radius: 10px; color: #f59e0b; font-size: .85rem; text-align: center; cursor: pointer; }
 #cf-pop .cf-vende[hidden] { display: none; }
+/* (12/12, Élton) Nova venda: produto em caixa de texto com a lista do estoque embaixo */
+.rv-prod { position: relative; }
+.rv-prod-lista { margin-top: 6px; max-height: 220px; overflow-y: auto; border: 1px solid var(--border, #2a2b36); border-radius: 12px; background: var(--bg-card, #1a1b24); }
+.rv-prod-lista[hidden] { display: none; }
+.rv-prod-it { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 11px 14px; background: none; border: 0; border-bottom: 1px solid var(--border, #2a2b36); color: var(--text, #e5e7eb); font-size: .95rem; text-align: left; cursor: pointer; }
+.rv-prod-it:last-child { border-bottom: 0; }
+.rv-prod-it small { color: var(--muted, #9a9aa6); font-size: .78rem; white-space: nowrap; }
+.rv-prod-novo span { color: #f59e0b; font-weight: 700; }
+.rv-prod-vazio { padding: 11px 14px; color: var(--muted, #9a9aa6); font-size: .85rem; }
