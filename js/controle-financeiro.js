@@ -104,7 +104,56 @@ export async function abrirControle({ aba } = {}) {
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
   await _carregarBase();
+  await _gerarRepetidas();
   await _carregarPeriodo();
+}
+
+// === (12/12, Élton) 🔁 Repetir todo mês ===
+// Regras em fin_raiox.dados.recorrentes: { id: { tipo, descricao, valor, conta, destino, categoria, negocio, detalhe, dia, desde:'AAAA-MM', feitos:['AAAA-MM'], txs:{mes: idTx} } }
+const _recs = () => _rx?.recorrentes || {};
+const _recDaTx = id => id ? Object.entries(_recs()).find(([, r]) => Object.values(r.txs || {}).includes(id)) : null;
+const _diaNoMes = (mes, dia) => { const [y, m] = mes.split('-').map(Number); return `${mes}-${String(Math.min(dia, new Date(y, m, 0).getDate())).padStart(2, '0')}`; };
+async function _gerarRepetidas() {
+  const hoje = diaISO(new Date()), mesHoje = hoje.slice(0, 7), novos = [];
+  for (const [rid, r] of Object.entries(_recs())) {
+    for (const mes of _mesesEntre(r.desde, mesHoje)) {
+      if ((r.feitos || []).includes(mes)) continue;
+      const data = _diaNoMes(mes, r.dia);
+      if (data > hoje) continue;
+      try {
+        const tx = await salvarTransacao({ tipo: r.tipo, descricao: r.descricao, valor: r.valor, conta: r.conta, destino: r.destino, categoria: r.categoria, negocio: r.negocio, detalhe: r.detalhe, data });
+        novos.push([rid, mes, tx?.id || '']);
+      } catch (er) { console.warn('[cf] repetir', er); break; }
+    }
+  }
+  if (!novos.length) return;
+  const d = await MP.mexerDados(d => {
+    const rs = { ...(d.recorrentes || {}) };
+    for (const [rid, mes, id] of novos) {
+      const r = rs[rid]; if (!r) continue;
+      rs[rid] = { ...r, feitos: [...new Set([...(r.feitos || []), mes])], txs: { ...(r.txs || {}), [mes]: id } };
+    }
+    d.recorrentes = rs;
+  });
+  _rx = d; _cacheMan = {};
+  showToast(`🔁 ${novos.length === 1 ? '1 transação que repete todo mês foi lançada' : `${novos.length} transações que repetem todo mês foram lançadas`}`, 'success');
+}
+// Liga/desliga a repetição de uma transação salva
+async function _marcarRepete(tx, repetir) {
+  const ja = _recDaTx(tx.id);
+  if (!repetir && !ja) return;
+  const d = await MP.mexerDados(d => {
+    const rs = { ...(d.recorrentes || {}) };
+    if (!repetir) { delete rs[ja[0]]; d.recorrentes = rs; return; }
+    const mes = tx.data.slice(0, 7), rid = ja?.[0] || ('r' + Date.now().toString(36));
+    const velho = rs[rid] || {};
+    rs[rid] = { tipo: tx.tipo, descricao: tx.descricao, valor: Number(tx.valor), conta: tx.conta || null, destino: tx.destino || null, categoria: tx.categoria || null,
+      negocio: tx.negocio || null, detalhe: tx.detalhe || null, dia: Number(tx.data.slice(8, 10)),
+      desde: velho.desde && velho.desde < mes ? velho.desde : mes,
+      feitos: [...new Set([...(velho.feitos || []), mes])], txs: { ...(velho.txs || {}), [mes]: tx.id } };
+    d.recorrentes = rs;
+  });
+  _rx = d;
 }
 
 async function _carregarBase() {
@@ -602,7 +651,7 @@ function _linha(i, cheio) {
   const tocar = t && _aba === 'transacoes';
   return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}${tocar ? ' cf-item-tocar' : ''}"${tocar ? ` data-cf-editar="${_esc(t.id)}" role="button" tabindex="0"` : ''}>
       <div class="mp-item-linha">
-        <div class="mp-item-tx"><b>${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}</div>
+        <div class="mp-item-tx"><b>${t && _recDaTx(t.id) ? '🔁 ' : ''}${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}</div>
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}</div>
         ${ok && !t && i.tipo === 'entrada' && (!_todas()[i.id]?.venda || _todas()[i.id]?.venda === 'sem-produto') ? `<button class="cf-enviar" data-cf-enviar="${_esc(i.id)}" type="button" aria-label="Mandar pra um negócio">${SVG_ENVIAR}</button>` : ''}
       </div>
@@ -826,6 +875,7 @@ function _formHtml(tipo, t = null) {
       <label class="cf-data"><span class="cf-lbl">Data</span><input class="rx-num ent-data" name="data" type="date" value="${t?.data || diaISO(new Date())}" required></label></div>
     ${campos}
     ${_conectado ? '<small class="mp-nota cf-aviso-mp">O que passa pelo Mercado Pago (Pix, cartão, cofrinho) já aparece sozinho: registre aqui só o que não aparece, pra não contar duas vezes.</small>' : ''}
+    <label class="cf-repete"><input type="checkbox" name="repete" ${_recDaTx(t?.id) ? 'checked' : ''}><span>🔁 Repetir todo mês<small>O Falcon lança sozinho no mesmo dia dos próximos meses</small></span></label>
     ${t?.id ? `<button class="cf-apagar-tx" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar transação</button>` : ''}
     </div><div class="rx-linha cf-form-pe"><button class="btn-secondary" data-cf-cancelar type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
   </form>`;
@@ -1163,7 +1213,8 @@ async function _salvar(e) {
   if (tipo === 'transf' && (!t.conta || !t.destino)) return showToast('Diga de onde saiu e pra onde foi', 'error');
   const bt = f.querySelector('[type="submit"]'); bt.disabled = true;
   try {
-    await salvarTransacao(t);
+    const salva = await salvarTransacao(t);
+    try { if (salva?.id) await _marcarRepete({ ...t, ...salva }, !!f.repete?.checked); } catch (er) { console.warn('[cf] repete', er); }
     if (tipo !== 'transf' && t.conta) localStorage.setItem('falcon_cf_conta_' + tipo, t.conta);
     const novo = !t.id;
     _fecharForm(true); _cacheMan = {};
