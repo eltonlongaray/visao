@@ -10286,3 +10286,9 @@ body:has(#cf-ov) #visao-pet { display: none !important; }
 #cf-ov .cf-barra { border-bottom: 0; }
 #cf-pop .cf-pop { border-bottom: 0; }
 .cf-setas { background: #f59e0b; color: #1a1205; }
+/* (12/12, Élton) título no centro (o recuo da esquerda compensa o botão das setas) e tocar em qualquer parte abre/fecha */
+#cf-ov .cf-barra span, #cf-pop .cf-pop-tit span { text-align: center; padding-left: 50px; }
+#cf-pop .cf-pop-tit { cursor: pointer; }
+/* atalho: dinheiro do Mercado Pago → negócio (Nova venda da loja) */
+.cf-enviar { flex: 0 0 auto; width: 34px; height: 34px; margin-left: 8px; display: grid; place-items: center; border: 1px solid color-mix(in srgb, #f59e0b 55%, transparent); border-radius: 10px; background: color-mix(in srgb, #f59e0b 12%, transparent); color: #f59e0b; padding: 0; cursor: pointer; }
+.cf-env-lista { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 6px; }

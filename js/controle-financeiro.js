@@ -82,8 +82,11 @@ export async function abrirControle({ aba } = {}) {
   </div></div>`;
   document.body.appendChild(_ov);
   // (11/12, Élton) puxar pra baixo busca de novo no Mercado Pago e nas transações
-  const soltar = aoPuxar(async () => { _cacheMp = {}; _cacheMan = {}; await _carregarBase(); await _carregarPeriodo(); });
-  trapModalBack(() => { soltar(); _ov?.remove(); _ov = null; });
+  const recarregar = async () => { _cacheMp = {}; _cacheMan = {}; await _carregarBase(); await _carregarPeriodo(); };
+  const soltar = aoPuxar(recarregar);
+  const mudou = () => { if (_ov) recarregar().catch(() => {}); };   // uma venda da loja marcou um Pix
+  window.addEventListener('falcon:fin-mudou', mudou);
+  trapModalBack(() => { soltar(); window.removeEventListener('falcon:fin-mudou', mudou); _ov?.remove(); _ov = null; });
   _ov.querySelector('[data-cf-voltar]').addEventListener('click', () => history.back());
   // (11/12, Élton) Registrar fica numa barra fixa embaixo: toca e a folha sobe
   _ov.querySelector('[data-cf-fab]').addEventListener('click', () => _abrirForm('gasto'));
@@ -553,6 +556,7 @@ function _linha(i, cheio) {
       <div class="mp-item-linha">
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}</div>
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}</div>
+        ${ok && !t && i.tipo === 'entrada' && !_fonte(i) ? `<button class="cf-enviar" data-cf-enviar="${_esc(i.id)}" type="button" aria-label="Mandar pra um negócio">${SVG_ENVIAR}</button>` : ''}
       </div>
       ${saldo ? `<small class="cf-saldo-mov">💰 ${saldo}</small>` : ''}
       ${mexer && i.tipo === 'transferencia' ? _marcaSelect(i) : ''}
@@ -561,6 +565,35 @@ function _linha(i, cheio) {
       ${mexer && i.tipo === 'gasto' ? _catSelect(i) : ''}
       ${t && _aba === 'transacoes' ? `<div class="cf-acoes"><button class="mt-link-mini" data-cf-editar="${_esc(t.id)}" type="button">✏️ Editar</button><button class="mt-link-mini" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar</button></div>` : ''}
     </div>`;
+}
+
+// (12/12, Élton) Atalho: o dinheiro que caiu no Mercado Pago vai pro negócio certo. Loja → abre a Nova venda
+// já com o valor, a data e esse Pix; outro negócio → só marca de qual renda veio.
+const SVG_ENVIAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l6 6-6 6"/><path d="M21 11H10a6 6 0 0 0-6 6v2"/></svg>';
+async function _enviarPraNegocio(i) {
+  if (!i) return;
+  const R = await import('./renda.js');
+  const fontes = (await R.lerFontes().catch(() => [])).filter(f => !f.pai_id);
+  if (!fontes.length) return showToast('Crie um negócio em Negócios primeiro', 'error');
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay';
+  ov.innerHTML = `<div class="modal rd-modal"><div class="modal-title">${brl(i.valor)}${i.quem ? ' de ' + _esc(i.quem.split(' ')[0]) : ''}: de qual negócio?</div>
+    <div class="cf-env-lista">${fontes.map(f => `<button class="rd-agenda" data-f="${_esc(f.id)}" type="button"><span>${_esc(f.icone || '💼')} ${_esc(f.nome)}</span><small>${R.estiloDe(f)?.k === 'loja' ? 'Abre a Nova venda com esse valor' : 'Marca esse dinheiro como desse negócio'}</small><b>›</b></button>`).join('')}</div>
+    <div class="modal-actions"><button class="btn-secondary" data-x type="button">Cancelar</button></div></div>`;
+  document.body.appendChild(ov);
+  const fechar = trapModalBack(() => ov.remove());
+  ov.addEventListener('click', async e => {
+    if (e.target === ov || e.target.closest('[data-x]')) return fechar();
+    const b = e.target.closest('[data-f]'); if (!b) return;
+    const f = fontes.find(x => x.id === b.dataset.f);
+    fechar(); await new Promise(ok => setTimeout(ok, 120));   // espera o "voltar" do menu
+    if (R.estiloDe(f)?.k === 'loja') {
+      (await import('./renda-ui.js')).abrirVendas(f.id, { valor: i.valor, data: diaISO(new Date(i.data)), conta: 'Mercado Pago', pix: i.id });
+    } else {
+      try { _marcas = await MP.salvarMarca(i.id, { fonte: `${f.icone || '💼'} ${f.nome}` }); _mexidos.add(i.id); _pintarLista(); showToast(`Marcado como ${f.nome} ✓`, 'success'); }
+      catch (err) { showToast(err.message, 'error'); }
+    }
+  });
 }
 
 // De qual renda (Pix de outra conta também pode ser só transferência ou o negócio devolvendo)
@@ -778,7 +811,7 @@ function _abrirForm(tipo, t = null, pre = null) {
     _pop.addEventListener('submit', _salvar);
   }
   const modal = [['gasto', 'Gasto'], ['ganho', 'Ganho'], ['transf', '🔁 Transferência']];
-  _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit"><span>${t ? `Editar ${NOME[tipo][0].toUpperCase() + NOME[tipo].slice(1)}` : 'Registrar Transação'}</span><button class="cf-setas" data-cf-cancelar type="button" aria-label="Fechar">${_setas(false)}</button></div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
+  _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit" data-cf-cancelar><span>${t ? `Editar ${NOME[tipo][0].toUpperCase() + NOME[tipo].slice(1)}` : 'Registrar Transação'}</span><button class="cf-setas" data-cf-cancelar type="button" aria-label="Fechar">${_setas(false)}</button></div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
 }
@@ -825,6 +858,8 @@ export async function abrirRegistro(pre = {}) {
 }
 
 async function _clique(e) {
+  const env = e.target.closest('[data-cf-enviar]');
+  if (env) { _enviarPraNegocio((_j?.todos || []).find(x => x.id === env.dataset.cfEnviar)); return; }
   const aba = e.target.closest('[data-cf-aba]');
   if (aba) { if (aba.dataset.cfAba !== _aba) _irAba(aba.dataset.cfAba); return; }
   const fil = e.target.closest('[data-cf-filtro]');
