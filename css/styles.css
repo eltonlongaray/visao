@@ -10240,10 +10240,10 @@ button.anu-aviso { width: 100%; margin: 0; border: 0; border-left: 4px solid #f5
 #cf-pop .cf-vd input { flex: 0 0 auto; width: 100%; box-sizing: border-box; }
 /* (11/12, Élton) No Controle financeiro o Pet some (tampava os campos) */
 body:has(#cf-ov) #visao-pet { display: none !important; }
-#cf-pop .cf-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#cf-pop .cf-chips, .cf-bancos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #cf-pop .cf-chips-g { width: 100%; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-#cf-pop .cf-chip { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
-#cf-pop .cf-chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+#cf-pop .cf-chip, .cf-bancos .cf-chip { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+#cf-pop .cf-chip.active, .cf-bancos .cf-chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
 #cf-pop .cf-pessoal, #cf-pop .cf-negocio { display: flex; flex-direction: column; gap: 8px; }
 #cf-pop .cf-pessoal[hidden], #cf-pop .cf-negocio[hidden] { display: none; }
 #cf-pop .cf-neg-nota { line-height: 1.4; }
@@ -10325,3 +10325,25 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
   -webkit-text-fill-color: var(--text) !important; caret-color: var(--text); transition: background-color 99999s ease-out 0s;
 }
 input:autofill { background: var(--bg) !important; color: var(--text) !important; }
+
+/* (12/12, Élton) Calendário do Falcon no lugar do calendário do celular */
+.fd-oculto { position: absolute !important; opacity: 0 !important; pointer-events: none !important; width: 1px !important; height: 1px !important; padding: 0 !important; border: 0 !important; }
+.fd-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; cursor: pointer; min-height: 42px; }
+.fd-btn i { font-style: normal; font-size: 15px; opacity: .8; }
+.fd-btn.fd-vazio span { color: var(--muted); }
+.fd-overlay { z-index: 10500; }
+.fd-tit { font-size: 15px; font-weight: 700; text-align: center; color: var(--muted); margin: 0 0 8px; }
+.fd-cal .cal-nav { color: #f59e0b; }
+.fd-cal .cal-nav:hover { background: rgba(245,158,11,.15); border-color: #f59e0b; }
+.fd-cal .cal-cell.fd-hoje { border-color: #f59e0b; color: #f59e0b; font-weight: 800; }
+.fd-cal .cal-cell.fd-sel { background: #f59e0b !important; border-color: #f59e0b; color: #1a1205 !important; font-weight: 800; box-shadow: 0 4px 12px -3px rgba(245,158,11,.55); }
+.fd-cal .fd-hoje-bt { color: #f59e0b; border-color: rgba(245,158,11,.45); }
+
+/* (12/12) Pop-up de transação escondido guarda o rascunho */
+#cf-pop[hidden] { display: none !important; }
+
+/* (12/12, Élton) Ajustar / Informar saldo viraram botões */
+.cf-saldo-bt { background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.45); color: #f59e0b; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 10px; cursor: pointer; margin-left: 10px; white-space: nowrap; }
+.cf-saldo-bt:active { transform: scale(.97); }
+.cf-conta-nova { margin: 10px 0 2px; width: 100%; padding: 9px 12px; }
+.cf-bancos { margin: 6px 0 8px; }

@@ -29,6 +29,7 @@ import { trapModalBack } from './modal-voltar.js';
 import { periodo, andar, mesesBusca, mesesDo, diaISO, dataEfetiva } from './entradas.js';
 import * as MP from './mp-conexao.js';
 import { aoPuxar } from './puxar-atualizar.js';
+import { datasDoFalcon } from './seletor-data.js';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -89,7 +90,7 @@ export async function abrirControle({ aba } = {}) {
   trapModalBack(() => { soltar(); window.removeEventListener('falcon:fin-mudou', mudou); _ov?.remove(); _ov = null; });
   _ov.querySelector('[data-cf-voltar]').addEventListener('click', () => history.back());
   // (11/12, Élton) Registrar fica numa barra fixa embaixo: toca e a folha sobe
-  _ov.querySelector('[data-cf-fab]').addEventListener('click', () => _abrirForm('gasto'));
+  _ov.querySelector('[data-cf-fab]').addEventListener('click', () => { if (!_reabrirRascunho()) _abrirForm('gasto'); });
   const sc = _ov.querySelector('#cf-scroll');
   sc.addEventListener('click', _clique);
   sc.addEventListener('change', _mudou);
@@ -291,8 +292,8 @@ function _saldoLinha(conta, rotulo = conta) {
       ${tem ? `<button class="mt-link-mini" data-cf-saldo-tirar="${_esc(conta)}" type="button">Parar de acompanhar esse saldo</button>` : ''}
     </form>`;
   return `<div class="cf-saldo"><span>${_esc(rotulo)}</span>
-      ${tem ? `<b class="${v < 0 ? 'mp-v-menos' : ''}">${brl(v)}</b><button class="mt-link-mini" data-cf-saldo="${_esc(conta)}" type="button">Ajustar</button>`
-        : `<button class="mt-link-mini" data-cf-saldo="${_esc(conta)}" type="button">Informar saldo</button>`}
+      ${tem ? `<b class="${v < 0 ? 'mp-v-menos' : ''}">${brl(v)}</b><button class="cf-saldo-bt" data-cf-saldo="${_esc(conta)}" type="button">✏️ Ajustar</button>`
+        : `<button class="cf-saldo-bt" data-cf-saldo="${_esc(conta)}" type="button">＋ Informar saldo</button>`}
     </div>`;
 }
 function _aReceberHtml() {
@@ -305,12 +306,28 @@ function _aReceberHtml() {
     <small class="mp-nota">${Object.entries(porDia).sort().map(([k, v]) => { const [d, c] = k.split('|'); return `${brl(v)} cai ${_esc(_diaSemana(d))} ${_dataBr(d)}${c ? ' no ' + _esc(_nomeConta(c)) : ''}`; }).join(' · ')}</small>`;
 }
 const _diaSemana = d => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(d + 'T12:00:00').getDay()];
+// (12/12, Élton) Cadastrar uma conta/banco direto no card, sem precisar de uma transação antes
+const BANCOS = ['Nubank', 'InfinitePay', 'Inter', 'Itaú', 'Bradesco', 'Caixa', 'Banco do Brasil', 'Santander', 'C6 Bank', 'PicPay', 'PagBank'];
+function _novaContaHtml(contas) {
+  if (_saldoAberto !== '__nova') return '<button class="cf-saldo-bt cf-conta-nova" data-cf-conta-nova type="button">＋ Adicionar conta</button>';
+  const tem = new Set(contas.map(c => c.toLowerCase()));
+  const sug = BANCOS.filter(b => !tem.has(b.toLowerCase()));
+  return `<form class="cf-saldo-form" data-cf-saldo-salvar="__nova">
+      <span>Qual conta?</span>
+      ${sug.length ? `<div class="cf-chips cf-bancos">${sug.map(b => `<button class="cf-chip" data-cf-banco="${_esc(b)}" type="button">${_esc(b)}</button>`).join('')}</div>` : ''}
+      <input class="rx-nome" name="conta" maxlength="40" placeholder="Nome da conta (ou toque num banco acima)" required aria-label="Nome da conta" autocomplete="off">
+      <span>Quanto tem <b>agora</b> nela?</span>
+      <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" required aria-label="Saldo agora">
+        <button class="btn-primary" type="submit">Salvar</button><button class="btn-secondary" data-cf-saldo-x type="button">✕</button></div>
+    </form>`;
+}
 function _saldosHtml() {
   const contas = _contasSaldo(), comSaldo = contas.filter(c => c in _saldos);
   const total = comSaldo.reduce((s, c) => s + (_sal?.atual[c] || 0), 0);
   return `<div class="mp-res cf-saldos">
       <div class="mp-res-tit">💰 Saldo nas contas${comSaldo.length > 1 ? ` <span class="cf-saldo-total">${brl(total)}</span>` : ''}</div>
       ${contas.map(c => _saldoLinha(c)).join('')}
+      ${_novaContaHtml(contas)}
       ${_aReceberHtml()}
       ${!comSaldo.length ? '<small class="mp-nota">Informe uma vez quanto tem em cada conta: daí pra frente o Falcon mostra quanto tinha antes e depois de cada transação.</small>' : ''}
     </div>`;
@@ -672,7 +689,7 @@ function _catSelect(i) {
 
 // === BLOCO 7: FORMULÁRIO ===
 // Contas pra escolher: Mercado Pago, Dinheiro e as que a pessoa já usou
-function _contas() { return [...new Set([CONTA_MP, 'Dinheiro', ..._usadas.contas])]; }
+function _contas() { return [...new Set([CONTA_MP, 'Dinheiro', ..._usadas.contas, ...Object.keys(_saldos).filter(c => !c.includes(':'))])]; }
 function _cofres() {
   const doMp = (_j?.todos || []).filter(i => i.tipo === 'cofre' && i.cofre).map(i => i.cofre);
   return [...new Set([..._usadas.cofres, ...doMp])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -853,15 +870,29 @@ function _irAba(aba) {
   if (aba === 'raiox') _pintarRaioX();
 }
 // (11/12, Élton) Registrar e editar abrem num pop-up, com Gasto | Ganho | Transferência em cima
-let _pop = null, _fecharPop = null;
+let _pop = null, _fecharPop = null, _descartar = false;
+// (12/12, Élton) Fechar pela seta, tocar fora ou voltar do celular só ESCONDE o pop-up:
+// o que foi digitado fica guardado até tocar em Cancelar ou Salvar.
+function _aoFecharPop() {
+  _fecharPop = null;
+  if (!_descartar && _pop && !_form?.t) { _pop.hidden = true; return; }
+  _descartar = false; _pop?.remove(); _pop = null; _form = null;
+}
+function _reabrirRascunho() {
+  if (!_pop?.hidden) return false;
+  _pop.hidden = false; _fecharPop = trapModalBack(_aoFecharPop);
+  return true;
+}
 function _abrirForm(tipo, t = null, pre = null) {
+  if (_pop?.hidden) { _pop.hidden = false; _fecharPop = trapModalBack(_aoFecharPop); }
   _form = { tipo, t };
   if (!_pop) {
     _pop = document.createElement('div');
     _pop.className = 'modal-overlay'; _pop.id = 'cf-pop';
     _pop.innerHTML = '<div class="modal cf-pop" role="dialog" aria-modal="true" aria-label="Registrar transação"></div>';
     document.body.appendChild(_pop);
-    _fecharPop = trapModalBack(() => { _pop?.remove(); _pop = null; _fecharPop = null; _form = null; });
+    datasDoFalcon(_pop);
+    _fecharPop = trapModalBack(_aoFecharPop);
     _pop.addEventListener('click', e => { if (e.target === _pop) _fecharForm(); else _clique(e); });
     _pop.addEventListener('input', _digitou);
     _pop.addEventListener('focusin', e => { if (e.target.name === 'descricao') _mostrarNomes(e.target.closest('form'), true); });
@@ -872,7 +903,11 @@ function _abrirForm(tipo, t = null, pre = null) {
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
 }
-function _fecharForm() { if (_fecharPop) _fecharPop(); else _form = null; }
+function _fecharForm(descartar = false) {
+  _descartar = descartar;
+  if (_fecharPop) _fecharPop();
+  else if (descartar) { _descartar = false; _pop?.remove(); _pop = null; _form = null; }
+}
 // O Pet abre o pop-up já preenchido com o que a pessoa falou: ela confere e toca em Registrar
 function _preencher(f, pre) {
   if (!f) return;
@@ -971,14 +1006,18 @@ async function _clique(e) {
   const vd = e.target.closest('[data-cf-vende]');
   if (vd) {
     const f = vd.closest('form'), pre = { valor: _num(f.valor.value) || undefined, data: f.data.value, conta: _valorOnde(new FormData(f), 'conta') || undefined };
-    _fecharForm(); await new Promise(ok => setTimeout(ok, 120));
+    _fecharForm(true); await new Promise(ok => setTimeout(ok, 120));
     (await import('./renda-ui.js')).abrirVendas(vd.dataset.fonte, pre);
     return;
   }
-  if (e.target.closest('[data-cf-cancelar]')) { _fecharForm(); return; }
+  const cc = e.target.closest('[data-cf-cancelar]');
+  if (cc) { _fecharForm(!!cc.closest('.cf-form-pe')); return; }
   const sa = e.target.closest('[data-cf-saldo]');
   if (sa) { _saldoAberto = sa.dataset.cfSaldo; _pintarLista(); _ov.querySelector('.cf-saldo-form input')?.focus(); return; }
   if (e.target.closest('[data-cf-saldo-x]')) { _saldoAberto = ''; _pintarLista(); return; }
+  if (e.target.closest('[data-cf-conta-nova]')) { _saldoAberto = '__nova'; _pintarLista(); _ov.querySelector('.cf-saldo-form [name=conta]')?.focus(); return; }
+  const bc = e.target.closest('[data-cf-banco]');
+  if (bc) { const f = bc.closest('form'); f.conta.value = bc.dataset.cfBanco; f.querySelectorAll('[data-cf-banco]').forEach(x => x.classList.toggle('active', x === bc)); f.valor.focus(); return; }
   const st = e.target.closest('[data-cf-saldo-tirar]');
   if (st) {
     try { await _salvarSaldo(st.dataset.cfSaldoTirar, null); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Pronto.', 'success'); }
@@ -1075,7 +1114,13 @@ async function _salvar(e) {
   if (fs) {
     e.preventDefault();
     const v = _num(new FormData(fs).get('valor'));
-    try { await _salvarSaldo(fs.dataset.cfSaldoSalvar, v); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Saldo anotado ✓', 'success'); }
+    let conta = fs.dataset.cfSaldoSalvar;
+    if (conta === '__nova') {
+      const nome = String(new FormData(fs).get('conta') || '').trim().replace(/\s+/g, ' ');
+      if (!nome) return showToast('Diga o nome da conta', 'error');
+      conta = _contasSaldo().find(c => c.toLowerCase() === nome.toLowerCase()) || nome;
+    }
+    try { await _salvarSaldo(conta, v); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Saldo anotado ✓', 'success'); }
     catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); }
     return;
   }
@@ -1102,7 +1147,7 @@ async function _salvar(e) {
     await salvarTransacao(t);
     if (tipo !== 'transf' && t.conta) localStorage.setItem('falcon_cf_conta_' + tipo, t.conta);
     const novo = !t.id;
-    _fecharForm(); _cacheMan = {};
+    _fecharForm(true); _cacheMan = {};
     contasUsadas().then(u => { _usadas = u; }).catch(() => {});
     _recarregarNegocio();
     if (tipo === 'ganho' && t.categoria && !_rendas.includes(t.categoria)) _rendas = [..._rendas, t.categoria];
