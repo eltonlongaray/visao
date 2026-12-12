@@ -10325,3 +10325,19 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
   -webkit-text-fill-color: var(--text) !important; caret-color: var(--text); transition: background-color 99999s ease-out 0s;
 }
 input:autofill { background: var(--bg) !important; color: var(--text) !important; }
+
+/* (12/12, Élton) Calendário do Falcon no lugar do calendário do celular */
+.fd-oculto { position: absolute !important; opacity: 0 !important; pointer-events: none !important; width: 1px !important; height: 1px !important; padding: 0 !important; border: 0 !important; }
+.fd-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; cursor: pointer; min-height: 42px; }
+.fd-btn i { font-style: normal; font-size: 15px; opacity: .8; }
+.fd-btn.fd-vazio span { color: var(--muted); }
+.fd-card { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+.fd-mes { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; }
+.fd-nome { font-size: 17px; }
+.fd-card .tp-btn-primary { color: #f59e0b; }
+.fd-seta { background: none; border: 1px solid var(--border); color: var(--text); width: 40px; height: 40px; border-radius: 10px; font-size: 22px; line-height: 1; cursor: pointer; }
+.fd-grade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.fd-sem span { font-size: 12px; color: var(--muted); font-weight: 700; padding: 4px 0; }
+.fd-dia { background: none; border: 1px solid transparent; color: var(--text); font: inherit; font-size: 16px; aspect-ratio: 1; max-height: 46px; border-radius: 50%; cursor: pointer; }
+.fd-dia.fd-hoje { border-color: #f59e0b; color: #f59e0b; font-weight: 700; }
+.fd-dia.fd-sel { background: #f59e0b; border-color: #f59e0b; color: #1a1205; font-weight: 800; }

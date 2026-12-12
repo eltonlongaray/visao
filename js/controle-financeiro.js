@@ -29,6 +29,7 @@ import { trapModalBack } from './modal-voltar.js';
 import { periodo, andar, mesesBusca, mesesDo, diaISO, dataEfetiva } from './entradas.js';
 import * as MP from './mp-conexao.js';
 import { aoPuxar } from './puxar-atualizar.js';
+import { datasDoFalcon } from './seletor-data.js';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -861,6 +862,7 @@ function _abrirForm(tipo, t = null, pre = null) {
     _pop.className = 'modal-overlay'; _pop.id = 'cf-pop';
     _pop.innerHTML = '<div class="modal cf-pop" role="dialog" aria-modal="true" aria-label="Registrar transação"></div>';
     document.body.appendChild(_pop);
+    datasDoFalcon(_pop);
     _fecharPop = trapModalBack(() => { _pop?.remove(); _pop = null; _fecharPop = null; _form = null; });
     _pop.addEventListener('click', e => { if (e.target === _pop) _fecharForm(); else _clique(e); });
     _pop.addEventListener('input', _digitou);
