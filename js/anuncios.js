@@ -268,15 +268,68 @@ function _abrirCampanha(x) {
         ${_ondeHtml(x)}
       </div>
       ${x.agencia ? '' : `<button class="fr-hubcard" data-dono-mudar type="button"><span class="fr-hub-ic">👤</span><span class="fr-hub-tx"><b>De quem é essa campanha</b><small>${x.dono ? `${_esc(_donoNome(x))}${x.dono.visivel ? ' · aparece no Falcon dessa pessoa' : ''}` : 'Toque pra escolher o mentorado ou o negócio'}</small></span></button>`}
+      ${slug && !x.agencia ? '<div id="anu-saldo"></div>' : ''}
       <div id="anu-fases"></div><div id="anu-mentor"></div><div id="anu-textos"></div>`;
     alvo.querySelector('[data-dono-mudar]')?.addEventListener('click', () => _escolherDono(x, pintar));
     // textos e bloqueios: só de conta do Google conectada por quem está vendo
     if (x.provedor === 'google' && !x.agencia && /^\d+$/.test(x.conta_id)) import('./campanha-textos.js?v=1').then(m => m.desenharTextos(alvo.querySelector('#anu-textos'), x, _chamar)).catch(() => {});
     // (06/12) o mentor vê aqui o que antes só aparecia na conta do mentorado
     if (slug && !x.agencia) import('./campanha-mentor.js?v=1').then(m => m.desenharMentor(alvo.querySelector('#anu-mentor'), { slug, campanha: x.nome })).catch(() => {});
-    if (slug) import('./campanha-fases.js?v=20261210e').then(m => m.desenharCampanha(alvo.querySelector('#anu-fases'), slug, { titulo: '🧭 Do anúncio até quem pagou', relatorio: x.agencia ? null : () => _abrirRelatorio(slug) })).catch(() => {});
+    if (slug && !x.agencia) _desenharSaldo(alvo.querySelector('#anu-saldo'), slug);
+    if (slug) import('./campanha-fases.js?v=20261212a').then(m => m.desenharCampanha(alvo.querySelector('#anu-fases'), slug, { titulo: '🧭 Do anúncio até quem pagou', relatorio: x.agencia ? null : () => _abrirRelatorio(slug) })).catch(() => {});
   };
   pintar();
+}
+
+// (12/12, Élton) 💳 SALDO NO GOOGLE — o Google não informa saldo de conta pré-paga pra outros sistemas,
+// mas fecha a conta: saldo = tudo que a cliente pagou (recargas, guardadas em jornada.auto.recargas
+// do cliente em Fontes de renda) − tudo que o anúncio gastou (anuncios_dia, puxado todo dia).
+const _FIM_PADRAO = '2026-12-31';
+async function _desenharSaldo(box, slug) {
+  if (!box) return;
+  box.innerHTML = '<div class="anu-saldo"><small class="mp-nota">Calculando o saldo…</small></div>';
+  let c, g;
+  try {
+    const R = await import('./renda.js');
+    c = (await R.lerClientes()).find(k => k.jornada?.auto?.slug === slug);
+    if (!c) { box.innerHTML = ''; return; }
+    g = await (await import('./campanha-fases.js?v=20261212a')).gastoGoogle(slug);
+  } catch { box.innerHTML = ''; return; }
+  const rec = [...(c.jornada.auto.recargas || [])].sort((a, b) => String(a.data).localeCompare(String(b.data)));
+  const pago = rec.reduce((s, r) => s + (+r.valor || 0), 0), saldo = pago - g.total;
+  const fim = c.jornada.auto.fim || _FIM_PADRAO, hoje = new Date().toISOString().slice(0, 10);
+  const dias = g.media > 0 ? saldo / g.media : null;
+  const ateData = dias != null ? (() => { const d = new Date(); d.setDate(d.getDate() + Math.floor(Math.max(0, dias))); return d.toISOString().slice(0, 10); })() : null;
+  const diasAteFim = Math.max(0, Math.round((new Date(fim + 'T12:00:00') - new Date(hoje + 'T12:00:00')) / 864e5) + 1);
+  const falta = Math.max(0, Math.ceil((diasAteFim * g.media - saldo) / 10) * 10);
+  const alerta = saldo <= 0 || (dias != null && dias < 5);
+  const br = d => String(d || '').split('-').reverse().slice(0, 2).join('/');
+  box.innerHTML = `<div class="anu-saldo${alerta ? ' alerta' : ''}">
+      <div class="anu-saldo-l"><span>💳 Saldo no Google</span><b>${_din(Math.max(0, saldo))}</b></div>
+      <small>${saldo <= 0 ? '⚠️ O saldo acabou: os anúncios param até ela recarregar.' : dias != null ? `Dá até ~<b>${br(ateData)}</b> (gasta uns ${_din(g.media)} por dia)` : 'Sem gasto nos últimos 7 dias.'}</small>
+      ${falta > 0 && fim >= hoje ? `<small>${alerta ? '👉 ' : ''}Pra ir até ${br(fim)}, falta colocar uns <b>${_din(falta)}</b>.</small>` : ''}
+      <small class="anu-saldo-pe">Pago ${_din(pago)} − gasto ${_din(g.total)}${g.ate ? ` (gasto até ${br(g.ate)})` : ''}</small>
+      <button class="fi-btn" data-recarga type="button">＋ Registrar recarga</button>
+      ${rec.length ? `<details class="anu-saldo-hist"><summary>Recargas (${rec.length})</summary>${rec.map(r => `<div>${br(r.data)}/${String(r.data).slice(0, 4)} · ${_din(r.valor)}</div>`).join('')}</details>` : ''}
+    </div>`;
+  box.querySelector('[data-recarga]').onclick = () => _registrarRecarga(c, () => _desenharSaldo(box, slug));
+}
+function _registrarRecarga(c, depois) {
+  const ov = document.createElement('div'); ov.className = 'modal-overlay';
+  ov.innerHTML = `<div class="modal"><div class="modal-title">💳 Recarga no Google</div>
+    <label class="input-field"><div class="input-field-label">Valor (R$)</div><input id="rc-valor" inputmode="decimal" placeholder="Ex: 300"></label>
+    <label class="input-field"><div class="input-field-label">Data do pagamento</div><input id="rc-data" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+    <div class="modal-actions"><button class="btn-secondary" data-x type="button">Cancelar</button><button class="btn-primary" data-ok type="button">Salvar</button></div></div>`;
+  document.body.appendChild(ov);
+  const fechar = trapModalBack(() => ov.remove());
+  ov.querySelector('[data-x]').onclick = () => fechar();
+  ov.querySelector('[data-ok]').onclick = async () => {
+    const valor = Number(String(ov.querySelector('#rc-valor').value).replace(/\./g, '').replace(',', '.')), data = ov.querySelector('#rc-data').value;
+    if (!(valor > 0) || !data) return showToast('Coloque o valor e a data', 'info');
+    const jornada = { ...c.jornada, auto: { ...c.jornada.auto, recargas: [...(c.jornada.auto.recargas || []), { data, valor }] } };
+    try { await (await import('./renda.js')).mudarCliente(c.id, { jornada }); c.jornada = jornada; fechar(); showToast('Recarga registrada ✓', 'success'); depois(); }
+    catch (e) { showToast('Não consegui salvar: ' + e.message, 'error'); }
+  };
 }
 
 // (10/12) 📄 Gerar relatório: abre a folha do cliente (Fontes de renda) ligada a essa agenda — tem o botão 📄 PDF

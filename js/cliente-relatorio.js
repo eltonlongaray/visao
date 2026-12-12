@@ -72,7 +72,7 @@ export async function abrirRelatorioSimples(c, { geral = false } = {}) {
   trapModalBack(() => { ov.remove(); document.body.classList.remove('mt-rel-aberto'); });
   ov.innerHTML = '<article class="mt-rel-folha rs"><div class="rs-carregando">Montando o relatório…</div></article>';
   let r;
-  try { r = await (await import('./campanha-fases.js?v=20261210e')).resultadoDados(slug, geral ? '*' : String(c.jornada.auto.origem || 'google').toLowerCase()); }
+  try { r = await (await import('./campanha-fases.js?v=20261212a')).resultadoDados(slug, geral ? '*' : String(c.jornada.auto.origem || 'google').toLowerCase()); }
   catch { ov.querySelector('.rs-carregando').textContent = 'Não consegui buscar os números agora.'; return; }
   const nome = _esc((c.nome || '').split(' ')[0]);
   const total = Math.max(r.contratado, r.recebido), inv = r.g.custo || 0;
@@ -193,7 +193,7 @@ export function abrirFichaCliente(c, { aoEditarDados, aoMudar } = {}) {
       <div class="mt-rel-compartilhar no-print"><button class="mt-rel-zap" data-zap-pdf type="button">📤 Enviar o PDF no WhatsApp</button>
         <small>Abre o compartilhar do celular com o arquivo</small></div>`;
     const _rr = ov.querySelector('#rel-resultado');   // (10/12) 🎯 o que o anúncio trouxe, grande, no começo do PDF
-    if (_rr) import('./campanha-fases.js?v=20261210e').then(async m => { _rr.innerHTML = await m.resultadoHtml(c.jornada.auto.slug, String(c.jornada.auto.origem || 'google').toLowerCase()); }).catch(() => {});
+    if (_rr) import('./campanha-fases.js?v=20261212a').then(async m => { _rr.innerHTML = await m.resultadoHtml(c.jornada.auto.slug, String(c.jornada.auto.origem || 'google').toLowerCase()); }).catch(() => {});
     ov.querySelector('[data-voltar]').onclick = () => history.back();
     // (10/12) PDF de verdade + compartilhar (igual ao relatório da mentoria); window.print não funciona no app
     const bPdf = ov.querySelector('[data-zap-pdf]'), rotPdf = bPdf.textContent;

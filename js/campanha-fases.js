@@ -63,6 +63,11 @@ function _resultadoHtml(r) {
   </div>`;
 }
 // (10/12) números do resultado (desde o início) pro relatório simples em PDF
+// (12/12) 💳 saldo do Google: gasto total desde o início + média por dia dos últimos 7 dias
+export async function gastoGoogle(slug) {
+  const [a, b] = await Promise.all([_resumo(slug, _menos(_hoje(), 364), null, 'google'), _resumo(slug, _menos(_hoje(), 7), _menos(_hoje(), 1), 'google')]);
+  return { total: a.g.custo, ate: a.g.ate, media: b.g.custo / 7 };
+}
 export async function resultadoDados(slug, origem = 'google') { return _resumo(slug, _menos(_hoje(), 364), null, origem); }
 // (10/12) o mesmo Resultado pra ir no relatório em PDF (desde o início da campanha)
 export async function resultadoHtml(slug, origem = 'google') {
