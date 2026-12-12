@@ -10038,6 +10038,10 @@ textarea.mt-msg-txt:focus { outline: 2px solid #25d366; }
 .rx-equiv { font-size: 12.5px; color: var(--muted); }
 .rx-x { flex: none; background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 9px; width: 38px; height: 38px; font-size: 14px; cursor: pointer; }
 .rx-mais { align-self: flex-start; background: none; border: 1px dashed var(--border); color: var(--accent-2); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.rx-obj-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rx-obj-chip { background: rgba(245,158,11,.1); border: 1px solid rgba(245,158,11,.45); color: var(--text); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.rx-obj-chip:active { background: rgba(245,158,11,.25); }
+.rx-obj-calc b { color: #f59e0b; }
 /* Raio-X: onde ela está × ideal de 20% (quem define é o app) */
 .rx-ideal { border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .rx-ideal-tit { font-size: 13.5px; line-height: 1.45; }
