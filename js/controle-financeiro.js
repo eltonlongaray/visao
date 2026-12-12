@@ -576,7 +576,7 @@ function _linha(i, cheio) {
       <div class="mp-item-linha">
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}</div>
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}</div>
-        ${ok && !t && i.tipo === 'entrada' && !_todas()[i.id]?.venda ? `<button class="cf-enviar" data-cf-enviar="${_esc(i.id)}" type="button" aria-label="Mandar pra um negócio">${SVG_ENVIAR}</button>` : ''}
+        ${ok && !t && i.tipo === 'entrada' && (!_todas()[i.id]?.venda || _todas()[i.id]?.venda === 'sem-produto') ? `<button class="cf-enviar" data-cf-enviar="${_esc(i.id)}" type="button" aria-label="Mandar pra um negócio">${SVG_ENVIAR}</button>` : ''}
       </div>
       ${saldo ? `<small class="cf-saldo-mov">💰 ${saldo}</small>` : ''}
       ${mexer && i.tipo === 'transferencia' ? _marcaSelect(i) : ''}
