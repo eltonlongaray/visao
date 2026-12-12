@@ -45,7 +45,10 @@ export function lerRegistro(texto) {
 
   // Descrição: o que vem depois do valor ("no perfume", "de luz") ou entre o verbo e o valor ("comprei um perfume por 22")
   let desc = '';
-  const corte = /\s+(?:pro|pra|para|do|da|no|na)\s+(?:meu\s+|minha\s+)?(?:negocio|empresa|loja)\b.*|\s*,?\s+(?:como|com|de|do)?\s*(?:reinvest|aport|dinheiro|meu bolso|do meu).*|\s*,.*$/;
+  // (12/12, Élton) "ganhei 120 na uber, recebo segunda": ganho a receber, o dinheiro cai depois
+  const DIAS = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6 };
+  const rec = tipo === 'ganho' && t.match(/\b(?:recebo|vou receber|a receber|cai|vai cair|caem|pagam|paga)\b(?:\s+\w+){0,3}?\s+(?:n[ao]\s+|na\s+|no\s+)?(segunda|terca|quarta|quinta|sexta|sabado|domingo|amanha)(?:-feira)?\b/);
+  const corte = /\s+(?:pro|pra|para|do|da|no|na)\s+(?:meu\s+|minha\s+)?(?:negocio|empresa|loja)\b.*|\s*,?\s+(?:como|com|de|do)?\s*(?:reinvest|aport|dinheiro|meu bolso|do meu).*|\s+(?:e\s+)?(?:recebo|vou receber|a receber|cai|vai cair)\b.*|\s*,.*$/;
   const tiraCorte = s => s.replace(corte, '').replace(/^(?:um|uma|o|a|os|as|no|na|nos|nas|em|de|do|da|com)\s+/, '').trim();
   const depois = t.match(/(?:r\$\s*)?\d+(?:[.,]\d{1,2})?\s*(?:reais|real|conto|contos|pila|pilas)?\s+(?:no|na|nos|nas|em|de|do|da|com)\s+(.+)$/);
   if (depois) desc = tiraCorte(depois[1]);
@@ -67,6 +70,12 @@ export function lerRegistro(texto) {
   if (tipo === 'gasto' && negocio) {
     r.natureza = 'negocio';
     if (reinv) r.tipo_neg = 'conta_negocio'; else if (aporte) r.tipo_neg = 'negocio';
+  }
+  if (rec) {
+    const d = new Date(); d.setHours(12, 0, 0, 0);
+    if (rec[1] === 'amanha') d.setDate(d.getDate() + 1);
+    else d.setDate(d.getDate() + (((DIAS[rec[1]] - d.getDay() + 7) % 7) || 7));
+    r.recebe_em = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   if (tipo === 'gasto') r.negocioTexto = orig;   // o Controle acha o negócio pelo nome
   return r;
