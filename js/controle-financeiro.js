@@ -57,7 +57,8 @@ const NOVA = '__nova', NOVO_COFRE = '__novo_cofre';
 const CONTA_MP = 'Mercado Pago';
 
 let _ov = null, _aba = 'transacoes', _filtro = 'todas', _p = null, _conectado = false;
-let _cacheMp = {}, _cacheMan = {};          // AAAA-MM → movimentos (não busca o mesmo mês de novo)
+let _cacheMp = {}, _cacheMan = {}, _saidasMp = null;   // _saidasMp: Pix enviados do MP (relatório), uma vez por abertura
+          // AAAA-MM → movimentos (não busca o mesmo mês de novo)
 let _marcas = {}, _regras = {}, _saldos = {}, _rx = {}, _rendas = [], _negocios = [], _usadas = { contas: [], cofres: [] };
 let _virt = {};                              // marcas das transações da mão (categoria, renda, negócio)
 let _j = null;                               // { itens, mesItens, mesRef, todos, cortado, erros }
@@ -87,7 +88,7 @@ export async function abrirControle({ aba } = {}) {
   </div></div>`;
   document.body.appendChild(_ov);
   // (11/12, Élton) puxar pra baixo busca de novo no Mercado Pago e nas transações
-  const recarregar = async () => { _cacheMp = {}; _cacheMan = {}; await _carregarBase(); await _carregarPeriodo(); };
+  const recarregar = async () => { _cacheMp = {}; _cacheMan = {}; _saidasMp = null; await _carregarBase(); await _carregarPeriodo(); };
   const soltar = aoPuxar(recarregar);
   const mudou = () => { if (_ov) recarregar().catch(() => {}); };   // uma venda da loja marcou um Pix
   window.addEventListener('falcon:fin-mudou', mudou);
@@ -100,7 +101,7 @@ export async function abrirControle({ aba } = {}) {
   sc.addEventListener('change', _mudou);
   sc.addEventListener('input', _digitou);
   sc.addEventListener('submit', _salvar);
-  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _mexidos = new Set(); _j = null; _saldoAberto = '';
+  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _mexidos = new Set(); _j = null; _saldoAberto = '';
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
   await _carregarBase();
@@ -206,18 +207,21 @@ async function _carregarPeriodo() {
   // (11/12) O gráfico mostra 2 períodos antes e 2 depois: busca os meses deles também
   const doGrafico = _periodosGrafico(_p).flatMap(mesesDo);
   const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes), ...doGrafico])].filter(m => m <= hojeMes).sort();
-  const [mpResp, manRows] = await Promise.all([
+  if (_conectado && !_saidasMp) _saidasMp = MP.lerSaidas().catch(() => ({ saidas: [] }));
+  const [mpResp, manRows, saidasResp] = await Promise.all([
     _conectado ? Promise.all(meses.map(async m => _cacheMp[m] ||= await MP.lerRecebimentos(m)))
       .catch(e => { erros.push(`Mercado Pago: ${e.message}`); return []; }) : [],
     Promise.all(meses.map(async m => _cacheMan[m] ||= await lerTransacoes(`${m}-01`, _fimMes(m))))
       .then(r => r.flat()).catch(e => { erros.push(e.message); return []; }),
+    _conectado ? _saidasMp : null,
   ]);
   if (pedido !== _p || !_ov) return;   // trocou de período no meio
   if (mpResp.some(j => j.connected === false)) { _conectado = false; _cacheMp = {}; }
   _virt = {};
   const man = manRows.map(t => { const { item, marca } = paraMovimento(t); _virt[item.id] = marca; return item; });
   const vistosT = new Set();
-  const todos = [...(_conectado ? mpResp.flatMap(j => j.itens || []) : []), ...man].filter(i => !vistosT.has(i.id) && vistosT.add(i.id));
+  const saidas = _conectado ? _casarSaidas(saidasResp?.saidas || [], man) : [];
+  const todos = [...(_conectado ? mpResp.flatMap(j => j.itens || []) : []), ...saidas, ...man].filter(i => !vistosT.has(i.id) && vistosT.add(i.id));
   const m = _todas();
   const itens = todos.filter(i => { const d = dataEfetiva(i, m); return d >= _p.ini && d <= _p.fim; });
   const mesItens = _p.tipo === 'semana' ? todos.filter(i => dataEfetiva(i, m).slice(0, 7) === mesRef) : null;
@@ -228,6 +232,23 @@ async function _carregarPeriodo() {
   if (_aba === 'raiox') _pintarRaioX();
   _avisarLimites();
   _guardarDoNegocio(itens.filter(i => !i.manual));
+}
+
+// (12/12) Pix enviado do MP (vem do relatório, umas horas depois). Se já tem um lançado na mão saindo do
+// Mercado Pago com o mesmo valor (até 1 dia de diferença), fica o da mão (já classificado) e ele passa a mexer
+// no saldo do MP no lugar do automático. Senão entra como gasto do MP pra classificar na setinha.
+function _casarSaidas(saidas, man) {
+  const livres = man.filter(i => i.manual && i.manual.conta === CONTA_MP && (i.manual.tipo === 'gasto' || i.manual.tipo === 'transf'));
+  const usados = new Set(), out = [];
+  for (const s of saidas) {
+    const dia = String(s.data).slice(0, 10), t = Date.parse(dia + 'T12:00:00');
+    const par = livres.find(i => !usados.has(i.id) && Math.abs(Number(i.manual.valor) - s.valor) < 0.005
+      && Math.abs(Date.parse(i.manual.data + 'T12:00:00') - t) <= 864e5);
+    if (par) { usados.add(par.id); par.casouSaida = true; continue; }
+    out.push({ id: s.id, data: s.data, status: 'approved', valor: s.valor, liquido: s.valor, metodo: 'pix', operacao: 'payout',
+      tipo: 'gasto', descricao: 'Pix enviado', quem: '', recebido: false });
+  }
+  return out;
 }
 
 // Item do negócio marcado pela REGRA ainda não tem valor/data guardados: guarda, pra tela do negócio somar
@@ -294,7 +315,7 @@ function _efeitos(i) {
     return [];
   }
   // Na mão: o lado do Mercado Pago já vem sozinho quando está conectado (não conta duas vezes)
-  const conta = c => c && !(c === CONTA_MP && _conectado) && !c.startsWith('negocio:') && c !== 'invest';
+  const conta = c => c && !(c === CONTA_MP && _conectado && !i.casouSaida) && !c.startsWith('negocio:') && c !== 'invest';
   const out = [];
   if (t.tipo === 'gasto' && conta(t.conta)) out.push([t.conta, -v]);
   if (t.tipo === 'ganho' && conta(t.conta) && !_aReceber(t)) out.push([t.conta, v]);   // a receber: só no dia que cai

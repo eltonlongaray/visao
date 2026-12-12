@@ -59,6 +59,17 @@ export async function lerRecebimentos(mes) {
   return await _chamar('recebimentos', { mes });
 }
 
+// (12/12) Pix enviado pra outro banco: vem do relatório de liberações do MP (atrasa umas horas).
+// Pede relatório novo no máximo de 2 em 2 horas.
+export async function lerSaidas() {
+  const K = 'falcon_mp_rel_pedido';
+  let pedir = true;
+  try { pedir = Date.now() - Number(localStorage.getItem(K) || 0) > 2 * 3600e3; } catch (_) {}
+  const j = await _chamar('saidas', { pedir });
+  if (j.pedido) try { localStorage.setItem(K, String(Date.now())); } catch (_) {}
+  return j;
+}
+
 // Cofrinho de CONTA (ex.: "Internet Casa - Dia 10"): guardar e usar pra pagar é o normal.
 // Reserva/objetivo: o saldo do período (guardou − resgatou) importa.
 export const ehCofreDeConta = nome => /\bdia\s*\d/i.test(String(nome || ''));
