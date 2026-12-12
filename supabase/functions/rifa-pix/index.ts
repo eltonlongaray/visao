@@ -325,6 +325,50 @@ async function extratoTeste(req: Request, body: any = {}) {
   return json({ etapa: 'pronto', periodo: [pronto.begin_date, pronto.end_date], colunas: cab, linhas: linhas.length - 1, por_descricao, saidas, credito_exemplo: iCr >= 0 });
 }
 
+// ── SAÍDAS (12/12): Pix enviado pra outro banco ('payout') não vem na busca de pagamentos, só no relatório
+// de liberações. O relatório é assíncrono: devolve as saídas do último relatório pronto e, com body.pedir,
+// pede um novo quando o último tem mais de 2h (o app só manda pedir de 2 em 2 horas). Só leitura.
+async function saidas(req: Request, body: any = {}) {
+  const uid = await uidDoReq(req);
+  if (!uid) return json({ error: 'Faça login primeiro' }, 401);
+  const token = await tokenDoCriador(uid);
+  if (!token) return json({ connected: false });
+  const BASE = 'https://api.mercadopago.com/v1/account/release_report';
+  const H = { Authorization: `Bearer ${token}` };
+  const lr = await fetch(`${BASE}/list`, { headers: H });
+  const lista: any = await lr.json().catch(() => null);
+  if (!lr.ok) return json({ connected: true, saidas: [], erro: String(lista?.message || lista?.error || lr.status).slice(0, 200) });
+  const arr: any[] = Array.isArray(lista) ? lista : (lista?.results || []);
+  const quando = (x: any) => new Date(x.date_created || x.last_modified || x.end_date || 0).getTime();
+  arr.sort((a, b) => quando(b) - quando(a));
+  const pronto = arr.find(x => x.file_name && !/pending|processing|error|fail/i.test(String(x.status || '')));
+  let pedido = false;
+  if (body.pedir && (!pronto || Date.now() - quando(pronto) > 2 * 3600e3)) {
+    const fim = new Date(), ini = new Date(Date.now() - 60 * 864e5);
+    const z = (d: Date) => d.toISOString().slice(0, 19) + 'Z';
+    const r = await fetch(BASE, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ begin_date: z(ini), end_date: z(fim) }) });
+    pedido = r.ok;
+  }
+  if (!pronto) return json({ connected: true, saidas: [], pedido });
+  const d = await fetch(`${BASE}/${encodeURIComponent(pronto.file_name)}`, { headers: H });
+  if (!d.ok) return json({ connected: true, saidas: [], pedido, erro: `baixar ${d.status}` });
+  const linhas = (await d.text()).split(/\r?\n/).filter(l => l.trim());
+  const sep = (linhas[0] || '').includes(';') ? ';' : ',';
+  const cab = (linhas[0] || '').split(sep).map(c => c.trim().replace(/^"|"$/g, ''));
+  const col = (n: string) => cab.indexOf(n);
+  const iD = col('DATE'), iS = col('SOURCE_ID'), iDs = col('DESCRIPTION'), iDb = col('NET_DEBIT_AMOUNT');
+  const out: any[] = [], vistos = new Set<string>();
+  for (const l of linhas.slice(1)) {
+    const c = l.split(sep).map(x => x.trim().replace(/^"|"$/g, ''));
+    const desc = String(c[iDs] || ''), deb = Number(c[iDb]) || 0;
+    if (!/^payout/i.test(desc) || deb <= 0) continue;   // reserve_for_payout é a mesma saída reservada: não conta
+    const id = 'po_' + (c[iS] || `${c[iD]}_${deb}`);
+    if (vistos.has(id)) continue; vistos.add(id);
+    out.push({ id, data: c[iD] || '', valor: deb });
+  }
+  return json({ connected: true, saidas: out, pedido, ate: pronto.end_date || '', gerado: pronto.date_created || '' });
+}
+
 async function _marcarPago(paymentId: string) {
   await sb.from('rifa_pagamentos').update({ status: 'approved', pago_em: new Date().toISOString() }).eq('payment_id', paymentId);
   await sb.from('rifa_numeros').update({ pago: true }).eq('payment_id', paymentId);
@@ -347,6 +391,7 @@ Deno.serve(async (req) => {
     if (act === 'oauth_start') return await oauthStart(req, body);
     if (act === 'recebimentos') return await recebimentos(req, body);
     if (act === 'extrato_teste') return await extratoTeste(req, body);
+    if (act === 'saidas') return await saidas(req, body);
     if (act === 'criar') return await criar(body);
     if (act === 'status') return await status(url.searchParams.get('payment_id') || body.payment_id);
     if (act === 'webhook') return await webhook(req, body);

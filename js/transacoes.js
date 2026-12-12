@@ -63,10 +63,10 @@ export async function apagarTransacao(id) {
 // Contas e cofres que a pessoa já usou (pra sugerir no "pago com", "saiu de", "entrou em")
 export async function contasUsadas() {
   const { data, error } = await supabase.from('fin_transacoes').select('conta,destino,tipo,descricao,categoria').order('created_at', { ascending: false }).limit(500);
-  if (error) return { contas: [], cofres: [], nomes: { gasto: [], ganho: [] } };
+  if (error) return { contas: [], cofres: [], nomes: { gasto: [], ganho: [], transf: [] } };
   const contas = new Set(), cofres = new Set();
   // (12/12, Élton) Nomes já usados (o mais recente primeiro, com a categoria/renda da última vez) pras sugestões
-  const nomes = { gasto: new Map(), ganho: new Map() };
+  const nomes = { gasto: new Map(), ganho: new Map(), transf: new Map() };
   for (const r of data || []) {
     for (const c of [r.conta, r.destino]) {
       if (!c) continue;
@@ -75,10 +75,11 @@ export async function contasUsadas() {
     }
     const n = String(r.descricao || '').trim(), k = n.toLowerCase();
     if (!n || /^venda:/i.test(n) || !nomes[r.tipo] || nomes[r.tipo].has(k)) continue;
-    if (r.tipo === 'gasto' && ['negocio', 'conta_negocio'].includes(r.categoria)) continue;
-    nomes[r.tipo].set(k, r.tipo === 'gasto' ? { n, cat: r.categoria || '' } : { n, renda: r.categoria || '' });
+    // (12/12) Gasto do negócio e transferência também entram (só o nome; a categoria a pessoa escolhe)
+    const doNeg = r.tipo === 'gasto' && ['negocio', 'conta_negocio'].includes(r.categoria);
+    nomes[r.tipo].set(k, r.tipo === 'gasto' ? { n, cat: doNeg ? '' : (r.categoria || '') } : r.tipo === 'ganho' ? { n, renda: r.categoria || '' } : { n });
   }
-  return { contas: [...contas], cofres: [...cofres], nomes: { gasto: [...nomes.gasto.values()].slice(0, 40), ganho: [...nomes.ganho.values()].slice(0, 40) } };
+  return { contas: [...contas], cofres: [...cofres], nomes: { gasto: [...nomes.gasto.values()].slice(0, 40), ganho: [...nomes.ganho.values()].slice(0, 40), transf: [...nomes.transf.values()].slice(0, 40) } };
 }
 
 // === BLOCO 2: VIRAR MOVIMENTO ===

@@ -57,7 +57,8 @@ const NOVA = '__nova', NOVO_COFRE = '__novo_cofre';
 const CONTA_MP = 'Mercado Pago';
 
 let _ov = null, _aba = 'transacoes', _filtro = 'todas', _p = null, _conectado = false;
-let _cacheMp = {}, _cacheMan = {};          // AAAA-MM → movimentos (não busca o mesmo mês de novo)
+let _cacheMp = {}, _cacheMan = {}, _saidasMp = null;   // _saidasMp: Pix enviados do MP (relatório), uma vez por abertura
+          // AAAA-MM → movimentos (não busca o mesmo mês de novo)
 let _marcas = {}, _regras = {}, _saldos = {}, _rx = {}, _rendas = [], _negocios = [], _usadas = { contas: [], cofres: [] };
 let _virt = {};                              // marcas das transações da mão (categoria, renda, negócio)
 let _j = null;                               // { itens, mesItens, mesRef, todos, cortado, erros }
@@ -87,7 +88,7 @@ export async function abrirControle({ aba } = {}) {
   </div></div>`;
   document.body.appendChild(_ov);
   // (11/12, Élton) puxar pra baixo busca de novo no Mercado Pago e nas transações
-  const recarregar = async () => { _cacheMp = {}; _cacheMan = {}; await _carregarBase(); await _carregarPeriodo(); };
+  const recarregar = async () => { _cacheMp = {}; _cacheMan = {}; _saidasMp = null; await _carregarBase(); await _carregarPeriodo(); };
   const soltar = aoPuxar(recarregar);
   const mudou = () => { if (_ov) recarregar().catch(() => {}); };   // uma venda da loja marcou um Pix
   window.addEventListener('falcon:fin-mudou', mudou);
@@ -100,7 +101,7 @@ export async function abrirControle({ aba } = {}) {
   sc.addEventListener('change', _mudou);
   sc.addEventListener('input', _digitou);
   sc.addEventListener('submit', _salvar);
-  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _mexidos = new Set(); _j = null; _saldoAberto = '';
+  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _mexidos = new Set(); _j = null; _saldoAberto = '';
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
   await _carregarBase();
@@ -206,18 +207,21 @@ async function _carregarPeriodo() {
   // (11/12) O gráfico mostra 2 períodos antes e 2 depois: busca os meses deles também
   const doGrafico = _periodosGrafico(_p).flatMap(mesesDo);
   const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes), ...doGrafico])].filter(m => m <= hojeMes).sort();
-  const [mpResp, manRows] = await Promise.all([
+  if (_conectado && !_saidasMp) _saidasMp = MP.lerSaidas().catch(() => ({ saidas: [] }));
+  const [mpResp, manRows, saidasResp] = await Promise.all([
     _conectado ? Promise.all(meses.map(async m => _cacheMp[m] ||= await MP.lerRecebimentos(m)))
       .catch(e => { erros.push(`Mercado Pago: ${e.message}`); return []; }) : [],
     Promise.all(meses.map(async m => _cacheMan[m] ||= await lerTransacoes(`${m}-01`, _fimMes(m))))
       .then(r => r.flat()).catch(e => { erros.push(e.message); return []; }),
+    _conectado ? _saidasMp : null,
   ]);
   if (pedido !== _p || !_ov) return;   // trocou de período no meio
   if (mpResp.some(j => j.connected === false)) { _conectado = false; _cacheMp = {}; }
   _virt = {};
   const man = manRows.map(t => { const { item, marca } = paraMovimento(t); _virt[item.id] = marca; return item; });
   const vistosT = new Set();
-  const todos = [...(_conectado ? mpResp.flatMap(j => j.itens || []) : []), ...man].filter(i => !vistosT.has(i.id) && vistosT.add(i.id));
+  const saidas = _conectado ? _casarSaidas(saidasResp?.saidas || [], man) : [];
+  const todos = [...(_conectado ? mpResp.flatMap(j => j.itens || []) : []), ...saidas, ...man].filter(i => !vistosT.has(i.id) && vistosT.add(i.id));
   const m = _todas();
   const itens = todos.filter(i => { const d = dataEfetiva(i, m); return d >= _p.ini && d <= _p.fim; });
   const mesItens = _p.tipo === 'semana' ? todos.filter(i => dataEfetiva(i, m).slice(0, 7) === mesRef) : null;
@@ -228,6 +232,23 @@ async function _carregarPeriodo() {
   if (_aba === 'raiox') _pintarRaioX();
   _avisarLimites();
   _guardarDoNegocio(itens.filter(i => !i.manual));
+}
+
+// (12/12) Pix enviado do MP (vem do relatório, umas horas depois). Se já tem um lançado na mão saindo do
+// Mercado Pago com o mesmo valor (até 1 dia de diferença), fica o da mão (já classificado) e ele passa a mexer
+// no saldo do MP no lugar do automático. Senão entra como gasto do MP pra classificar na setinha.
+function _casarSaidas(saidas, man) {
+  const livres = man.filter(i => i.manual && i.manual.conta === CONTA_MP && (i.manual.tipo === 'gasto' || i.manual.tipo === 'transf'));
+  const usados = new Set(), out = [];
+  for (const s of saidas) {
+    const dia = String(s.data).slice(0, 10), t = Date.parse(dia + 'T12:00:00');
+    const par = livres.find(i => !usados.has(i.id) && Math.abs(Number(i.manual.valor) - s.valor) < 0.005
+      && Math.abs(Date.parse(i.manual.data + 'T12:00:00') - t) <= 864e5);
+    if (par) { usados.add(par.id); par.casouSaida = true; continue; }
+    out.push({ id: s.id, data: s.data, status: 'approved', valor: s.valor, liquido: s.valor, metodo: 'pix', operacao: 'payout',
+      tipo: 'gasto', descricao: 'Pix enviado', quem: '', recebido: false });
+  }
+  return out;
 }
 
 // Item do negócio marcado pela REGRA ainda não tem valor/data guardados: guarda, pra tela do negócio somar
@@ -294,7 +315,7 @@ function _efeitos(i) {
     return [];
   }
   // Na mão: o lado do Mercado Pago já vem sozinho quando está conectado (não conta duas vezes)
-  const conta = c => c && !(c === CONTA_MP && _conectado) && !c.startsWith('negocio:') && c !== 'invest';
+  const conta = c => c && !(c === CONTA_MP && _conectado && !i.casouSaida) && !c.startsWith('negocio:') && c !== 'invest';
   const out = [];
   if (t.tipo === 'gasto' && conta(t.conta)) out.push([t.conta, -v]);
   if (t.tipo === 'ganho' && conta(t.conta) && !_aReceber(t)) out.push([t.conta, v]);   // a receber: só no dia que cai
@@ -655,7 +676,7 @@ function _graficoHtml() {
   const at = fatias[2], saldo = at.g - at.p;
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
   return `<div class="mp-res cf-graf">
-      ${_dobraTopo('graf', 'Ganhos e gastos', `<b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`)}
+      ${_dobraTopo('graf', 'Ganhos e gastos', `<span class="cf-graf-sobra"><small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b></span>`)}
       <div class="cf-dobra-corpo" ${_dobraAberta('graf') ? '' : 'hidden'}>
       <div class="cf-graf-barras">${fatias.map(f => `<button class="cf-graf-col${f.atual ? ' cf-graf-atual' : ''}" type="button" ${f.futuro ? 'disabled' : `data-cf-ir="${f.per.ini}"`} aria-label="${_esc(f.rot)} ${_esc(f.sub)}: ganhos ${brl(f.g)}, gastos ${brl(f.p)}">
           <span class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></span>
@@ -853,12 +874,17 @@ function _contaChips(nome, sel) {
 function _ondeChips(nome, sel, lado) {
   const cofres = _cofres(); if (sel?.startsWith('cofre:') && !cofres.includes(sel.slice(6))) cofres.push(sel.slice(6));
   const l = _contas(); if (sel && !sel.includes(':') && sel !== 'invest' && !l.includes(sel)) l.push(sel);
-  return _chips(nome, [
+  // (12/12, Élton) Era uma parede de botões: agora é um campo que abre a lista ao tocar
+  const ops = [
     [null, 'Contas'], ...l.map(c => [c, c]), [NOVA, '＋ Outra conta'],
     [null, 'Cofres'], ...cofres.map(c => ['cofre:' + c, '🐷 ' + c]), [NOVO_COFRE, '＋ Outro cofre'],
     ...(_negocios.length ? [[null, lado === 'para' ? 'Aporte no negócio' : 'O negócio te devolveu'], ..._negocios.map(n => ['negocio:' + n.id, n.nome])] : []),
     ...(lado === 'para' ? [[null, 'Mercado financeiro'], ['invest', '📈 Investimento']] : []),
-  ], sel) + `<input class="rx-nome" name="${nome}_nova" maxlength="60" hidden>`;
+  ];
+  const atual = ops.find(([v]) => v !== null && v === sel)?.[1] || '';
+  return `<div class="cf-campo-lista"><button class="cf-campo${atual ? '' : ' cf-campo-vazio'}" data-cf-campo type="button"><span>${_esc(atual || 'Toque pra escolher')}</span><i aria-hidden="true">▾</i></button>
+    ${_chips(nome, ops, sel, 'cf-lista').replace('class="cf-chips cf-lista"', 'class="cf-chips cf-lista" hidden')}</div>
+    <input class="rx-nome" name="${nome}_nova" maxlength="60" hidden>`;
 }
 // Sugestões de nome (Raio-X + as mais comuns): (11/12, Élton) aparecem como opções do campo
 // "Nome da transação" quando a pessoa toca nele, e filtram enquanto digita. Cada uma já vem com a
@@ -875,7 +901,8 @@ function _sugestoes(tipo) {
     ...(_rx.variaveis || []).filter(nome).map(x => ({ n: nome(x).replace(/\s*\(.*\)$/, ''), cat: 'variavel', v: 0 })),
     ...COMUNS_GASTO.map(([n, cat]) => ({ n, cat, v: 0 })),
   ];
-  else if (tipo === 'ganho') lista = [...usados.filter(x => x.renda), ...(_rx.rendas || []).filter(nome).map(x => ({ n: nome(x), renda: _rendas.find(r => r.replace(/^\S+\s/, '').toLowerCase() === nome(x).toLowerCase()) || `💵 ${nome(x)}`, v: 0 }))];
+  else if (tipo === 'transf') lista = usados;
+  else if (tipo === 'ganho') lista = [...usados, ...(_rx.rendas || []).filter(nome).map(x => ({ n: nome(x), renda: _rendas.find(r => r.replace(/^\S+\s/, '').toLowerCase() === nome(x).toLowerCase()) || `💵 ${nome(x)}`, v: 0 }))];
   const vistos = new Set();
   return lista.filter(a => { const k = a.n.toLowerCase(); return !vistos.has(k) && vistos.add(k); });
 }
@@ -894,7 +921,10 @@ function _mostrarNomes(f, abrir) {
   const q = _semAcento(f.descricao.value);
   let algum = false;
   box.querySelectorAll('[data-cf-atalho]').forEach(b => { const ok = !q || _semAcento(b.querySelector('span').textContent).includes(q); b.hidden = !ok; algum ||= ok; });
-  box.hidden = !abrir || nat === 'negocio' || !algum;
+  // No negócio só aparecem os nomes sem categoria pessoal (os que já foram do negócio)
+  if (nat === 'negocio') box.querySelectorAll('[data-cf-atalho]').forEach(b => { if (JSON.parse(b.dataset.cfAtalho).cat) b.hidden = true; });
+  algum = [...box.querySelectorAll('[data-cf-atalho]')].some(b => !b.hidden);
+  box.hidden = !abrir || !algum;
 }
 
 function _formHtml(tipo, t = null) {
@@ -966,6 +996,12 @@ function _escolher(box, v, mexeu = true) {
   box.querySelectorAll('[data-cf-chip]').forEach(b => b.classList.toggle('active', b.dataset.cfChip === v));
   if (mexeu) box.dataset.mexeu = '1';
   if (nome === 'conta') _repeteMp(f);
+  const campo = box.closest('.cf-campo-lista')?.querySelector('[data-cf-campo]');
+  if (campo) {
+    const ch = box.querySelector(`[data-cf-chip="${CSS.escape(v)}"]`);
+    if (ch) { campo.querySelector('span').textContent = ch.textContent; campo.classList.remove('cf-campo-vazio'); }
+    if (mexeu) { box.hidden = true; campo.classList.remove('aberto'); }
+  }
   const txt = f?.querySelector(`[name="${nome}_nova"]`);
   if (txt) {
     const abre = v === NOVA || v === NOVO_COFRE;
@@ -1130,6 +1166,14 @@ async function _clique(e) {
   }
   // Tocou fora do nome: fecha as opções
   if (_pop && !e.target.closest('.cf-nome-box')) _mostrarNomes(_pop.querySelector('.cf-form'), false);
+  const cp = e.target.closest('[data-cf-campo]');
+  if (cp) {
+    const l = cp.nextElementSibling, abrir = l.hidden;
+    _pop?.querySelectorAll('.cf-lista').forEach(x => { x.hidden = true; x.previousElementSibling?.classList.remove('aberto'); });
+    l.hidden = !abrir; cp.classList.toggle('aberto', abrir);
+    if (abrir) setTimeout(() => l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30);
+    return;
+  }
   const ch = e.target.closest('[data-cf-chip]');
   if (ch) { _escolher(ch.closest('[data-cf-chips]'), ch.dataset.cfChip); return; }
   const mo = e.target.closest('[data-cf-modal]');
@@ -1321,6 +1365,14 @@ async function _salvar(e) {
     if (tipo !== 'transf' && t.conta) localStorage.setItem('falcon_cf_conta_' + tipo, t.conta);
     const novo = !t.id;
     _fecharForm(true); _cacheMan = {};
+    // (12/12) O nome entra na hora no histórico (não espera a busca no banco)
+    if (t.descricao && !/^venda:/i.test(t.descricao)) {
+      const ns = { ...(_usadas.nomes || {}) }, k = t.descricao.trim().toLowerCase();
+      const doNeg = tipo === 'gasto' && MP.DO_NEGOCIO.includes(t.categoria);
+      const novoN = tipo === 'gasto' ? { n: t.descricao.trim(), cat: doNeg ? '' : (t.categoria || '') } : tipo === 'ganho' ? { n: t.descricao.trim(), renda: t.categoria || '' } : { n: t.descricao.trim() };
+      ns[tipo] = [novoN, ...(ns[tipo] || []).filter(x => x.n.toLowerCase() !== k)];
+      _usadas = { ..._usadas, nomes: ns };
+    }
     contasUsadas().then(u => { _usadas = u; }).catch(() => {});
     _recarregarNegocio();
     if (tipo === 'ganho' && t.categoria && !_rendas.includes(t.categoria)) _rendas = [..._rendas, t.categoria];
