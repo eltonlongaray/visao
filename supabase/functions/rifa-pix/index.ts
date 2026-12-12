@@ -278,6 +278,53 @@ async function recebimentos(req: Request, body: any = {}) {
   return json({ connected: true, dias, mes, total: data?.paging?.total ?? itens.length, por_operacao, itens });
 }
 
+// ── EXTRATO (TESTE, 12/12): o relatório de liberações do MP traz as SAÍDAS (Pix pra outro banco = 'payout').
+// Ele é assíncrono: 1ª chamada pede o relatório; as próximas dizem se ainda está gerando ou devolvem o resumo.
+// Só leitura. Nunca devolve token, e-mail nem número de conta.
+async function extratoTeste(req: Request, body: any = {}) {
+  const uid = await uidDoReq(req);
+  if (!uid) return json({ error: 'Faça login primeiro' }, 401);
+  const token = await tokenDoCriador(uid);
+  if (!token) return json({ connected: false });
+  const BASE = 'https://api.mercadopago.com/v1/account/release_report';
+  const H = { Authorization: `Bearer ${token}` };
+  const lr = await fetch(`${BASE}/list`, { headers: H });
+  const lista: any = await lr.json().catch(() => null);
+  if (!lr.ok) return json({ etapa: 'lista', status: lr.status, erro: String(lista?.message || lista?.error || '').slice(0, 200) });
+  const arr: any[] = Array.isArray(lista) ? lista : (lista?.results || []);
+  const quando = (x: any) => new Date(x.date_created || x.last_modified || x.end_date || 0).getTime();
+  arr.sort((a, b) => quando(b) - quando(a));
+  const chaves = arr[0] ? Object.keys(arr[0]) : [];
+  const gerando = arr.find(x => /pending|processing|in_progress/i.test(String(x.status || '')) && Date.now() - quando(x) < 30 * 60e3);
+  if (gerando && !body.novo) return json({ etapa: 'gerando', status_mp: gerando.status, chaves });
+  const pronto = arr.find(x => x.file_name && !/pending|processing|error|fail/i.test(String(x.status || '')));
+  if (!pronto || body.novo) {
+    const fim = new Date(), ini = new Date(Date.now() - 30 * 864e5);
+    const z = (d: Date) => d.toISOString().slice(0, 19) + 'Z';
+    const r = await fetch(BASE, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ begin_date: z(ini), end_date: z(fim) }) });
+    const t = await r.text();
+    return json({ etapa: 'pedido', status: r.status, resposta: t.slice(0, 300), chaves, qtd_lista: arr.length });
+  }
+  const d = await fetch(`${BASE}/${encodeURIComponent(pronto.file_name)}`, { headers: H });
+  if (!d.ok) return json({ etapa: 'baixar', status: d.status, erro: (await d.text()).slice(0, 200), chaves });
+  const linhas = (await d.text()).split(/\r?\n/).filter(l => l.trim());
+  const sep = (linhas[0] || '').includes(';') ? ';' : ',';
+  const cab = (linhas[0] || '').split(sep).map(c => c.trim().replace(/^"|"$/g, ''));
+  const col = (n: string) => cab.indexOf(n);
+  const iD = col('DATE'), iT = col('RECORD_TYPE'), iDs = col('DESCRIPTION'), iDb = col('NET_DEBIT_AMOUNT'), iCr = col('NET_CREDIT_AMOUNT'), iTg = col('OPERATION_TAGS');
+  const por_descricao: Record<string, number> = {};
+  const saidas: any[] = [];
+  for (const l of linhas.slice(1)) {
+    const c = l.split(sep).map(x => x.trim().replace(/^"|"$/g, ''));
+    const desc = `${c[iT] || ''}/${c[iDs] || ''}`;
+    por_descricao[desc] = (por_descricao[desc] || 0) + 1;
+    const deb = Number(c[iDb]) || 0;
+    if (deb > 0 && c[iT] !== 'available_balance' && saidas.length < 60)
+      saidas.push({ data: c[iD] || '', tipo: (c[iDs] || '').replace(/_\d+$/, ''), valor: deb, tags: iTg >= 0 ? (c[iTg] || '').slice(0, 40) : '' });
+  }
+  return json({ etapa: 'pronto', periodo: [pronto.begin_date, pronto.end_date], colunas: cab, linhas: linhas.length - 1, por_descricao, saidas, credito_exemplo: iCr >= 0 });
+}
+
 async function _marcarPago(paymentId: string) {
   await sb.from('rifa_pagamentos').update({ status: 'approved', pago_em: new Date().toISOString() }).eq('payment_id', paymentId);
   await sb.from('rifa_numeros').update({ pago: true }).eq('payment_id', paymentId);
@@ -299,6 +346,7 @@ Deno.serve(async (req) => {
   try {
     if (act === 'oauth_start') return await oauthStart(req, body);
     if (act === 'recebimentos') return await recebimentos(req, body);
+    if (act === 'extrato_teste') return await extratoTeste(req, body);
     if (act === 'criar') return await criar(body);
     if (act === 'status') return await status(url.searchParams.get('payment_id') || body.payment_id);
     if (act === 'webhook') return await webhook(req, body);

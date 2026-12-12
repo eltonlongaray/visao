@@ -259,6 +259,14 @@ export async function renderHome(app) {
     }
   } catch {}
 
+  // (12/12, Élton) Teste do extrato do Mercado Pago: abrir o app com ?teste=extrato
+  try {
+    if (new URLSearchParams(location.search).get('teste') === 'extrato') {
+      history.replaceState(null, '', location.pathname + location.hash);
+      setTimeout(async () => (await import('../mp-conexao.js')).testeExtrato(), 600);
+    }
+  } catch {}
+
   // (05/12, Élton) Retorno do Google Ads / Meta Ads (página anuncios.html) → reabre 📣 Anúncios
   try {
     const anu = new URLSearchParams(location.search).get('anuncios');

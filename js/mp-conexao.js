@@ -163,3 +163,31 @@ export function resumoMovimentos(itens = [], marcas = {}, regras = {}) {
 export async function abrirMercadoPago() {
   return (await import('./controle-financeiro.js')).abrirControle();
 }
+
+// === TESTE DO EXTRATO (12/12, Élton) — abrir o app com ?teste=extrato ===
+// Vê se o relatório de liberações do Mercado Pago traz as saídas (Pix pra outro banco). Só leitura.
+export async function testeExtrato() {
+  const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay';
+  ov.innerHTML = '<div class="modal rd-modal"><div class="modal-title">🧪 Teste das saídas do Mercado Pago</div><div class="tx-corpo fi-secao-sub">Perguntando ao Mercado Pago…</div><div class="modal-actions"><button class="btn-secondary" data-x type="button">Fechar</button><button class="btn-primary" data-de-novo type="button">Ver de novo</button></div></div>';
+  document.body.appendChild(ov);
+  const fechar = trapModalBack(() => ov.remove());
+  const corpo = ov.querySelector('.tx-corpo');
+  const rodar = async () => {
+    corpo.textContent = 'Perguntando ao Mercado Pago…';
+    try {
+      const j = await _chamar('extrato_teste');
+      const extra = `<div style="opacity:.6;font-size:.75rem;margin-top:10px;word-break:break-word">${e(JSON.stringify({ ...j, saidas: undefined, colunas: undefined }))}</div>`;
+      if (j.connected === false) corpo.innerHTML = 'O Mercado Pago não está conectado.';
+      else if (j.etapa === 'pedido') corpo.innerHTML = (j.status >= 200 && j.status < 300 ? '✅ Pedi o relatório ao Mercado Pago. Espera uns 2 minutos e toca em <b>Ver de novo</b>.' : '⚠️ O Mercado Pago não aceitou o pedido do relatório.') + extra;
+      else if (j.etapa === 'gerando') corpo.innerHTML = '⏳ O Mercado Pago ainda está gerando o relatório. Espera mais um pouco e toca em <b>Ver de novo</b>.' + extra;
+      else if (j.etapa === 'pronto') corpo.innerHTML = `✅ Relatório chegou (${j.linhas} linhas). Saídas encontradas: <b>${(j.saidas || []).length}</b>
+        <div style="margin-top:8px">${(j.saidas || []).map(s => `<div>${e(String(s.data).slice(8, 10) + '/' + String(s.data).slice(5, 7))} · ${e(s.tipo || '?')}${s.tags ? ' · ' + e(s.tags) : ''} · <b>R$ ${Number(s.valor).toFixed(2).replace('.', ',')}</b></div>`).join('') || 'Nenhuma saída no relatório.'}</div>` + extra;
+      else corpo.innerHTML = `⚠️ Deu erro na etapa "${e(j.etapa || '?')}".` + extra;
+    } catch (er) { corpo.textContent = `⚠️ ${er.message}`; }
+  };
+  ov.querySelector('[data-x]').onclick = () => fechar();
+  ov.querySelector('[data-de-novo]').onclick = rodar;
+  rodar();
+}
