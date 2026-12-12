@@ -501,7 +501,8 @@ function _porDia(itens) {
   for (const i of itens) { const d = dataEfetiva(i, m); if (!dias.has(d)) dias.set(d, []); dias.get(d).push(i); }
   return [...dias].map(([d, l]) => {
     const [y, mo, dd] = d.split('-').map(Number), dt = new Date(y, mo - 1, dd);
-    return `<div class="cf-dia">${DIAS[dt.getDay()]}, ${dd} de ${MESES[mo - 1]}</div><div class="cf-lista">${l.map(i => _linha(i, _filtro !== 'todas')).join('')}</div>`;
+    // (12/12, Élton) Cada dia num bloco só; o nome do dia fica preso no topo enquanto rola e troca no dia seguinte
+    return `<section class="cf-dia-bloco"><div class="cf-dia">${DIAS[dt.getDay()]}, ${dd} de ${MESES[mo - 1]}</div><div class="cf-lista">${l.map(i => _linha(i, _filtro !== 'todas')).join('')}</div></section>`;
   }).join('');
 }
 

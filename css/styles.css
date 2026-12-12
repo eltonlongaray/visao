@@ -10357,3 +10357,10 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-setas-mini svg { width: 18px; height: 18px; }
 #cf-ov .cf-dobra-corpo { margin-top: 12px; }
 #cf-ov #cf-per { margin-bottom: 14px; }
+
+/* (12/12, Élton) Transações de cada dia num bloco, com o dia preso no topo ao rolar */
+#cf-ov .cf-dia-bloco { background: var(--card); border: 1px solid var(--border); border-radius: 14px; margin: 14px 0; }
+#cf-ov .cf-dia-bloco .cf-dia { position: sticky; top: -16px; z-index: 3; margin: 0; padding: 14px 14px 10px; background: var(--card); border-radius: 14px 14px 0 0; color: var(--text); font-size: 15px; }
+#cf-ov .cf-dia-bloco .cf-lista { gap: 0; padding: 0 2px 4px; }
+#cf-ov .cf-dia-bloco .mp-item { background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+#cf-ov .cf-dia-bloco .mp-item.cf-item-pend { border-left: 4px solid #f59e0b; border-radius: 0 0 0 4px; }
