@@ -661,7 +661,7 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
       const meses = [...new Set([data.slice(0, 7), hoje.slice(0, 7)])];
       const [movs, dados] = await Promise.all([Promise.all(meses.map(m => MP.lerRecebimentos(m))), MP.lerDadosFin()]);
       const dia = d => new Date(d).getTime() / 864e5, alvo = dia(data + 'T12:00:00');
-      pixes = movs.flatMap(j => j.itens || []).filter(i => i.tipo === 'entrada' && i.status === 'approved' && !dados.marcas[i.id]?.fonte && Math.abs(dia(i.data) - alvo) <= 3)
+      pixes = movs.flatMap(j => j.itens || []).filter(i => i.tipo === 'entrada' && i.status === 'approved' && !dados.marcas[i.id]?.venda && (!dados.marcas[i.id]?.fonte || i.id === pre?.pix) && Math.abs(dia(i.data) - alvo) <= 3)
         .sort((a, b) => (Math.abs(a.valor - (valor || 0)) - Math.abs(b.valor - (valor || 0))) || (Math.abs(dia(a.data) - alvo) - Math.abs(dia(b.data) - alvo))).slice(0, 6);
     } catch { pixes = []; }
     if (pix && !pixes.some(i => i.id === pix)) pix = '';
