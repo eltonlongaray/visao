@@ -5,7 +5,9 @@
 // ─── ÍNDICE ──────────────────────────────────────────────────
 // BLOCO 1: CONTAS (quanto ganha, quanto gasta, o que sobra e o que fazer)
 // BLOCO 2: BANCO (tabela fin_raiox, uma linha por pessoa)
-// BLOCO 3: TELA (resultado no topo + renda, contas fixas, variáveis e dívidas)
+// BLOCO 3: TELA (resultado no topo + renda, contas fixas, variáveis, dívidas, investimentos e objetivos)
+// 12/12: + 📈 Investimentos (valor por mês: sai da sobra mas o dinheiro continua dela, não é gasto)
+//        + 🎯 Objetivos (modelos prontos; valor total e prazo opcionais; o Falcon calcula quanto guardar por mês)
 // ─────────────────────────────────────────────────────────────
 // Ideia do Élton (da planilha dele): antes de tudo, botar TODOS os gastos e dívidas do mês
 // pra saber de cara se gasta mais do que ganha, se está empatada ou se sobra, e quanto
@@ -65,9 +67,23 @@ export function resumo(d = {}) {
   const salario = rendas.filter(r => r.tipo === 'salario').reduce((t, r) => t + rendaMensal(r), 0);
   const recebeSemana = rendas.some(r => r.por === 'dia' || r.por === 'semana');
   const recebeQuinzena = rendas.some(r => r.por === 'quinzena');
-  return { renda, fixos, variaveis, dividasMes, dividaTotal, gastos, saldo, status, meta, faltaMeta, guardarMes, pctSobra, ticket, clientesSemana,
+  // Investimento não é gasto (o dinheiro continua dela), mas sai da sobra todo mês
+  const investimentos = (d.investimentos || []).reduce((t, x) => t + valor(x.valor), 0);
+  const objetivosMes = (d.objetivos || []).reduce((t, o) => t + guardarPorMes(o), 0);
+  const livre = saldo - investimentos - objetivosMes;
+  return { investimentos, objetivosMes, livre, renda, fixos, variaveis, dividasMes, dividaTotal, gastos, saldo, status, meta, faltaMeta, guardarMes, pctSobra, ticket, clientesSemana,
     autonoma, salario, recebeSemana, recebeQuinzena, reserva6: gastos * 6, reserva12: gastos * 12 };
 }
+
+// Objetivo: com valor total e prazo (meses), quanto guardar por mês
+export function guardarPorMes(o) {
+  const t = valor(o.total), m = Number(o.meses) || 0;
+  return t > 0 && m > 0 ? t / m : 0;
+}
+export const MODELOS_OBJ = [
+  ['🛟', 'Reserva financeira'], ['📦', 'Mudar de casa'], ['🔑', 'Alugar uma casa'], ['🏡', 'Comprar uma casa'],
+  ['🚗', 'Comprar um carro'], ['✈️', 'Fazer uma viagem'], ['📱', 'Comprar um celular'], ['📈', 'Investir'],
+];
 
 export const META_IDEAL = 20;   // % do que ganha; quem define é o app, não a pessoa
 
@@ -112,6 +128,8 @@ const INICIAL = () => ({
   fixos: ['Aluguel', 'Luz', 'Água', 'Internet', 'Celular'].map(nome => ({ id: _id(), nome, valor: '', dia: '' })),
   variaveis: ['Mercado', 'Transporte', 'Lazer (saidinhas, passeios, shows, parques)', 'Lanches e delivery', 'Farmácia'].map(nome => ({ id: _id(), nome, valor: '' })),
   dividas: [],
+  investimentos: [],
+  objetivos: [],
   ticket: '',
 });
 
@@ -135,7 +153,7 @@ export async function abrirRaioX({ aoFechar } = {}) {
   _ov.querySelector('[data-rx-voltar]').addEventListener('click', () => history.back());
   try { _d = (await lerRaioX()) || INICIAL(); }
   catch (e) { _ov.querySelector('#rx-scroll').innerHTML = `<div class="ag-erro">Não deu pra abrir o Raio-X.<br><small>${_esc(e.message)}</small></div>`; return; }
-  for (const k of ['rendas', 'fixos', 'variaveis', 'dividas']) _d[k] = (_d[k] || []).map(x => ({ id: x.id || _id(), ...x }));
+  for (const k of ['rendas', 'fixos', 'variaveis', 'dividas', 'investimentos', 'objetivos']) _d[k] = (_d[k] || []).map(x => ({ id: x.id || _id(), ...x }));
   _desenhar();
 }
 
@@ -148,8 +166,10 @@ function _desenhar() {
     ${_secao('fixos', '🏠 Contas fixas', 'O que vem todo mês: aluguel, luz, internet, escola, plano de saúde…', '＋ Outra conta fixa')}
     ${_secao('variaveis', '🛒 Gastos que variam', 'Uma média por mês. Se não sabe, chuta: dá pra ajustar depois.', '＋ Outro gasto')}
     ${_secao('dividas', '💳 Dívidas e parcelas', 'Cartão parcelado, empréstimo, financiamento… quanto paga por mês e quantas parcelas faltam.', '＋ Dívida ou parcela')}
+    ${_secao('investimentos', '📈 Investimentos', 'Quanto você põe por mês no mercado financeiro: Tesouro, CDB, ações, previdência… Não é gasto (o dinheiro continua seu), mas sai da sobra.', '＋ Investimento')}
+    ${_secaoObjetivos()}
     <section class="rx-sec">
-      <div class="rx-sec-tit">🎯 Quanto você cobra por cliente?</div>
+      <div class="rx-sec-tit">🧾 Quanto você cobra por cliente?</div>
       <div class="rx-sec-sub">Opcional. Serve pra mostrar quantos clientes a mais por semana resolvem a conta.</div>
       <div class="rx-linha"><input class="rx-valor rx-ticket" data-ticket inputmode="decimal" placeholder="R$ 0,00" value="${_esc(_d.ticket || '')}" aria-label="Valor médio por cliente"></div>
     </section>`;
@@ -165,8 +185,40 @@ function _secao(k, tit, sub, mais) {
   </section>`;
 }
 
+function _secaoObjetivos() {
+  const usados = new Set((_d.objetivos || []).map(o => (o.nome || '').trim().toLowerCase()));
+  const chips = MODELOS_OBJ.filter(([, n]) => !usados.has(n.toLowerCase()))
+    .map(([e, n]) => `<button class="rx-obj-chip" data-obj-modelo="${_esc(n)}" type="button">${e} ${_esc(n)}</button>`).join('');
+  return `<section class="rx-sec rx-sec-objetivos">
+    <div class="rx-sec-tit">🎯 Objetivos</div>
+    <div class="rx-sec-sub">O que você quer conquistar? Toque num modelo ou crie o seu. Se souber o valor total e em quantos meses quer chegar lá, o Falcon calcula quanto guardar por mês. Não sabe o valor? Deixa em branco e pesquisa depois.</div>
+    ${chips ? `<div class="rx-obj-chips">${chips}</div>` : ''}
+    ${(_d.objetivos || []).map(o => _linhaHtml('objetivos', o)).join('')}
+    <button class="rx-mais" data-mais="objetivos" type="button">＋ Outro objetivo</button>
+  </section>`;
+}
+
+// O que aparece embaixo de cada objetivo
+function _calcObj(o) {
+  const t = valor(o.total), m = Number(o.meses) || 0;
+  if (!t) return '🔎 Pesquise o valor e volte aqui pra pôr.';
+  if (m > 0) return `💰 Guardar <b>${brl(t / m)}</b> por mês.`;
+  const r = resumo(_d), sobra = r.livre + guardarPorMes(o);
+  if (sobra > 0) { const n = Math.ceil(t / sobra); return `Com a sua sobra de ${brl(sobra)} por mês, você chega lá em <b>${n} ${n === 1 ? 'mês' : 'meses'}</b>.`; }
+  return 'Diga em quantos meses quer chegar lá pra ver quanto guardar.';
+}
+
 function _linhaHtml(k, x) {
-  const nome = `<input class="rx-nome" data-campo="nome" value="${_esc(x.nome)}" placeholder="${k === 'rendas' ? 'Ex.: salário, atendimentos' : k === 'dividas' ? 'Ex.: cartão, empréstimo' : 'Nome'}" maxlength="80" aria-label="Nome">`;
+  if (k === 'objetivos') return `<div class="rx-item" data-k="${k}" data-id="${x.id}">
+      <div class="rx-linha"><input class="rx-nome" data-campo="nome" value="${_esc(x.nome)}" placeholder="Ex.: curso, moto, casamento" maxlength="80" aria-label="Nome do objetivo">
+        <button class="rx-x" data-tirar type="button" aria-label="Tirar">✕</button></div>
+      <div class="rx-linha">
+        <input class="rx-valor" data-campo="total" inputmode="decimal" placeholder="Valor total (opcional)" value="${_esc(x.total)}" aria-label="Valor total">
+        <label class="rx-dias">em <input class="rx-num" data-campo="meses" type="number" min="1" max="600" value="${_esc(x.meses ?? '')}" placeholder="–"> meses</label>
+      </div>
+      <div class="rx-equiv rx-obj-calc">${_calcObj(x)}</div>
+    </div>`;
+  const nome = `<input class="rx-nome" data-campo="nome" value="${_esc(x.nome)}" placeholder="${k === 'rendas' ? 'Ex.: salário, atendimentos' : k === 'dividas' ? 'Ex.: cartão, empréstimo' : k === 'investimentos' ? 'Ex.: Tesouro, CDB, ações' : 'Nome'}" maxlength="80" aria-label="Nome">`;
   const x_ = `<button class="rx-x" data-tirar type="button" aria-label="Tirar">✕</button>`;
   if (k === 'rendas') return `<div class="rx-item" data-k="${k}" data-id="${x.id}">
       <div class="rx-linha">${nome}${x_}</div>
@@ -207,6 +259,15 @@ export function resultadoRaioX(d = {}) {
   const linhas = [];
   if (r.faltaMeta > 0) linhas.push(`📈 Pra chegar nos ${r.meta}%, você precisa ganhar <b>${brl(r.faltaMeta)}</b> a mais por mês${r.clientesSemana ? ` (≈ <b>${r.clientesSemana} ${r.clientesSemana === 1 ? 'cliente' : 'clientes'} a mais por semana</b> cobrando ${brl(r.ticket)})` : ''}.`);
   const cf = conselhoFixas(r); if (cf) linhas.push(`🏠 ${cf}`);
+  if (r.investimentos > 0) linhas.push(`📈 Você investe <b>${brl(r.investimentos)}</b> por mês. Não é gasto: o dinheiro continua seu, só está trabalhando por você.`);
+  const objs = (d.objetivos || []).filter(o => (o.nome || '').trim());
+  if (objs.length) {
+    const semValor = objs.filter(o => !valor(o.total)).length;
+    if (r.objetivosMes > 0) linhas.push(r.livre >= 0
+      ? `🎯 Seus objetivos pedem <b>${brl(r.objetivosMes)}</b> por mês e cabem na sobra${r.livre > 0 ? `: ainda ficam <b>${brl(r.livre)}</b> livres` : ' certinho'}.`
+      : `🎯 Seus objetivos pedem <b>${brl(r.objetivosMes)}</b> por mês, mas${r.investimentos > 0 ? ' depois dos investimentos' : ''} faltam <b>${brl(-r.livre)}</b>. Dá pra aumentar o prazo de algum, cortar gastos ou ganhar mais.`);
+    if (semValor) linhas.push(`🔎 ${semValor === 1 ? 'Falta pesquisar o valor de 1 objetivo' : `Falta pesquisar o valor de ${semValor} objetivos`}.`);
+  }
   if (r.dividaTotal > 0) linhas.push(`💳 Você ainda deve <b>${brl(r.dividaTotal)}</b> em parcelas (${brl(r.dividasMes)} por mês).`);
   if (r.gastos > 0) linhas.push(r.autonoma
     ? `🛟 Reserva financeira: o ideal pra quem empreende é <b>${brl(r.reserva12)}</b> (12 meses de gastos), mas <b>${brl(r.reserva6)}</b> (6 meses) já é um ótimo começo.`
@@ -254,9 +315,19 @@ function _ligar(box) {
     const mais = e.target.closest('[data-mais]');
     if (mais) {
       const k = mais.dataset.mais;
-      _d[k].push(k === 'rendas' ? { id: _id(), nome: '', valor: '', por: 'mes', dias: 5, tipo: 'negocio' } : k === 'dividas' ? { id: _id(), nome: '', parcela: '', faltam: '' } : { id: _id(), nome: '', valor: '', dia: '' });
+      (_d[k] = _d[k] || []).push(k === 'objetivos' ? { id: _id(), nome: '', total: '', meses: '' } : k === 'rendas' ? { id: _id(), nome: '', valor: '', por: 'mes', dias: 5, tipo: 'negocio' } : k === 'dividas' ? { id: _id(), nome: '', parcela: '', faltam: '' } : { id: _id(), nome: '', valor: '', dia: '' });
       _desenharMantendoScroll();
       const ult = _ov.querySelectorAll(`.rx-item[data-k="${k}"]`); ult[ult.length - 1]?.querySelector('.rx-nome')?.focus();
+      return _mudou();
+    }
+    const mod = e.target.closest('[data-obj-modelo]');
+    if (mod) {
+      const nome = mod.dataset.objModelo, r = resumo(_d);
+      // Reserva: já sugere 6 meses dos gastos
+      const total = nome === 'Reserva financeira' && r.gastos > 0 ? (Math.round(r.reserva6 * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '';
+      (_d.objetivos = _d.objetivos || []).push({ id: _id(), nome, total, meses: '' });
+      _desenharMantendoScroll();
+      const ult = _ov.querySelectorAll('.rx-item[data-k="objetivos"]'); ult[ult.length - 1]?.querySelector('[data-campo="total"]')?.focus();
       return _mudou();
     }
     const x = e.target.closest('[data-tirar]');
@@ -284,6 +355,10 @@ function _mudou() {
     if (txt && !eq) { eq = document.createElement('div'); eq.className = 'rx-equiv'; it.appendChild(eq); }
     if (eq) { eq.textContent = txt; eq.hidden = !txt; }
   });
+  _ov?.querySelectorAll('.rx-item[data-k="objetivos"]').forEach(it => {
+    const o = (_d.objetivos || []).find(y => y.id === it.dataset.id), c = it.querySelector('.rx-obj-calc');
+    if (o && c) c.innerHTML = _calcObj(o);
+  });
   _marca('…');
   clearTimeout(_timer); _timer = setTimeout(_salvarJa, 900);
 }
@@ -294,8 +369,8 @@ async function _salvarJa() {
   // Junta com o que está no banco: as marcas, regras e saldos do Controle podem ter mudado enquanto isso
   try {
     const atual = (await lerRaioX()) || {};
-    const { rendas, fixos, variaveis, dividas, ticket } = _d;
-    await salvarRaioX({ ...atual, rendas, fixos, variaveis, dividas, ticket });
+    const { rendas, fixos, variaveis, dividas, investimentos, objetivos, ticket } = _d;
+    await salvarRaioX({ ...atual, rendas, fixos, variaveis, dividas, investimentos, objetivos, ticket });
     _marca('Salvo ✓');
   }
   catch (e) { _marca(''); showToast(`Não salvou: ${e.message}`, 'error'); }
