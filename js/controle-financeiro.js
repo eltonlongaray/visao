@@ -676,7 +676,7 @@ function _graficoHtml() {
   const at = fatias[2], saldo = at.g - at.p;
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
   return `<div class="mp-res cf-graf">
-      ${_dobraTopo('graf', 'Ganhos e gastos', `<b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`)}
+      ${_dobraTopo('graf', 'Ganhos e gastos', `<span class="cf-graf-sobra"><small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b></span>`)}
       <div class="cf-dobra-corpo" ${_dobraAberta('graf') ? '' : 'hidden'}>
       <div class="cf-graf-barras">${fatias.map(f => `<button class="cf-graf-col${f.atual ? ' cf-graf-atual' : ''}" type="button" ${f.futuro ? 'disabled' : `data-cf-ir="${f.per.ini}"`} aria-label="${_esc(f.rot)} ${_esc(f.sub)}: ganhos ${brl(f.g)}, gastos ${brl(f.p)}">
           <span class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></span>

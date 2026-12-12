@@ -10367,6 +10367,8 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-dobra-top { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
 #cf-ov .cf-dobra-top .mp-res-tit { flex: 1; margin: 0; }
 #cf-ov .cf-dobra-top b { font-variant-numeric: tabular-nums; font-size: 15px; }
+#cf-ov .cf-graf-sobra { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+#cf-ov .cf-graf-sobra small { font-size: 11px; color: var(--muted); font-weight: 600; }
 #cf-ov .cf-dobra-top .cf-saldo-total { float: none; }
 #cf-ov .cf-setas-mini { width: 32px; height: 32px; border-radius: 10px; }
 #cf-ov .cf-setas-mini svg { width: 18px; height: 18px; }
