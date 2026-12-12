@@ -10359,7 +10359,8 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-dobra-top .cf-saldo-total { float: none; }
 #cf-ov .cf-setas-mini { width: 32px; height: 32px; border-radius: 10px; }
 #cf-ov .cf-setas-mini svg { width: 18px; height: 18px; }
-#cf-ov .cf-dobra-corpo { margin-top: 12px; }
+#cf-ov .cf-dobra-corpo { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+#cf-ov .cf-dobra-corpo > .cf-saldo:first-child, #cf-ov .cf-dobra-corpo > .cf-saldo-form:first-child { border-top: 0; padding-top: 0; }
 #cf-ov #cf-per { margin-bottom: 14px; }
 
 /* (12/12, Élton) Transações de cada dia num bloco, com o dia preso no topo ao rolar */
