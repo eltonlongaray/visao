@@ -765,10 +765,20 @@ function _formHtml(tipo, t = null) {
     </div>` : ''}
     ${lbl('Pago com')}${_contaChips('conta', conta)}`;
   } else if (tipo === 'ganho') {
-    const rendas = [...new Set([..._rendas, ...(t?.categoria && !_rendas.includes(t.categoria) ? [t.categoria] : [])])];
+    // (12/12, Élton) Igual ao gasto: primeiro Pessoal (teu trabalho: Uber, CLT, freela) ou Negócio
+    const nomesNeg = _negocios.map(n => n.nome), temNeg = nomesNeg.length > 0;
+    const doNeg = temNeg && nomesNeg.includes(t?.categoria || '');
+    const rendas = [...new Set([..._rendas.filter(n => !nomesNeg.includes(n)), ...(t?.categoria && !doNeg && !_rendas.includes(t.categoria) ? [t.categoria] : [])])];
+    topo = temNeg ? _seg('natureza', [['pessoal', '👤 Pessoal'], ['negocio', '💼 Negócio']], doNeg ? 'negocio' : 'pessoal') : '';
     campos = `
-    ${lbl('De qual renda?')}${_chips('categoria', [...rendas.map(n => [n, n]), [NOVA, '＋ Outra renda']], t?.categoria || '')}
-    <input class="rx-nome" name="categoria_nova" maxlength="60" placeholder="Nome da renda (ex.: Uber, Freela)" hidden>
+    <div class="cf-pessoal" ${doNeg ? 'hidden' : ''}>
+      ${lbl('De qual renda?')}${_chips('categoria', [...rendas.map(n => [n, n]), [NOVA, '＋ Outra renda']], doNeg ? '' : t?.categoria || '')}
+      <input class="rx-nome" name="categoria_nova" maxlength="60" placeholder="Nome da renda (ex.: Uber, Freela)" hidden>
+    </div>
+    ${temNeg ? `<div class="cf-negocio" ${doNeg ? '' : 'hidden'}>
+      ${lbl('Qual negócio?')}${_chips('categoria_neg', nomesNeg.map(n => [n, n]), doNeg ? t.categoria : (nomesNeg.length === 1 ? nomesNeg[0] : ''))}
+      <button class="cf-vende" data-cf-vende type="button" hidden>🛍️ Venda de produto? Registra pela Nova venda pra baixar o estoque</button>
+    </div>` : ''}
     ${lbl('Recebido em')}${_contaChips('conta', conta)}
     ${lbl('Já caiu na conta?')}${_seg('quando', [['ja', '✅ Já recebi'], ['vai', '⏳ Vou receber']], t?.recebe_em ? 'vai' : 'ja')}
     <label class="cf-recebe" ${t?.recebe_em ? '' : 'hidden'}><span class="cf-lbl">Cai na conta em</span><input class="rx-num" name="recebe_em" type="date" value="${t?.recebe_em || _proxSegunda(t?.data || diaISO(new Date()))}"></label>
@@ -806,6 +816,7 @@ function _escolher(box, v, mexeu = true) {
     if (abre && mexeu) txt.focus();
   }
   if (nome === 'quando' && f) f.querySelectorAll('.cf-recebe').forEach(x => x.toggleAttribute('hidden', v !== 'vai'));
+  if ((nome === 'categoria_neg' || (nome === 'natureza' && v === 'negocio')) && f?.dataset.cfSalvar === 'ganho') _marcarVende(f);
   if (nome === 'natureza' && f) {
     f.querySelector('.cf-pessoal')?.toggleAttribute('hidden', v !== 'pessoal');
     f.querySelector('.cf-negocio')?.toggleAttribute('hidden', v !== 'negocio');
@@ -813,6 +824,17 @@ function _escolher(box, v, mexeu = true) {
   }
 }
 const _caixa = (f, nome) => f?.querySelector(`[data-cf-chips="${nome}"]`);
+// Ganho de um negócio que vende (Loja ou com Estoque): oferece a Nova venda, que baixa o estoque
+async function _marcarVende(f) {
+  const bt = f.querySelector('[data-cf-vende]'); if (!bt) return;
+  const nome = f.querySelector('[name="categoria_neg"]')?.value || '';
+  const n = _negocios.find(x => x.nome === nome);
+  if (!n) { bt.hidden = true; return; }
+  const R = await import('./renda.js');
+  const fontes = (await R.lerFontes().catch(() => [])).filter(x => x.id === n.id);
+  bt.hidden = !(fontes.length && (await _quemVende(R, fontes)).length);
+  bt.dataset.fonte = n.id;
+}
 
 // Valor escolhido num select com "＋ Outra…" (o texto vem do campo ao lado)
 function _valorOnde(fd, nome) {
@@ -860,7 +882,10 @@ function _preencher(f, pre) {
   if (pre.recebe_em && f.recebe_em) { _escolher(_caixa(f, 'quando'), 'vai'); f.recebe_em.value = pre.recebe_em; }
   if (pre.negocio) _escolher(_caixa(f, 'negocio'), pre.negocio);
   if (pre.tipo_neg) _escolher(_caixa(f, 'tipo_neg'), pre.tipo_neg);
-  if (pre.categoria) {
+  // Ganho de um negócio (Pet: "vendi 50 na loja"): vai pro lado Negócio
+  if (pre.categoria && f.dataset.cfSalvar === 'ganho' && _caixa(f, 'categoria_neg')?.querySelector(`[data-cf-chip="${CSS.escape(pre.categoria)}"]`)) {
+    _escolher(_caixa(f, 'natureza'), 'negocio'); _escolher(_caixa(f, 'categoria_neg'), pre.categoria);
+  } else if (pre.categoria) {
     const box = _caixa(f, 'categoria');
     if (box && !box.querySelector(`[data-cf-chip="${CSS.escape(pre.categoria)}"]`)) box.insertAdjacentHTML('beforeend', `<button class="cf-chip" data-cf-chip="${_esc(pre.categoria)}" type="button">${_esc(pre.categoria)}</button>`);
     _escolher(box, pre.categoria);
@@ -941,6 +966,13 @@ async function _clique(e) {
   }
   const novo = e.target.closest('[data-cf-novo]');
   if (novo) { _abrirForm(novo.dataset.cfNovo); return; }
+  const vd = e.target.closest('[data-cf-vende]');
+  if (vd) {
+    const f = vd.closest('form'), pre = { valor: _num(f.valor.value) || undefined, data: f.data.value, conta: _valorOnde(new FormData(f), 'conta') || undefined };
+    _fecharForm(); await new Promise(ok => setTimeout(ok, 120));
+    (await import('./renda-ui.js')).abrirVendas(vd.dataset.fonte, pre);
+    return;
+  }
   if (e.target.closest('[data-cf-cancelar]')) { _fecharForm(); return; }
   const sa = e.target.closest('[data-cf-saldo]');
   if (sa) { _saldoAberto = sa.dataset.cfSaldo; _pintarLista(); _ov.querySelector('.cf-saldo-form input')?.focus(); return; }
@@ -1050,7 +1082,7 @@ async function _salvar(e) {
   const tipo = f.dataset.cfSalvar, fd = new FormData(f);
   // Gasto do negócio: a categoria é reinvestimento (conta do negócio) ou aporte
   const doNeg = tipo === 'gasto' && fd.get('natureza') === 'negocio';
-  const categoria = tipo === 'ganho' ? _valorOnde(fd, 'categoria') : doNeg ? String(fd.get('tipo_neg') || '') : String(fd.get('categoria') || '');
+  const categoria = tipo === 'ganho' ? (fd.get('natureza') === 'negocio' ? String(fd.get('categoria_neg') || '') : _valorOnde(fd, 'categoria')) : doNeg ? String(fd.get('tipo_neg') || '') : String(fd.get('categoria') || '');
   const t = {
     id: _form?.t?.id, tipo, descricao: fd.get('descricao'), detalhe: fd.get('detalhe'), valor: _num(fd.get('valor')), data: fd.get('data'),
     conta: _valorOnde(fd, 'conta'), destino: tipo === 'transf' ? _valorOnde(fd, 'destino') : null, categoria,

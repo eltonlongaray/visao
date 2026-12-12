@@ -618,8 +618,10 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
   ov.className = 'modal-overlay';
   ov.innerHTML = `<div class="modal rd-modal"><div class="modal-title">🧾 Nova venda</div>
     <div class="mt-rot2">Produto</div>
-    ${prods.length ? `<div class="mt-chips">${prods.map(p => chip('data-p', p.id, `${p.nome} (${Number(p.qtd) || 0})`, prod?.id === p.id)).join('')}</div>`
-      : '<div class="fi-secao-sub">Nenhum produto no estoque ainda: cadastre em 📦 Estoque.</div>'}
+    <div class="rv-prod">
+      <input class="input-field" id="rv-prod" autocomplete="off" maxlength="80" placeholder="Escolha da lista ou digite um novo" value="${_esc(prod?.nome || '')}">
+      <div class="rv-prod-lista" hidden></div>
+    </div>
     <div class="rd-prod-linha">
       <label><span class="mt-rot2">Quantidade</span><input class="input-field" id="rv-qtd" inputmode="numeric" value="${pre?.qtd || 1}"></label>
       <label><span class="mt-rot2">Valor total</span><input class="input-field" id="rv-valor" inputmode="decimal" placeholder="R$ 0,00" value="${pre?.valor ? Number(pre.valor).toFixed(2).replace('.', ',') : ''}"></label>
@@ -645,7 +647,26 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
   if (pre?.cliente_nome && !cli) { cli = '__novo'; $('.rv-novo-cli').hidden = false; ov.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x.dataset.c === '__novo')); }
   recalc();
   const marcar = (attr, b) => ov.querySelectorAll(`[${attr}]`).forEach(x => x.classList.toggle('on', x === b));
-  ov.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { prod = prods.find(p => p.id === b.dataset.p); marcar('data-p', b); recalc(); });
+  // (12/12, Élton) Produto: caixa de texto com a lista do estoque embaixo; nome novo entra no estoque ao salvar
+  const inP = $('#rv-prod'), listaP = $('.rv-prod-lista');
+  const pintarProds = (todos = false) => {
+    const t = R.norm(inP.value.trim());
+    const achados = prods.filter(p => todos || !t || R.norm(p.nome).includes(t));
+    const exato = prods.some(p => R.norm(p.nome) === t);
+    listaP.innerHTML = achados.map(p => `<button class="rv-prod-it" data-p="${_esc(p.id)}" type="button"><span>${_esc(p.nome)}</span><small>${Number(p.qtd) || 0} em estoque</small></button>`).join('')
+      + (t && !exato && !todos ? `<button class="rv-prod-it rv-prod-novo" data-p="" type="button"><span>＋ Novo: ${_esc(inP.value.trim())}</span><small>entra no estoque</small></button>` : '')
+      || '<div class="rv-prod-vazio">Digite o nome do produto</div>';
+    listaP.hidden = false;
+  };
+  inP.onfocus = () => { pintarProds(true); inP.select(); };   // ao abrir mostra a lista toda; digitar troca o nome
+  inP.oninput = () => { const t = R.norm(inP.value.trim()); prod = prods.find(p => R.norm(p.nome) === t) || null; recalc(); pintarProds(); };
+  listaP.addEventListener('pointerdown', e => e.preventDefault());   // não perde o foco antes do toque
+  listaP.addEventListener('click', e => {
+    const b = e.target.closest('[data-p]'); if (!b) return;
+    if (b.dataset.p) { prod = prods.find(p => p.id === b.dataset.p); inP.value = prod.nome; }
+    listaP.hidden = true; inP.blur(); recalc();
+  });
+  inP.onblur = () => setTimeout(() => { listaP.hidden = true; }, 150);
   ov.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { cli = b.dataset.c; marcar('data-c', b); $('.rv-novo-cli').hidden = cli !== '__novo'; if (cli === '__novo') $('#rv-cli-nome').focus(); });
   // (11/12, Élton) Recebido no Mercado Pago: o Pix já aparece sozinho no Controle financeiro. A venda NÃO lança
   // outro ganho (contaria 2×): escolhe o Pix dela e ele fica marcado como dessa loja.
@@ -689,9 +710,15 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
     } catch (e) { showToast(e.message, 'error'); }
   };
   $('[data-ok]').onclick = async () => {
-    if (!prod) return showToast('Escolha o produto', 'error');
+    const nomeNovo = inP.value.trim();
+    if (!prod && !nomeNovo) return showToast('Escolha ou digite o produto', 'error');
     const qtd = Math.max(1, Math.round(Number($('#rv-qtd').value) || 1)), valor = R.dinheiro($('#rv-valor').value), data = $('#rv-data').value || hoje;
     if (valor == null) return showToast('Coloque o valor da venda', 'error');
+    // Produto novo: entra no estoque com a quantidade vendida (depois da venda fica 0) e o preço desta venda
+    if (!prod) {
+      try { prod = await R.salvarProduto({ fonte_id: f.id, nome: nomeNovo, preco: Math.round(valor / qtd * 100) / 100, custo: null, qtd }); prods.push(prod); }
+      catch (e) { return showToast(e.message, 'error'); }
+    }
     const bt = $('[data-ok]'); bt.disabled = true;
     let tx = null;
     try {
@@ -706,7 +733,8 @@ async function _novaVenda(f, prods, aoSalvar, pre = null) {
       if (!viaMp) tx = await T.salvarTransacao({ tipo: 'ganho', descricao: `Venda: ${qtd > 1 ? qtd + '× ' : ''}${prod.nome}`.slice(0, 120), valor, data, conta,
         categoria: `${f.icone || '💼'} ${f.nome}`, detalhe: cliente ? `Cliente: ${cliente.nome}` : null });
       const venda = await R.registrarVenda({ fonte_id: f.id, produto_id: prod.id, produto: prod.nome, qtd, valor, custo: prod.custo, cliente_id: cliente?.id, transacao_id: tx?.id, data });
-      await R.salvarProduto({ ...prod, qtd: (Number(prod.qtd) || 0) - qtd });
+      // sob encomenda (vendeu mais do que tinha): o estoque para no 0, não fica negativo
+      await R.salvarProduto({ ...prod, qtd: Math.max(0, (Number(prod.qtd) || 0) - qtd) });
       if (viaMp && pix) await MP.salvarMarca(pix, { fonte: `${f.icone || '💼'} ${f.nome}`, venda: venda?.id || '' }).catch(() => {});
       localStorage.setItem('falcon_cf_conta_ganho', conta);
       fechar(); aoSalvar(); _repintar();
