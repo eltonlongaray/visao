@@ -10298,3 +10298,6 @@ body:has(#cf-ov) #visao-pet { display: none !important; }
 #cf-pop label.cf-recebe input { width: 100%; box-sizing: border-box; }
 #cf-pop .cf-recebe[hidden] { display: none; }
 .cf-areceber b { margin-left: auto; }
+/* (12/12, Élton) Ganho de negócio que vende: atalho pra Nova venda */
+#cf-pop .cf-vende { display: block; width: 100%; margin-top: 10px; padding: 10px; background: none; border: 1px dashed rgba(245,158,11,.5); border-radius: 10px; color: #f59e0b; font-size: .85rem; text-align: center; cursor: pointer; }
+#cf-pop .cf-vende[hidden] { display: none; }
