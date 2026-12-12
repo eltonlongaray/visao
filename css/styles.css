@@ -10331,16 +10331,13 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 .fd-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; cursor: pointer; min-height: 42px; }
 .fd-btn i { font-style: normal; font-size: 15px; opacity: .8; }
 .fd-btn.fd-vazio span { color: var(--muted); }
-.fd-card { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
-.fd-mes { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; }
-.fd-nome { font-size: 17px; }
-.fd-card .tp-btn-primary { color: #f59e0b; }
-.fd-seta { background: none; border: 1px solid var(--border); color: var(--text); width: 40px; height: 40px; border-radius: 10px; font-size: 22px; line-height: 1; cursor: pointer; }
-.fd-grade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
-.fd-sem span { font-size: 12px; color: var(--muted); font-weight: 700; padding: 4px 0; }
-.fd-dia { background: none; border: 1px solid transparent; color: var(--text); font: inherit; font-size: 16px; aspect-ratio: 1; max-height: 46px; border-radius: 50%; cursor: pointer; }
-.fd-dia.fd-hoje { border-color: #f59e0b; color: #f59e0b; font-weight: 700; }
-.fd-dia.fd-sel { background: #f59e0b; border-color: #f59e0b; color: #1a1205; font-weight: 800; }
+.fd-overlay { z-index: 10500; }
+.fd-tit { font-size: 15px; font-weight: 700; text-align: center; color: var(--muted); margin: 0 0 8px; }
+.fd-cal .cal-nav { color: #f59e0b; }
+.fd-cal .cal-nav:hover { background: rgba(245,158,11,.15); border-color: #f59e0b; }
+.fd-cal .cal-cell.fd-hoje { border-color: #f59e0b; color: #f59e0b; font-weight: 800; }
+.fd-cal .cal-cell.fd-sel { background: #f59e0b !important; border-color: #f59e0b; color: #1a1205 !important; font-weight: 800; box-shadow: 0 4px 12px -3px rgba(245,158,11,.55); }
+.fd-cal .fd-hoje-bt { color: #f59e0b; border-color: rgba(245,158,11,.45); }
 
 /* (12/12) Pop-up de transação escondido guarda o rascunho */
 #cf-pop[hidden] { display: none !important; }
