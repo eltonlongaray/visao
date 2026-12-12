@@ -90,7 +90,7 @@ export async function abrirControle({ aba } = {}) {
   trapModalBack(() => { soltar(); window.removeEventListener('falcon:fin-mudou', mudou); _ov?.remove(); _ov = null; });
   _ov.querySelector('[data-cf-voltar]').addEventListener('click', () => history.back());
   // (11/12, Élton) Registrar fica numa barra fixa embaixo: toca e a folha sobe
-  _ov.querySelector('[data-cf-fab]').addEventListener('click', () => _abrirForm('gasto'));
+  _ov.querySelector('[data-cf-fab]').addEventListener('click', () => { if (!_reabrirRascunho()) _abrirForm('gasto'); });
   const sc = _ov.querySelector('#cf-scroll');
   sc.addEventListener('click', _clique);
   sc.addEventListener('change', _mudou);
@@ -854,8 +854,21 @@ function _irAba(aba) {
   if (aba === 'raiox') _pintarRaioX();
 }
 // (11/12, Élton) Registrar e editar abrem num pop-up, com Gasto | Ganho | Transferência em cima
-let _pop = null, _fecharPop = null;
+let _pop = null, _fecharPop = null, _descartar = false;
+// (12/12, Élton) Fechar pela seta, tocar fora ou voltar do celular só ESCONDE o pop-up:
+// o que foi digitado fica guardado até tocar em Cancelar ou Salvar.
+function _aoFecharPop() {
+  _fecharPop = null;
+  if (!_descartar && _pop && !_form?.t) { _pop.hidden = true; return; }
+  _descartar = false; _pop?.remove(); _pop = null; _form = null;
+}
+function _reabrirRascunho() {
+  if (!_pop?.hidden) return false;
+  _pop.hidden = false; _fecharPop = trapModalBack(_aoFecharPop);
+  return true;
+}
 function _abrirForm(tipo, t = null, pre = null) {
+  if (_pop?.hidden) { _pop.hidden = false; _fecharPop = trapModalBack(_aoFecharPop); }
   _form = { tipo, t };
   if (!_pop) {
     _pop = document.createElement('div');
@@ -863,7 +876,7 @@ function _abrirForm(tipo, t = null, pre = null) {
     _pop.innerHTML = '<div class="modal cf-pop" role="dialog" aria-modal="true" aria-label="Registrar transação"></div>';
     document.body.appendChild(_pop);
     datasDoFalcon(_pop);
-    _fecharPop = trapModalBack(() => { _pop?.remove(); _pop = null; _fecharPop = null; _form = null; });
+    _fecharPop = trapModalBack(_aoFecharPop);
     _pop.addEventListener('click', e => { if (e.target === _pop) _fecharForm(); else _clique(e); });
     _pop.addEventListener('input', _digitou);
     _pop.addEventListener('focusin', e => { if (e.target.name === 'descricao') _mostrarNomes(e.target.closest('form'), true); });
@@ -874,7 +887,11 @@ function _abrirForm(tipo, t = null, pre = null) {
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
 }
-function _fecharForm() { if (_fecharPop) _fecharPop(); else _form = null; }
+function _fecharForm(descartar = false) {
+  _descartar = descartar;
+  if (_fecharPop) _fecharPop();
+  else if (descartar) { _descartar = false; _pop?.remove(); _pop = null; _form = null; }
+}
 // O Pet abre o pop-up já preenchido com o que a pessoa falou: ela confere e toca em Registrar
 function _preencher(f, pre) {
   if (!f) return;
@@ -973,11 +990,12 @@ async function _clique(e) {
   const vd = e.target.closest('[data-cf-vende]');
   if (vd) {
     const f = vd.closest('form'), pre = { valor: _num(f.valor.value) || undefined, data: f.data.value, conta: _valorOnde(new FormData(f), 'conta') || undefined };
-    _fecharForm(); await new Promise(ok => setTimeout(ok, 120));
+    _fecharForm(true); await new Promise(ok => setTimeout(ok, 120));
     (await import('./renda-ui.js')).abrirVendas(vd.dataset.fonte, pre);
     return;
   }
-  if (e.target.closest('[data-cf-cancelar]')) { _fecharForm(); return; }
+  const cc = e.target.closest('[data-cf-cancelar]');
+  if (cc) { _fecharForm(!!cc.closest('.cf-form-pe')); return; }
   const sa = e.target.closest('[data-cf-saldo]');
   if (sa) { _saldoAberto = sa.dataset.cfSaldo; _pintarLista(); _ov.querySelector('.cf-saldo-form input')?.focus(); return; }
   if (e.target.closest('[data-cf-saldo-x]')) { _saldoAberto = ''; _pintarLista(); return; }
@@ -1104,7 +1122,7 @@ async function _salvar(e) {
     await salvarTransacao(t);
     if (tipo !== 'transf' && t.conta) localStorage.setItem('falcon_cf_conta_' + tipo, t.conta);
     const novo = !t.id;
-    _fecharForm(); _cacheMan = {};
+    _fecharForm(true); _cacheMan = {};
     contasUsadas().then(u => { _usadas = u; }).catch(() => {});
     _recarregarNegocio();
     if (tipo === 'ganho' && t.categoria && !_rendas.includes(t.categoria)) _rendas = [..._rendas, t.categoria];
