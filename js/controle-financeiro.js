@@ -874,12 +874,17 @@ function _contaChips(nome, sel) {
 function _ondeChips(nome, sel, lado) {
   const cofres = _cofres(); if (sel?.startsWith('cofre:') && !cofres.includes(sel.slice(6))) cofres.push(sel.slice(6));
   const l = _contas(); if (sel && !sel.includes(':') && sel !== 'invest' && !l.includes(sel)) l.push(sel);
-  return _chips(nome, [
+  // (12/12, Élton) Era uma parede de botões: agora é um campo que abre a lista ao tocar
+  const ops = [
     [null, 'Contas'], ...l.map(c => [c, c]), [NOVA, '＋ Outra conta'],
     [null, 'Cofres'], ...cofres.map(c => ['cofre:' + c, '🐷 ' + c]), [NOVO_COFRE, '＋ Outro cofre'],
     ...(_negocios.length ? [[null, lado === 'para' ? 'Aporte no negócio' : 'O negócio te devolveu'], ..._negocios.map(n => ['negocio:' + n.id, n.nome])] : []),
     ...(lado === 'para' ? [[null, 'Mercado financeiro'], ['invest', '📈 Investimento']] : []),
-  ], sel) + `<input class="rx-nome" name="${nome}_nova" maxlength="60" hidden>`;
+  ];
+  const atual = ops.find(([v]) => v !== null && v === sel)?.[1] || '';
+  return `<div class="cf-campo-lista"><button class="cf-campo${atual ? '' : ' cf-campo-vazio'}" data-cf-campo type="button"><span>${_esc(atual || 'Toque pra escolher')}</span><i aria-hidden="true">▾</i></button>
+    ${_chips(nome, ops, sel, 'cf-lista').replace('class="cf-chips cf-lista"', 'class="cf-chips cf-lista" hidden')}</div>
+    <input class="rx-nome" name="${nome}_nova" maxlength="60" hidden>`;
 }
 // Sugestões de nome (Raio-X + as mais comuns): (11/12, Élton) aparecem como opções do campo
 // "Nome da transação" quando a pessoa toca nele, e filtram enquanto digita. Cada uma já vem com a
@@ -991,6 +996,12 @@ function _escolher(box, v, mexeu = true) {
   box.querySelectorAll('[data-cf-chip]').forEach(b => b.classList.toggle('active', b.dataset.cfChip === v));
   if (mexeu) box.dataset.mexeu = '1';
   if (nome === 'conta') _repeteMp(f);
+  const campo = box.closest('.cf-campo-lista')?.querySelector('[data-cf-campo]');
+  if (campo) {
+    const ch = box.querySelector(`[data-cf-chip="${CSS.escape(v)}"]`);
+    if (ch) { campo.querySelector('span').textContent = ch.textContent; campo.classList.remove('cf-campo-vazio'); }
+    if (mexeu) { box.hidden = true; campo.classList.remove('aberto'); }
+  }
   const txt = f?.querySelector(`[name="${nome}_nova"]`);
   if (txt) {
     const abre = v === NOVA || v === NOVO_COFRE;
@@ -1155,6 +1166,14 @@ async function _clique(e) {
   }
   // Tocou fora do nome: fecha as opções
   if (_pop && !e.target.closest('.cf-nome-box')) _mostrarNomes(_pop.querySelector('.cf-form'), false);
+  const cp = e.target.closest('[data-cf-campo]');
+  if (cp) {
+    const l = cp.nextElementSibling, abrir = l.hidden;
+    _pop?.querySelectorAll('.cf-lista').forEach(x => { x.hidden = true; x.previousElementSibling?.classList.remove('aberto'); });
+    l.hidden = !abrir; cp.classList.toggle('aberto', abrir);
+    if (abrir) setTimeout(() => l.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30);
+    return;
+  }
   const ch = e.target.closest('[data-cf-chip]');
   if (ch) { _escolher(ch.closest('[data-cf-chips]'), ch.dataset.cfChip); return; }
   const mo = e.target.closest('[data-cf-modal]');
