@@ -459,6 +459,7 @@ export async function abrirEstoque(fonteId) {
       a.itens += q; a.custo += q * (Number(p.custo) || 0); a.venda += q * (Number(p.preco) || 0); return a;
     }, { itens: 0, custo: 0, venda: 0 });
     const corpo = ov.querySelector('.ag-corpo');
+    const rolou = corpo.querySelector('.ag-scroll')?.scrollTop || 0;   // (12/12, Élton) + e − não jogam a tela pro topo
     corpo.innerHTML = `
       <div class="ag-header"><button class="fr-voltar" data-voltar type="button" aria-label="Voltar">${SVG_VOLTAR}</button>
         <div class="ag-title">📦 Estoque · ${_esc(f.nome)}</div></div>
@@ -480,6 +481,7 @@ export async function abrirEstoque(fonteId) {
           </div>`;
         }).join('') : '<div class="fr-vazio-grupo">Nenhum produto ainda. Toque em ＋ Novo produto.</div>'}
       </div>`;
+    if (rolou) corpo.querySelector('.ag-scroll').scrollTop = rolou;
     corpo.querySelector('[data-voltar]').onclick = () => history.back();
     corpo.querySelector('[data-novo]').onclick = () => _editarProduto(null, fonteId, recarregar);
     corpo.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => _editarProduto(prods.find(p => p.id === b.dataset.ed), fonteId, recarregar));
