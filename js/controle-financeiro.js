@@ -664,15 +664,22 @@ function _graficoHtml() {
     const [y, mo, d] = per.ini.split('-').map(Number), [, mf, df] = per.fim.split('-').map(Number);
     const rot = per.tipo === 'mes' ? MESES[mo - 1].slice(0, 3) : `${d}/${mo}`;
     const sub = per.tipo === 'mes' ? String(y) : `a ${df}/${mf}`;
-    return { per, rot, sub, g: 0, p: 0, futuro: per.ini > hoje, atual: per.ini === _p.ini };
+    return { per, rot, sub, g: 0, p: 0, sep: 0, usado: 0, futuro: per.ini > hoje, atual: per.ini === _p.ini };
   });
   for (const i of _j.todos) {
     if (i.status !== 'approved') continue;
     const md = _modal(i);
-    if (md === 'transf' || (md === 'gasto' && MP.DO_NEGOCIO.includes(_cat(i)))) continue;
+    // (12/12, Élton) Cofre de conta fixa ("Internet - Dia 10"): separar já é o gasto, igual à aba Pessoal;
+    // pagar a conta com o dinheiro dele não conta de novo
+    const deConta = i.tipo === 'cofre' && MP.ehCofreDeConta(i.cofre);
+    if (!deConta && (md === 'transf' || (md === 'gasto' && MP.DO_NEGOCIO.includes(_cat(i))))) continue;
     const d = dataEfetiva(i, m), f = fatias.find(x => d >= x.per.ini && d <= x.per.fim); if (!f) continue;
-    if (md === 'ganho') f.g += Number(i.valor) || 0; else f.p += Number(i.valor) || 0;
+    const v = Number(i.valor) || 0;
+    if (deConta) { if (i.direcao === 'guardou') f.sep += v; else f.usado += v; }
+    else if (md === 'ganho') f.g += v;
+    else { f.p += v; const c = i.manual?.conta || ''; if (c.startsWith('cofre:') && MP.ehCofreDeConta(c.slice(6))) f.usado += v; }
   }
+  for (const f of fatias) f.p += f.sep - Math.min(f.usado, f.p);
   const at = fatias[2], saldo = at.g - at.p;
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
   return `<div class="mp-res cf-graf">
