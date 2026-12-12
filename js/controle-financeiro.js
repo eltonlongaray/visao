@@ -556,7 +556,7 @@ function _linha(i, cheio) {
       <div class="mp-item-linha">
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}</div>
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}</div>
-        ${ok && !t && i.tipo === 'entrada' && !_fonte(i) ? `<button class="cf-enviar" data-cf-enviar="${_esc(i.id)}" type="button" aria-label="Mandar pra um negócio">${SVG_ENVIAR}</button>` : ''}
+        ${ok && !t && i.tipo === 'entrada' && !_todas()[i.id]?.venda ? `<button class="cf-enviar" data-cf-enviar="${_esc(i.id)}" type="button" aria-label="Mandar pra um negócio">${SVG_ENVIAR}</button>` : ''}
       </div>
       ${saldo ? `<small class="cf-saldo-mov">💰 ${saldo}</small>` : ''}
       ${mexer && i.tipo === 'transferencia' ? _marcaSelect(i) : ''}
@@ -573,12 +573,13 @@ const SVG_ENVIAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" 
 async function _enviarPraNegocio(i) {
   if (!i) return;
   const R = await import('./renda.js');
-  const fontes = (await R.lerFontes().catch(() => [])).filter(f => !f.pai_id);
+  const fontes = (await R.lerFontes().catch(() => [])).filter(f => f.tipo !== 'grupo' && !String(f.id).startsWith('__'));
   if (!fontes.length) return showToast('Crie um negócio em Negócios primeiro', 'error');
+  const vende = new Set(await _quemVende(R, fontes));
   const ov = document.createElement('div');
   ov.className = 'modal-overlay';
   ov.innerHTML = `<div class="modal rd-modal"><div class="modal-title">${brl(i.valor)}${i.quem ? ' de ' + _esc(i.quem.split(' ')[0]) : ''}: de qual negócio?</div>
-    <div class="cf-env-lista">${fontes.map(f => `<button class="rd-agenda" data-f="${_esc(f.id)}" type="button"><span>${_esc(f.icone || '💼')} ${_esc(f.nome)}</span><small>${R.estiloDe(f)?.k === 'loja' ? 'Abre a Nova venda com esse valor' : 'Marca esse dinheiro como desse negócio'}</small><b>›</b></button>`).join('')}</div>
+    <div class="cf-env-lista">${fontes.map(f => `<button class="rd-agenda" data-f="${_esc(f.id)}" type="button"><span>${_esc(f.icone || '💼')} ${_esc(f.nome)}</span><small>${vende.has(f.id) ? 'Abre o registro da venda com esse valor' : 'Marca esse dinheiro como desse negócio'}</small><b>›</b></button>`).join('')}</div>
     <div class="modal-actions"><button class="btn-secondary" data-x type="button">Cancelar</button></div></div>`;
   document.body.appendChild(ov);
   const fechar = trapModalBack(() => ov.remove());
@@ -587,13 +588,21 @@ async function _enviarPraNegocio(i) {
     const b = e.target.closest('[data-f]'); if (!b) return;
     const f = fontes.find(x => x.id === b.dataset.f);
     fechar(); await new Promise(ok => setTimeout(ok, 120));   // espera o "voltar" do menu
-    if (R.estiloDe(f)?.k === 'loja') {
-      (await import('./renda-ui.js')).abrirVendas(f.id, { valor: i.valor, data: diaISO(new Date(i.data)), conta: 'Mercado Pago', pix: i.id });
-    } else {
+    if (vende.has(f.id)) _abrirVenda(f, i);
+    else {
       try { _marcas = await MP.salvarMarca(i.id, { fonte: `${f.icone || '💼'} ${f.nome}` }); _mexidos.add(i.id); _pintarLista(); showToast(`Marcado como ${f.nome} ✓`, 'success'); }
       catch (err) { showToast(err.message, 'error'); }
     }
   });
+}
+
+// Negócio que vende (Loja ou que tem produto no Estoque): o Pix dele vira o registro da venda
+async function _quemVende(R, fontes) {
+  const ok = await Promise.all(fontes.map(async f => R.estiloDe(f)?.k === 'loja' || (await R.lerProdutos(f.id).catch(() => [])).length > 0));
+  return fontes.filter((f, k) => ok[k]).map(f => f.id);
+}
+async function _abrirVenda(f, i) {
+  (await import('./renda-ui.js')).abrirVendas(f.id, { valor: i.valor, data: diaISO(new Date(i.data)), conta: 'Mercado Pago', pix: i.id });
 }
 
 // De qual renda (Pix de outra conta também pode ser só transferência ou o negócio devolvendo)
@@ -981,6 +990,13 @@ async function _mudou(e) {
       _carregarPeriodo(); return;   // pode ter mudado de semana
     } else if (sel.dataset.mpMarca) {
       const i = _item(sel.dataset.mpMarca), dev = v.startsWith(MP.DEVOLUCAO);
+      // (12/12, Élton) Pix recebido de um negócio que vende: abre o registro da venda (ele marca o Pix ao salvar)
+      if (v && i?.tipo === 'entrada' && !dev && v !== MP.SO_TRANSF) {
+        const R = await import('./renda.js');
+        const fontes = (await R.lerFontes().catch(() => [])).filter(f => `${f.icone || '💼'} ${f.nome}` === v);
+        const [fid] = fontes.length ? await _quemVende(R, fontes) : [];
+        if (fid) { sel.value = ''; sel.disabled = false; _mexidos.delete(i.id); _abrirVenda(fontes.find(f => f.id === fid), i); return; }
+      }
       _marcas = await MP.salvarMarca(sel.dataset.mpMarca, { fonte: v, valor: dev && i ? i.valor : '', data: dev && i ? diaISO(new Date(i.data)) : '' });
       showToast(v === MP.SO_TRANSF ? 'Marcado como transferência.' : dev ? 'Devolução anotada ✓' : v ? 'Renda anotada ✓' : 'Marcação tirada.', 'success');
     } else {
