@@ -598,7 +598,9 @@ function _linha(i, cheio) {
   const sub = [_aba === 'transacoes' && _filtro === 'todas' ? tipoTx : '', onde, oque, quando, MP.STATUS[i.status] || ''].filter(Boolean).map(_esc).join(' · ');
   const saldo = (_sal?.porItem[i.id] || []).map(s => `${_esc(_nomeConta(s.conta))}: ${brl(s.antes)} → ${brl(s.depois)}`).join(' · ');
   const mexer = ok && !t && (cheio || _pendente(i) || _mexidos.has(i.id));
-  return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}">
+  // (12/12, Élton) Sem Editar/Apagar na lista: tocar na transação abre pra editar (o Apagar fica lá dentro)
+  const tocar = t && _aba === 'transacoes';
+  return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}${tocar ? ' cf-item-tocar' : ''}"${tocar ? ` data-cf-editar="${_esc(t.id)}" role="button" tabindex="0"` : ''}>
       <div class="mp-item-linha">
         <div class="mp-item-tx"><b>${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}</div>
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}</div>
@@ -609,7 +611,6 @@ function _linha(i, cheio) {
       ${mexer && i.tipo === 'entrada' && cheio ? _marcaSelect(i, true) : ''}
       ${mexer && cheio && md === 'ganho' ? _semanaSelect(i) : ''}
       ${mexer && i.tipo === 'gasto' ? _catSelect(i) : ''}
-      ${t && _aba === 'transacoes' ? `<div class="cf-acoes"><button class="mt-link-mini" data-cf-editar="${_esc(t.id)}" type="button">✏️ Editar</button><button class="mt-link-mini" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar</button></div>` : ''}
     </div>`;
 }
 
@@ -825,6 +826,7 @@ function _formHtml(tipo, t = null) {
       <label class="cf-data"><span class="cf-lbl">Data</span><input class="rx-num ent-data" name="data" type="date" value="${t?.data || diaISO(new Date())}" required></label></div>
     ${campos}
     ${_conectado ? '<small class="mp-nota cf-aviso-mp">O que passa pelo Mercado Pago (Pix, cartão, cofrinho) já aparece sozinho: registre aqui só o que não aparece, pra não contar duas vezes.</small>' : ''}
+    ${t?.id ? `<button class="cf-apagar-tx" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar transação</button>` : ''}
     </div><div class="rx-linha cf-form-pe"><button class="btn-secondary" data-cf-cancelar type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
   </form>`;
 }
@@ -1048,7 +1050,7 @@ async function _clique(e) {
     const t = (_j?.itens || []).find(i => i.manual?.id === ap.dataset.cfApagar)?.manual; if (!t) return;
     const ok = await confirmModal({ title: 'Apagar essa transação?', message: `${t.descricao} · ${brl(t.valor)} · ${_dataBr(t.data)}. Não dá pra desfazer.`, confirmText: 'Sim, apagar', cancelText: 'Não', danger: true });
     if (!ok) return;
-    try { await apagarTransacao(t.id); _cacheMan = {}; showToast('Apagada.', 'success'); _recarregarNegocio(); _carregarPeriodo(); }
+    try { await apagarTransacao(t.id); if (ap.closest('#cf-pop')) _fecharForm(true); _cacheMan = {}; showToast('Apagada.', 'success'); _recarregarNegocio(); _carregarPeriodo(); }
     catch (er) { showToast(`Não apagou: ${er.message}`, 'error'); }
     return;
   }
