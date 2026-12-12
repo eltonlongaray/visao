@@ -790,11 +790,11 @@ function _formHtml(tipo, t = null) {
     ${lbl('Entrou em')}${_ondeChips('destino', t?.destino || '', 'para')}
     <small class="mp-nota">Guardar no cofre, aportar no negócio e investir não é gasto: é o seu dinheiro mudando de lugar.</small>`;
   // (11/12, Élton) Formulário numa folha que sobe de baixo: corpo rola, Cancelar e Salvar ficam fixos embaixo
-  return `<form class="ent-form cf-form cf-form-${tipo}" data-cf-salvar="${tipo}"><div class="cf-form-corpo">
+  return `<form class="ent-form cf-form cf-form-${tipo}" autocomplete="off" data-cf-salvar="${tipo}"><div class="cf-form-corpo">
     ${topo}
     ${_nomeHtml(tipo, t)}
     <div class="cf-lbl">Detalhe <small>(opcional)</small></div>
-    <input class="rx-nome" name="detalhe" maxlength="200" placeholder="${tipo === 'gasto' ? 'Ex.: material de limpeza e almoço' : 'Ex.: o que foi'}" value="${_esc(t?.detalhe || '')}" aria-label="Detalhe">
+    <input class="rx-nome" name="detalhe" maxlength="200" autocomplete="off" placeholder="${tipo === 'gasto' ? 'Ex.: material de limpeza e almoço' : 'Ex.: o que foi'}" value="${_esc(t?.detalhe || '')}" aria-label="Detalhe">
     <div class="rx-linha cf-vd"><label><span class="cf-lbl">Valor</span><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${valor}" required></label>
       <label class="cf-data"><span class="cf-lbl">Data</span><input class="rx-num ent-data" name="data" type="date" value="${t?.data || diaISO(new Date())}" required></label></div>
     ${campos}
