@@ -138,6 +138,16 @@ async function _gerarRepetidas() {
   _rx = d; _cacheMan = {};
   showToast(`🔁 ${novos.length === 1 ? '1 transação que repete todo mês foi lançada' : `${novos.length} transações que repetem todo mês foram lançadas`}`, 'success');
 }
+// O que passa pelo Mercado Pago já chega sozinho todo mês: repetir ia lançar em dobro
+const _viaMp = conta => _conectado && conta === CONTA_MP;
+function _repeteMp(f) {
+  const lb = f?.querySelector('.cf-repete'); if (!lb) return;
+  const mp = _viaMp(f.querySelector('input[name="conta"]')?.value);
+  lb.querySelector('input').disabled = mp;
+  if (mp) lb.querySelector('input').checked = false;
+  lb.classList.toggle('cf-repete-off', mp);
+  lb.querySelector('small').textContent = mp ? 'Pelo Mercado Pago ela já aparece sozinha todo mês, não precisa repetir' : 'O Falcon lança sozinho no mesmo dia dos próximos meses';
+}
 // Liga/desliga a repetição de uma transação salva
 async function _marcarRepete(tx, repetir) {
   const ja = _recDaTx(tx.id);
@@ -888,6 +898,7 @@ function _escolher(box, v, mexeu = true) {
   box.querySelector('input[type="hidden"]').value = v;
   box.querySelectorAll('[data-cf-chip]').forEach(b => b.classList.toggle('active', b.dataset.cfChip === v));
   if (mexeu) box.dataset.mexeu = '1';
+  if (nome === 'conta') _repeteMp(f);
   const txt = f?.querySelector(`[name="${nome}_nova"]`);
   if (txt) {
     const abre = v === NOVA || v === NOVO_COFRE;
@@ -963,6 +974,7 @@ function _abrirForm(tipo, t = null, pre = null) {
   _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit" data-cf-cancelar><span>${t ? `Editar ${NOME[tipo][0].toUpperCase() + NOME[tipo].slice(1)}` : 'Registrar Transação'}</span><button class="cf-setas" data-cf-cancelar type="button" aria-label="Fechar">${_setas(false)}</button></div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
+  _repeteMp(_pop.querySelector('.cf-form'));
 }
 function _fecharForm(descartar = false) {
   _descartar = descartar;
@@ -1214,7 +1226,7 @@ async function _salvar(e) {
   const bt = f.querySelector('[type="submit"]'); bt.disabled = true;
   try {
     const salva = await salvarTransacao(t);
-    try { if (salva?.id) await _marcarRepete({ ...t, ...salva }, !!f.repete?.checked); } catch (er) { console.warn('[cf] repete', er); }
+    try { if (salva?.id) await _marcarRepete({ ...t, ...salva }, !!f.repete?.checked && !_viaMp(t.conta)); } catch (er) { console.warn('[cf] repete', er); }
     if (tipo !== 'transf' && t.conta) localStorage.setItem('falcon_cf_conta_' + tipo, t.conta);
     const novo = !t.id;
     _fecharForm(true); _cacheMan = {};

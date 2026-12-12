@@ -10373,3 +10373,4 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-pop .cf-repete input { width: 20px; height: 20px; accent-color: #f59e0b; margin: 2px 0 0; flex: 0 0 auto; }
 #cf-pop .cf-repete span { display: flex; flex-direction: column; font-weight: 700; }
 #cf-pop .cf-repete small { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+#cf-pop .cf-repete-off { opacity: .6; cursor: default; }
