@@ -39,7 +39,7 @@ const _hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocal
 const _num = v => { const s = String(v ?? '').replace(/[^\d,.-]/g, ''); if (!s) return 0; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : 0; };
 // (11/12, Élton) Botão verde com 3 setinhas: pra cima com a folha fechada, pra baixo aberta
 // (12/12, Élton) Cards que abrem e fecham pra baixo (Ganhos e gastos aberto, Saldo nas contas fechado)
-const _DOBRA_PADRAO = { graf: true, saldo: false };
+const _DOBRA_PADRAO = { graf: true, saldo: false, lim: false };
 function _dobraAberta(k) { try { const v = localStorage.getItem('falcon_cf_dobra_' + k); return v == null ? _DOBRA_PADRAO[k] : v === '1'; } catch (_) { return _DOBRA_PADRAO[k]; } }
 const _dobraTopo = (k, titulo, valor = '') => `<button class="cf-dobra-top" data-cf-dobra="${k}" type="button" aria-expanded="${_dobraAberta(k)}"><span class="mp-res-tit">${titulo}</span>${valor}<i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(_dobraAberta(k))}</i></button>`;
 const _setas = cima => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${cima ? '' : ' style="transform:rotate(180deg)"'}><path d="M6 9l6-5 6 5M6 15l6-5 6 5M6 21l6-5 6 5"/></svg>`;
@@ -226,6 +226,7 @@ async function _carregarPeriodo() {
   lista.classList.remove('cf-carregando');
   _pintarLista();
   if (_aba === 'raiox') _pintarRaioX();
+  _avisarLimites();
   _guardarDoNegocio(itens.filter(i => !i.manual));
 }
 
@@ -468,6 +469,71 @@ function _recado(real, est, gasto = true) {
 }
 
 // 👤 Pessoal: resultado e cada grupo com estimado × real
+// === (12/12, Élton) 🎯 Limite por categoria (ou por nome de gasto) no mês ===
+// fin_raiox.dados.limites: { id: { cat?: 'variavel', nome?: 'mercado' (sem acento), rotulo, valor } }
+let _limAberto = '';   // '' fechado · '__novo' · id em edição
+const _lims = () => _rx?.limites || {};
+const _nomeDoItem = i => i.manual ? i.manual.descricao : (i.descricao || i.quem || '');
+function _gastoDoLimite(l) {
+  const itens = _j?.mesItens || _j?.itens || [];
+  return itens.filter(i => i.status === 'approved' && _modal(i) === 'gasto' && (l.cat ? _cat(i) === l.cat : _semAcento(_nomeDoItem(i)) === l.nome))
+    .reduce((t, i) => t + (Number(i.valor) || 0), 0);
+}
+const _mesDoLim = () => MESES[Number((_j?.mesRef || _p.ini).slice(5, 7)) - 1];
+function _limFormHtml(id) {
+  const l = _lims()[id] || {};
+  const nomes = [...new Set((_usadas.nomes?.gasto || []).map(x => x.n))].slice(0, 8);
+  const grupos = [['variavel', MP.CATS.variavel], ['fixo', MP.CATS.fixo], ['divida', MP.CATS.divida], ['trabalho', MP.CATS.trabalho]];
+  return `<form class="cf-saldo-form cf-lim-form" data-cf-lim-salvar="${_esc(id)}">
+      ${id === '__novo' ? `<span>Limite pra quê?</span>
+      <div class="cf-bancos">${grupos.map(([k, t]) => `<button class="cf-chip" data-cf-lim-alvo="cat:${k}" data-rotulo="${_esc(t)}" type="button">${_esc(t)}</button>`).join('')}
+        ${nomes.map(n => `<button class="cf-chip" data-cf-lim-alvo="nome:${_esc(n)}" data-rotulo="${_esc(n)}" type="button">${_esc(n)}</button>`).join('')}</div>
+      <input class="rx-nome" name="alvo_txt" maxlength="40" placeholder="Ou escreva o nome do gasto (ex.: Lazer, iFood)" autocomplete="off">
+      <input type="hidden" name="alvo">` : `<span><b>${_esc(l.rotulo)}</b></span>`}
+      <span>Até quanto no mês?</span>
+      <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${l.valor ? Number(l.valor).toFixed(2).replace('.', ',') : ''}" required aria-label="Limite do mês">
+        <button class="btn-primary" type="submit">Salvar</button><button class="btn-secondary" data-cf-lim-x type="button">✕</button></div>
+      ${id !== '__novo' ? `<button class="mt-link-mini" data-cf-lim-tirar="${_esc(id)}" type="button">Tirar esse limite</button>` : ''}
+    </form>`;
+}
+function _limitesHtml(dobra) {
+  const ls = Object.entries(_lims());
+  const linhas = ls.map(([id, l]) => {
+    if (_limAberto === id) return _limFormHtml(id);
+    const g = _gastoDoLimite(l), pct = l.valor ? g / l.valor * 100 : 0;
+    const cor = pct >= 100 ? 'cf-lim-estourou' : pct >= 80 ? 'cf-lim-perto' : '';
+    return `<button class="cf-lim ${cor}" data-cf-lim="${_esc(id)}" type="button">
+        <span class="cf-lim-top"><span>${_esc(l.rotulo)}</span><b>${brl(g)} <small>de ${brl(l.valor)}</small></b></span>
+        <span class="cf-lim-barra"><i style="width:${Math.min(100, Math.round(pct))}%"></i></span>
+        <small class="cf-lim-txt">${pct >= 100 ? `⚠️ Passou ${brl(g - l.valor)} do limite` : `Ainda pode ${brl(l.valor - g)}`}</small>
+      </button>`;
+  }).join('');
+  const corpo = `${linhas}${_limAberto === '__novo' ? _limFormHtml('__novo') : '<button class="cf-saldo-bt cf-conta-nova" data-cf-lim-novo type="button">＋ Novo limite</button>'}
+      ${!ls.length ? '<small class="mp-nota">Defina até quanto quer gastar no mês com um grupo (ex.: gasto variável) ou com um gasto (ex.: Lazer, Mercado). O Falcon avisa quando chegar perto.</small>' : ''}`;
+  const tit = `🎯 Limites de ${_mesDoLim()}`;
+  if (!dobra) return `<div class="mp-res cf-limites"><div class="mp-res-tit">${tit}</div>${corpo}</div>`;
+  return `<div class="mp-res cf-limites">${_dobraTopo('lim', tit)}<div class="cf-dobra-corpo" ${_dobraAberta('lim') || _limAberto ? '' : 'hidden'}>${corpo}</div></div>`;
+}
+// Aviso (uma vez por mês) quando passa de 80% e de 100%
+function _avisarLimites() {
+  const mes = _j?.mesRef || _p.ini.slice(0, 7);
+  if (mes !== diaISO(new Date()).slice(0, 7)) return;
+  for (const [id, l] of Object.entries(_lims())) {
+    const g = _gastoDoLimite(l), pct = l.valor ? g / l.valor * 100 : 0, nivel = pct >= 100 ? 100 : pct >= 80 ? 80 : 0;
+    if (!nivel) continue;
+    const k = `falcon_cf_lim_${id}_${mes}`;
+    let ja = 0; try { ja = Number(localStorage.getItem(k)) || 0; } catch (_) {}
+    if (ja >= nivel) continue;
+    try { localStorage.setItem(k, String(nivel)); } catch (_) {}
+    showToast(nivel === 100 ? `⚠️ ${l.rotulo}: passou do limite do mês (${brl(g)} de ${brl(l.valor)})` : `🎯 ${l.rotulo}: já foi ${Math.round(pct)}% do limite do mês (${brl(g)} de ${brl(l.valor)})`, nivel === 100 ? 'error' : 'info');
+    break;
+  }
+}
+async function _salvarLimite(id, campos) {
+  const d = await MP.mexerDados(d => { const ls = { ...(d.limites || {}) }; if (campos) ls[id] = { ...(ls[id] || {}), ...campos }; else delete ls[id]; d.limites = ls; });
+  _rx = d;
+}
+
 function _abaPessoal() {
   const r = _resumo(), g = _gastos(r);
   const doMes = _j.mesItens ? _resultadoHtml(MP.resumoMovimentos(_j.mesItens, _todas(), _regras), `do mês · ${MESES[Number(_j.mesRef.slice(5, 7)) - 1]}`, true) : '';
@@ -484,7 +550,8 @@ function _abaPessoal() {
       ${g.semCat ? _linhaRes('❔ Sem classificar', g.semCat, 'mp-v-menos') + '<small class="cf-recado">Diga o que foi na aba Transações.</small>' : ''}
       ${_linhaRes('🐷 Guardado e investido', guardou, 'mp-v-mais')}${ideal ? `<small class="cf-recado">🎯 O ideal é guardar 20% do que ganha: ${_p.tipo === 'semana' ? '~' : ''}${brl(ideal)} ${_p.tipo === 'semana' ? 'na semana' : 'no mês'}. Você guardou ${brl(guardou)} (${Math.round(guardou / ideal * 100)}%).</small>` : ''}
       ${!_estimado('fixos') && !_estimado('variaveis') ? '<small class="mp-nota">Faça o Raio-X pra ver aqui o que você estimou × o que aconteceu.</small>' : ''}
-    </div>`;
+    </div>
+    ${_limitesHtml(false)}`;
 }
 
 // Resultado: ganhos − gastos (aporte e investimento NÃO são gasto; conta do negócio fica fora)
@@ -549,7 +616,7 @@ function _abaTransacoes() {
   const pend = itens.filter(_pendente).length;
   // (11/12, Élton) Registrar fica no botão flutuante ＋ (abre um pop-up); aqui vai o gráfico
   const vazio = `<div class="ag-vazio">Nenhuma transação ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.</div>`;
-  return `${_graficoHtml()}${_saldosHtml()}
+  return `${_graficoHtml()}${_saldosHtml()}${_limitesHtml(true)}
     ${pend ? `<div class="cf-pend">❔ ${pend} ${pend === 1 ? 'movimento do Mercado Pago precisa' : 'movimentos do Mercado Pago precisam'} que você diga o que ${pend === 1 ? 'é' : 'são'}: estão marcados aqui embaixo.</div>` : ''}
     <div class="tab-switch cf-seg-filtro">${FILTROS.map(([k, t]) => `<button class="tab-btn ${_filtro === k ? 'active' : ''}" data-cf-filtro="${k}" type="button">${t}</button>`).join('')}</div>
     ${doTipo.length ? _porDia(doTipo) : vazio}
@@ -1096,6 +1163,14 @@ async function _clique(e) {
     return;
   }
   if (e.target.closest('[data-cf-saldo-x]')) { _saldoAberto = ''; _pintarLista(); return; }
+  if (e.target.closest('[data-cf-lim-novo]')) { _limAberto = '__novo'; _pintarLista(); return; }
+  if (e.target.closest('[data-cf-lim-x]')) { _limAberto = ''; _pintarLista(); return; }
+  const la = e.target.closest('[data-cf-lim-alvo]');
+  if (la) { const f = la.closest('form'); f.alvo.value = la.dataset.cfLimAlvo; f.alvo_txt.value = ''; f.alvo.dataset.rotulo = la.dataset.rotulo; f.querySelectorAll('[data-cf-lim-alvo]').forEach(x => x.classList.toggle('active', x === la)); f.valor.focus(); return; }
+  const lt = e.target.closest('[data-cf-lim-tirar]');
+  if (lt) { try { await _salvarLimite(lt.dataset.cfLimTirar, null); _limAberto = ''; _pintarLista(); showToast('Limite tirado.', 'success'); } catch (er) { showToast(er.message, 'error'); } return; }
+  const lm = e.target.closest('[data-cf-lim]');
+  if (lm) { _limAberto = lm.dataset.cfLim; _pintarLista(); return; }
   if (e.target.closest('[data-cf-conta-nova]')) { _saldoAberto = '__nova'; _pintarLista(); _ov.querySelector('.cf-saldo-form [name=conta]')?.focus(); return; }
   const bc = e.target.closest('[data-cf-banco]');
   if (bc) { const f = bc.closest('form'); f.conta.value = bc.dataset.cfBanco; f.querySelectorAll('[data-cf-banco]').forEach(x => x.classList.toggle('active', x === bc)); f.valor.focus(); return; }
@@ -1190,6 +1265,22 @@ async function _mudou(e) {
 }
 
 async function _salvar(e) {
+  const fl = e.target.closest('[data-cf-lim-salvar]');
+  if (fl) {
+    e.preventDefault();
+    const fd = new FormData(fl), valor = _num(fd.get('valor')), id0 = fl.dataset.cfLimSalvar;
+    if (!(valor > 0)) return showToast('Diga até quanto', 'error');
+    let campos = { valor };
+    if (id0 === '__novo') {
+      const txt = String(fd.get('alvo_txt') || '').trim(), alvo = txt ? 'nome:' + txt : String(fd.get('alvo') || '');
+      if (!alvo) return showToast('Escolha pra quê é o limite', 'error');
+      const [tp, v] = [alvo.slice(0, alvo.indexOf(':')), alvo.slice(alvo.indexOf(':') + 1)];
+      campos = tp === 'cat' ? { cat: v, rotulo: fl.alvo.dataset.rotulo || MP.CATS[v] || v, valor } : { nome: _semAcento(v), rotulo: v, valor };
+    }
+    try { await _salvarLimite(id0 === '__novo' ? 'l' + Date.now().toString(36) : id0, campos); _limAberto = ''; _pintarLista(); showToast('Limite salvo ✓', 'success'); }
+    catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); }
+    return;
+  }
   // Informar saldo de uma conta
   const fs = e.target.closest('[data-cf-saldo-salvar]');
   if (fs) {
