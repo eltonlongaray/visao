@@ -753,7 +753,7 @@ function _formHtml(tipo, t = null) {
     // (11/12, Élton) Primeira pergunta: é pessoal ou do negócio? No negócio: reinvestimento ou aporte
     const doNeg = MP.DO_NEGOCIO.includes(t?.categoria || ''), temNeg = _negocios.length > 0;
     const negSel = t?.negocio || (_negocios.length === 1 ? _negocios[0].id : '');
-    topo = temNeg ? _seg('natureza', [['pessoal', '👤 Eu / Trabalho'], ['negocio', '💼 Negócio']], doNeg ? 'negocio' : 'pessoal') : '';
+    topo = temNeg ? _seg('natureza', [['pessoal', '👤 Pessoal'], ['negocio', '💼 Negócio']], doNeg ? 'negocio' : 'pessoal') : '';
     campos = `
     <div class="cf-pessoal" ${doNeg ? 'hidden' : ''}>
       ${lbl('Categoria')}${_chips('categoria', CATS_GASTO.filter(k => k !== 'conta_negocio').map(k => [k, MP.CATS[k]]), doNeg ? '' : t?.categoria || '')}

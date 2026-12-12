@@ -32,7 +32,7 @@ function _bolinha() {
   if (_ind) return _ind;
   _ind = document.createElement('div');
   _ind.className = 'puxar-ind';
-  _ind.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>';
+  _ind.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8" stroke-dasharray="36 14.3"/></svg>';
   document.body.appendChild(_ind);
   return _ind;
 }
