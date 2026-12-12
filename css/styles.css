@@ -10397,3 +10397,15 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-lim-txt { color: var(--muted); font-size: 12.5px; }
 #cf-ov .cf-lim-estourou .cf-lim-txt { color: #ef4444; }
 #cf-ov .cf-lim-form { margin-top: 8px; }
+
+/* (12/12) 💳 saldo no Google */
+.anu-saldo { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; padding: 14px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); border-left: 4px solid #25D366; }
+.anu-saldo.alerta { border-left-color: #e0a100; }
+.anu-saldo-l { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.anu-saldo-l span { font-weight: 700; color: var(--text); }
+.anu-saldo-l b { font-size: 26px; color: var(--text); }
+.anu-saldo small { color: var(--text); font-size: 13.5px; line-height: 1.4; }
+.anu-saldo .anu-saldo-pe { color: var(--muted); font-size: 12px; }
+.anu-saldo .fi-btn { align-self: flex-start; margin-top: 4px; }
+.anu-saldo-hist { font-size: 13px; color: var(--muted); }
+.anu-saldo-hist summary { cursor: pointer; }
