@@ -10442,9 +10442,8 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-uber-hist th:not(:first-child), #cf-ov .cf-uber-hist td:not(:first-child) { text-align: right; }
 #cf-ov .cf-uber-fora td { color: #fbbf24; }
 #cf-ov .cf-uber-corpo:not([hidden]) { display: flex; flex-direction: column; gap: 10px; }
-/* (14/12, Élton) Dia = bloco do jeito do card do dia do Ritual; cada transação é um cardzinho dentro dele */
-#cf-ov .cf-dia-bloco { border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.04); overflow: clip; }
-#cf-ov .cf-dia-bloco .cf-dia { background: linear-gradient(rgba(245,158,11,.14), rgba(245,158,11,.14)), var(--card); border-bottom: 1px solid #f59e0b; border-radius: 13px 13px 0 0; }
-#cf-ov .cf-dia-bloco .cf-lista { gap: 8px; padding: 10px; }
-#cf-ov .cf-dia-bloco .mp-item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+/* (14/12, Élton) Dia = bloco com borda (título como antes, sem cara de botão); cada transação é um cardzinho dentro dele */
+#cf-ov .cf-dia-bloco { border-color: rgba(245,158,11,.45); overflow: clip; }
+#cf-ov .cf-dia-bloco .cf-lista { gap: 8px; padding: 0 10px 10px; }
+#cf-ov .cf-dia-bloco .mp-item { background: rgba(255,255,255,.035); border: 1px solid var(--border); border-radius: 12px; }
 #cf-ov .cf-dia-bloco .mp-item.cf-item-pend { border: 1px solid rgba(245,158,11,.45); border-left: 4px solid #f59e0b; border-radius: 12px; }
