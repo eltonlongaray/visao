@@ -60,6 +60,26 @@ export function ultimoUber(txs = []) {
   };
 }
 
+// (14/12, Élton) Histórico: uma linha por segunda de pagamento (mais nova primeiro) e a média do
+// que foi pago na mão, pra perceber quando uma semana destoa muito.
+export function historicoUber(txs = []) {
+  const sem = {};
+  for (const t of txs) {
+    if (t.tipo !== 'transf' || !ehUber(t.conta) || !t.destino) continue;
+    const seg = segundaDa(t.data), h = sem[seg] ||= { seg, caiu: 0, naMao: 0, banco: '' };
+    if (t.destino === 'Dinheiro') h.naMao = r2(h.naMao + (Number(t.valor) || 0));
+    else { h.caiu = r2(h.caiu + (Number(t.valor) || 0)); h.banco ||= t.destino; }
+  }
+  const linhas = Object.values(sem).filter(h => h.caiu > 0).sort((a, b) => b.seg.localeCompare(a.seg));
+  const comMao = linhas.map(h => h.naMao);
+  const media = comMao.length ? r2(comMao.reduce((a, b) => a + b, 0) / comMao.length) : 0;
+  return { linhas, media };
+}
+// Destoa? Só com 3 semanas ou mais pra comparar: menos da metade ou mais do dobro da média
+export function destoa(valor, media, n) {
+  return n >= 3 && media > 20 && (valor > media * 2 || valor < media * 0.5);
+}
+
 // Segunda-feira da semana do dia (seg a dom)
 export function segundaDa(iso) {
   const [y, m, d] = iso.split('-').map(Number), dt = new Date(y, m - 1, d);

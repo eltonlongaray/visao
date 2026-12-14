@@ -30,7 +30,7 @@ import { periodo, andar, mesesBusca, mesesDo, diaISO, dataEfetiva } from './entr
 import * as MP from './mp-conexao.js';
 import { aoPuxar } from './puxar-atualizar.js';
 import { datasDoFalcon } from './seletor-data.js';
-import * as PU from './pet-uber.js?v=20261214c';
+import * as PU from './pet-uber.js?v=20261214d';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -636,7 +636,7 @@ function _abaNegocios() {
 // (14/12, Élton) Fechamento da Uber: segunda depois das 12h30, card embaixo de Ganhos e gastos
 // "Quanto caiu no Next?" → transferência Uber → banco; a diferença das corridas da semana, se foi
 // paga na mão, vai pro Dinheiro. Mesmo "Ainda não caiu" do Pet (falcon_pet_checkin.tipos.uber).
-let _uber = null, _uberSobra = null, _uberBusca = null;
+let _uber = null, _uberSobra = null, _uberBusca = null, _uberHist = null, _uberHistAberto = false;
 const CK_KEY = 'falcon_pet_checkin';
 function _uberAdiado() {
   try { const st = JSON.parse(localStorage.getItem(CK_KEY)) || {}; return (st.tipos?.uber?.adiadoAte || 0) > Date.now(); } catch (_) { return false; }
@@ -650,9 +650,10 @@ function _uberAdiar() {
 }
 async function _carregarUber() {
   const hoje = diaISO(new Date()), [y, m, d] = hoje.split('-').map(Number);
-  const txs = await lerTransacoes(diaISO(new Date(y, m - 1, d - 35)), hoje).catch(() => []);
+  const txs = await lerTransacoes(diaISO(new Date(y, m - 1, d - 120)), hoje).catch(() => []);
   const rx = await import('./raio-x.js').then(m => m.lerRaioX().then(d => m.temApp(d, PU.CONTA_UBER))).catch(() => false);
   if (!PU.usaUber(txs, hoje, rx)) { _uber = null; return; }
+  _uberHist = PU.historicoUber(txs);
   const c = PU.horaDeFechar(Date.now()) ? PU.contextoUber(txs, hoje, rx) : null;
   _uber = { pergunta: !!c, ...(c || {}), hoje, ultimo: PU.ultimoUber(txs),
     contas: [...new Set(txs.map(t => t.conta).filter(x => x && !x.includes(':') && x !== PU.CONTA_UBER && x !== 'Dinheiro'))].slice(0, 5) };
@@ -665,7 +666,8 @@ function _uberHtml() {
     return `<div class="mp-res cf-uber">
       <div class="mp-res-tit">💵 Sobrou diferença da Uber</div>
       <div class="cf-uber-txt">Tu lançou <b>${brl(u.pendente)}</b> de corridas de ${_ddmmU(u.ini)} a ${_ddmmU(u.fim)} e caíram <b>${brl(u.valor)}</b>. A diferença de <b>${brl(u.sobra)}</b> foi paga na mão pelos passageiros (dinheiro ou Pix)?
-      ${u.valor < u.pendente * 0.7 ? '<br><small>⚠️ Veio bem abaixo do que tu lançou. Se não foi corrida paga na mão, confere no app da Uber.</small>' : ''}</div>
+      ${u.valor < u.pendente * 0.7 ? '<br><small>⚠️ Veio bem abaixo do que tu lançou. Se não foi corrida paga na mão, confere no app da Uber.</small>' : ''}
+      ${_uberHist && PU.destoa(u.sobra, _uberHist.media, _uberHist.linhas.length) ? `<br><small>⚠️ Fora do normal: em média são <b>${brl(_uberHist.media)}</b> pagos na mão por semana. Vale conferir antes.</small>` : ''}</div>
       <div class="cf-uber-bts"><button class="btn-primary" data-cf-uber-sobra="dinheiro" type="button">💵 Sim, passa pro Dinheiro</button><button class="btn-secondary" data-cf-uber-sobra="conferir" type="button">🤔 Vou conferir</button></div>
     </div>`;
   }
@@ -678,6 +680,7 @@ function _uberHtml() {
       <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" required aria-label="Quanto caiu" autocomplete="off">
         <button class="btn-primary" type="submit">Salvar</button></div>
       ${_uberAdiado() ? '<div class="cf-uber-txt"><small>⏰ Ainda não caiu: o card fica aqui até cair.</small></div>' : '<button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-ainda type="button">⏰ Ainda não caiu</button>'}
+      ${_uberHistHtml()}
     </form>`;
   // Resultado: o último pagamento registrado
   const r = u.ultimo, hojeSeg = new Date().getDay() === 1;
@@ -693,7 +696,18 @@ function _uberHtml() {
       ${r.naMao ? linha('Pago na mão (Dinheiro)', r.naMao) : ''}
       ${r.corridas && Math.abs(r.corridas - r.valor - r.naMao) > 0.5 ? linha(r.corridas > r.valor + r.naMao ? 'Diferença' : 'Veio a mais', Math.abs(r.corridas - r.valor - r.naMao)) : ''}
       <div class="cf-uber-txt"><small>Próximo pagamento: ${prox}.</small></div>
+      ${_uberHistHtml()}
     </div>`;
+}
+
+// Histórico: as segundas anteriores, quanto caiu e quanto foi pago na mão, com a média
+function _uberHistHtml() {
+  const h = _uberHist; if (!h || h.linhas.length < 2) return '';
+  const n = h.linhas.length;
+  const lin = h.linhas.slice(0, 12).map(x => `<tr${PU.destoa(x.naMao, h.media, n) ? ' class="cf-uber-fora"' : ''}><td>${_ddmmU(x.seg)}</td><td>${brl(x.caiu)}</td><td>${brl(x.naMao)}${PU.destoa(x.naMao, h.media, n) ? ' ⚠️' : ''}</td></tr>`).join('');
+  return `<button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-hist type="button">📜 ${_uberHistAberto ? 'Esconder histórico' : 'Ver histórico'}</button>
+    ${_uberHistAberto ? `<table class="cf-uber-hist"><tr><th>Segunda</th><th>Caiu</th><th>Na mão</th></tr>${lin}</table>
+    <div class="cf-uber-txt"><small>Média paga na mão: <b>${brl(h.media)}</b> por semana. ⚠️ = bem fora da média.</small></div>` : ''}`;
 }
 
 // 📋 Transações: saldo, registrar e o extrato por dia
@@ -1239,6 +1253,7 @@ async function _clique(e) {
   }
   // Tocou fora do nome: fecha as opções
   if (_pop && !e.target.closest('.cf-nome-box')) _mostrarNomes(_pop.querySelector('.cf-form'), false);
+  if (e.target.closest('[data-cf-uber-hist]')) { _uberHistAberto = !_uberHistAberto; _pintarLista(); return; }
   if (e.target.closest('[data-cf-uber-ainda]')) { _uberAdiar(); _pintarLista(); showToast('Beleza, o card fica aqui até cair 👍', 'success'); return; }
   const us = e.target.closest('[data-cf-uber-sobra]');
   if (us && _uberSobra) {

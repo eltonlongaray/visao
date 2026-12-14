@@ -10436,3 +10436,8 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-uber-lin { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; color: var(--text); }
 #cf-ov .cf-uber-lin span { color: var(--muted); }
 #cf-ov .cf-uber-ok b { color: #4ade80; }
+#cf-ov .cf-uber-hist { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--text); }
+#cf-ov .cf-uber-hist th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 0; border-bottom: 1px solid rgba(245,158,11,.35); }
+#cf-ov .cf-uber-hist td { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+#cf-ov .cf-uber-hist th:not(:first-child), #cf-ov .cf-uber-hist td:not(:first-child) { text-align: right; }
+#cf-ov .cf-uber-fora td { color: #fbbf24; }
