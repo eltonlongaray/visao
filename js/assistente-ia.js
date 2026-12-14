@@ -3937,6 +3937,8 @@ function agendarFimDoDia(ctx) {
 // A fila é montada quando o app abre: até a pergunta aparecer, a nota pode ter
 // sido feita na tela (ou pelo Pet). Relê o dia antes de pedir de novo.
 async function _notaAindaFalta(p) {
+  // Uber: pode ter sido respondida no card do Controle financeiro
+  if (p.tipo === 'uber') { try { return !!(await _contextoUber(Date.now())); } catch { return true; } }
   if (p.tipo !== 'nota' && p.tipo !== 'nota_hoje') return true;
   try {
     const dia = await getDay(p.dados?.diaId);
