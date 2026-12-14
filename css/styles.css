@@ -10455,3 +10455,6 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-mp-nota { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 #cf-ov .cf-mp-nota .rx-nome, #cf-ov .cf-mp-nota .rx-num { width: 100%; }
 #cf-ov .cf-mp-nota .btn-primary { align-self: flex-end; }
+/* (14/12) Dentro do cardzinho aberto: título em cima e campo inteiro embaixo (nada cortado) */
+#cf-ov .cf-lista .mp-marca { flex-direction: column; align-items: stretch; gap: 5px; margin-top: 10px; font-size: 14px; }
+#cf-ov .cf-lista .mp-marca select, #cf-ov .cf-lista .mp-marca input { width: 100%; }
