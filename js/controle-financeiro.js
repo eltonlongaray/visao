@@ -206,7 +206,8 @@ async function _carregarPeriodo() {
   // Pro saldo: do mês mais antigo (período ou data em que informou o saldo) até hoje
   const desde = [_p.ini.slice(0, 7), ...Object.values(_saldos).map(s => String(s.em || '').slice(0, 7)).filter(Boolean)].sort()[0];
   // (11/12) O gráfico mostra 2 períodos antes e 2 depois: busca os meses deles também
-  const doGrafico = _periodosGrafico(_p).flatMap(mesesDo);
+  // (14/12) + 1 período antes: ganho da Uber da semana anterior cai na segunda do 1º período
+  const doGrafico = [andar(_p, -3), ..._periodosGrafico(_p)].flatMap(mesesDo);
   const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes), ...doGrafico])].filter(m => m <= hojeMes).sort();
   if (_conectado && !_saidasMp) _saidasMp = MP.lerSaidas().catch(() => ({ saidas: [] }));
   if (!_uberBusca) _uberBusca = _carregarUber().catch(() => { _uber = null; });
@@ -747,6 +748,14 @@ function _porDia(itens) {
 // esquerda e os 2 seguintes à direita (semana mostra semanas, mês mostra meses). Tocar numa barra
 // vai pra aquele período e a lista embaixo mostra as transações dele.
 // Gasto aqui é o mesmo do Resultado: o que é do negócio (conta e aporte) fica fora.
+// (14/12, Élton) No gráfico o ganho só conta quando cai na conta: corrida da Uber conta na segunda
+// em que a Uber paga; ganho "Vou receber" conta no dia marcado. A lista continua no dia da corrida.
+function _diaQueCai(i, m) {
+  const t = i.manual;
+  if (t?.tipo === 'ganho' && t.recebe_em) return t.recebe_em;
+  if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return _proxSegunda(t.data);
+  return dataEfetiva(i, m);
+}
 const _periodosGrafico = p => [-2, -1, 0, 1, 2].map(n => andar(p, n));
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
@@ -763,7 +772,7 @@ function _graficoHtml() {
     // pagar a conta com o dinheiro dele não conta de novo
     const deConta = i.tipo === 'cofre' && MP.ehCofreDeConta(i.cofre);
     if (!deConta && (md === 'transf' || (md === 'gasto' && MP.DO_NEGOCIO.includes(_cat(i))))) continue;
-    const d = dataEfetiva(i, m), f = fatias.find(x => d >= x.per.ini && d <= x.per.fim); if (!f) continue;
+    const d = md === 'ganho' ? _diaQueCai(i, m) : dataEfetiva(i, m), f = fatias.find(x => d >= x.per.ini && d <= x.per.fim); if (!f) continue;
     const v = Number(i.valor) || 0;
     if (deConta) { if (i.direcao === 'guardou') f.sep += v; else f.usado += v; }
     else if (md === 'ganho') f.g += v;
@@ -1092,7 +1101,7 @@ function _formHtml(tipo, t = null) {
     ${lbl('Recebido em')}${_contaChips('conta', conta)}
     ${lbl('Já caiu na conta?')}${_seg('quando', [['ja', '✅ Já recebi'], ['vai', '⏳ Vou receber']], t?.recebe_em ? 'vai' : 'ja')}
     <label class="cf-recebe" ${t?.recebe_em ? '' : 'hidden'}><span class="cf-lbl">Cai na conta em</span><input class="rx-num" name="recebe_em" type="date" value="${t?.recebe_em || _proxSegunda(t?.data || diaISO(new Date()))}"></label>
-    <small class="mp-nota cf-recebe" ${t?.recebe_em ? '' : 'hidden'}>O ganho conta no dia em que tu ganhou; o saldo da conta só muda no dia em que o dinheiro cai.</small>`;
+    <small class="mp-nota cf-recebe" ${t?.recebe_em ? '' : 'hidden'}>O ganho e o saldo da conta só contam no dia em que o dinheiro cai.</small>`;
   } else campos = `
     ${lbl('Saiu de')}${_ondeChips('conta', conta, 'de')}
     ${lbl('Entrou em')}${_ondeChips('destino', t?.destino || '', 'para')}
