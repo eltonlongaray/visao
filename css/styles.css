@@ -10447,3 +10447,11 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-dia-bloco .cf-lista { gap: 8px; padding: 0 10px 10px; }
 #cf-ov .cf-dia-bloco .mp-item { background: rgba(255,255,255,.035); border: 1px solid var(--border); border-radius: 12px; }
 #cf-ov .cf-dia-bloco .mp-item.cf-item-pend { border: 1px solid rgba(245,158,11,.45); border-left: 4px solid #f59e0b; border-radius: 12px; }
+/* (14/12) Cardzinho aberto: ações e descrição do Mercado Pago */
+#cf-ov .cf-dia-bloco .mp-item.cf-item-aberto { border-color: rgba(245,158,11,.55); }
+#cf-ov .cf-item-acoes { display: flex; gap: 8px; margin-top: 10px; }
+#cf-ov .cf-item-acoes button { flex: 1; }
+#cf-ov .cf-item-apagar { color: #f87171; border-color: rgba(248,113,113,.5); }
+#cf-ov .cf-mp-nota { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+#cf-ov .cf-mp-nota .rx-nome, #cf-ov .cf-mp-nota .rx-num { width: 100%; }
+#cf-ov .cf-mp-nota .btn-primary { align-self: flex-end; }

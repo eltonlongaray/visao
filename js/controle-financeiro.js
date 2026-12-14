@@ -837,12 +837,15 @@ function _linha(i, cheio) {
   const saldo = (_sal?.porItem[i.id] || []).map(s => `${_esc(_nomeConta(s.conta))}: ${brl(s.antes)} → ${brl(s.depois)}`).join(' · ');
   const mexer = ok && !t && (cheio || _pendente(i) || _mexidos.has(i.id));
   // (12/12, Élton) Sem Editar/Apagar na lista: tocar na transação abre pra editar (o Apagar fica lá dentro)
-  const tocar = t && _aba === 'transacoes';
-  // (14/12, Élton) Movimento do Mercado Pago: tocar abre as opções pra corrigir o que é (e fecha de novo)
-  const tocarMp = !t && ok && i.tipo !== 'cofre' && _aba === 'transacoes';
-  return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}${tocar || tocarMp ? ' cf-item-tocar' : ''}"${tocar ? ` data-cf-editar="${_esc(t.id)}" role="button" tabindex="0"` : tocarMp ? ` data-cf-mexer="${_esc(i.id)}" role="button" tabindex="0"` : ''}>
+  // (14/12, Élton) Tocar em qualquer transação abre o cardzinho pra baixo (igual ao Kanban) e tocar de novo fecha.
+  // Lançada na mão: ✏️ Editar e 🗑️ Apagar. Mercado Pago: o que é, descrição e parcelas que faltam.
+  const tocar = _aba === 'transacoes' && (t || (ok && i.tipo !== 'cofre'));
+  const chave = t ? 'm:' + t.id : i.id, aberto = tocar && _mexidos.has(chave);
+  const mk = !t ? _marcas[i.id] || {} : {};
+  const notaMp = !t && (mk.nota || mk.faltam) ? `<small class="cf-detalhe">${mk.nota ? '📝 ' + _esc(mk.nota) : ''}${mk.nota && mk.faltam ? ' · ' : ''}${mk.faltam ? `💳 faltam ${_esc(mk.faltam)} parcela${Number(mk.faltam) === 1 ? '' : 's'}` : ''}</small>` : '';
+  return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}${tocar ? ' cf-item-tocar' : ''}${aberto ? ' cf-item-aberto' : ''}"${tocar ? ` data-cf-mexer="${_esc(chave)}" role="button" tabindex="0" aria-expanded="${aberto}"` : ''}>
       <div class="mp-item-linha">
-        <div class="mp-item-tx"><b>${t && _recDaTx(t.id) ? '🔁 ' : ''}${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}</div>
+        <div class="mp-item-tx"><b>${t && _recDaTx(t.id) ? '🔁 ' : ''}${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}${notaMp}</div>
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}</div>
         ${ok && !t && i.tipo === 'entrada' && (!_todas()[i.id]?.venda || _todas()[i.id]?.venda === 'sem-produto') ? `<button class="cf-enviar" data-cf-enviar="${_esc(i.id)}" type="button" aria-label="Mandar pra um negócio">${SVG_ENVIAR}</button>` : ''}
       </div>
@@ -851,7 +854,18 @@ function _linha(i, cheio) {
       ${mexer && i.tipo === 'entrada' && (cheio || _mexidos.has(i.id)) ? _marcaSelect(i, true) : ''}
       ${mexer && (cheio || _mexidos.has(i.id)) && md === 'ganho' ? _semanaSelect(i) : ''}
       ${mexer && i.tipo === 'gasto' ? _catSelect(i) : ''}
+      ${aberto && !t ? _notaMpHtml(i, mk) : ''}
+      ${aberto && t ? `<div class="cf-item-acoes"><button class="btn-secondary" data-cf-editar="${_esc(t.id)}" type="button">✏️ Editar</button><button class="btn-secondary cf-item-apagar" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar</button></div>` : ''}
     </div>`;
+}
+// Descrição do movimento do Mercado Pago (e as parcelas que faltam, se for dívida)
+function _notaMpHtml(i, mk) {
+  const divida = MP.catDe(i, _marcas, _regras).cat === 'divida';
+  return `<form class="cf-mp-nota" data-cf-mp-nota="${_esc(i.id)}">
+      <label class="mp-marca"><span>📝 Descrição</span><input class="rx-nome" name="nota" maxlength="120" value="${_esc(mk.nota || '')}" placeholder="O que foi isso?" autocomplete="off"></label>
+      ${divida ? `<label class="mp-marca"><span>💳 Parcelas que faltam</span><input class="rx-num" name="faltam" type="number" min="0" max="600" inputmode="numeric" value="${_esc(mk.faltam || '')}" placeholder="0"></label>` : ''}
+      <button class="btn-primary" type="submit">Salvar</button>
+    </form>`;
 }
 
 // (12/12, Élton) Atalho: o dinheiro que caiu no Mercado Pago vai pro negócio certo. Loja → abre a Nova venda
@@ -1334,7 +1348,7 @@ async function _clique(e) {
     return;
   }
   const mx = e.target.closest('[data-cf-mexer]');
-  if (mx && !e.target.closest('select, label, button, a')) {
+  if (mx && !e.target.closest('select, label, button, a, input, form')) {
     const id = mx.dataset.cfMexer;
     if (_mexidos.has(id)) _mexidos.delete(id); else _mexidos.add(id);
     _pintarLista(); return;
@@ -1424,6 +1438,16 @@ async function _mudou(e) {
 }
 
 async function _salvar(e) {
+  const fn = e.target.closest('[data-cf-mp-nota]');
+  if (fn) {
+    e.preventDefault();
+    const fd = new FormData(fn), id = fn.dataset.cfMpNota, nota = String(fd.get('nota') || '').trim(), faltam = fd.has('faltam') ? String(fd.get('faltam') || '').trim() : undefined;
+    fn.querySelector('[type="submit"]').disabled = true;
+    try { _marcas = await MP.salvarMarca(id, { nota, ...(faltam !== undefined ? { faltam } : {}) }); }
+    catch (er) { fn.querySelector('[type="submit"]').disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
+    _mexidos.delete(id); _pintarLista(); showToast('Salvo ✓', 'success');
+    return;
+  }
   const fu = e.target.closest('[data-cf-uber-salvar]');
   if (fu && _uber?.pergunta) {
     e.preventDefault();
