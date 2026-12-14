@@ -41,6 +41,25 @@ export function contextoUber(txs = [], hoje, noRaioX = false) {
   return { banco, pendente, ini, fim };
 }
 
+// (14/12, Élton) O card do Controle nunca some pra quem é motorista: ou pergunta, ou mostra o resultado.
+export function usaUber(txs = [], hoje, noRaioX = false) {
+  return noRaioX || txs.some(t => t.tipo === 'ganho' && ehUber(t.conta) && t.data >= menos(hoje, 21));
+}
+// Último fechamento registrado: quanto caiu, onde, a semana, as corridas lançadas e o que foi pago na mão
+export function ultimoUber(txs = []) {
+  const pg = txs.filter(t => t.tipo === 'transf' && ehUber(t.conta) && t.destino && t.destino !== 'Dinheiro')
+    .sort((a, b) => String(b.data).localeCompare(String(a.data)))[0];
+  if (!pg) return null;
+  const seg = segundaDa(pg.data), ini = menos(seg, 7), fim = menos(seg, 1);
+  const soma = f => r2(txs.filter(f).reduce((s, t) => s + (Number(t.valor) || 0), 0));
+  return {
+    data: pg.data, ini, fim, banco: pg.destino,
+    valor: soma(t => t.tipo === 'transf' && ehUber(t.conta) && t.destino === pg.destino && t.data >= seg && t.data <= menos(seg, -6)),
+    naMao: soma(t => t.tipo === 'transf' && ehUber(t.conta) && t.destino === 'Dinheiro' && t.data >= seg && t.data <= menos(seg, -6)),
+    corridas: soma(t => t.tipo === 'ganho' && ehUber(t.conta) && t.data >= ini && t.data <= fim),
+  };
+}
+
 // Segunda-feira da semana do dia (seg a dom)
 export function segundaDa(iso) {
   const [y, m, d] = iso.split('-').map(Number), dt = new Date(y, m - 1, d);

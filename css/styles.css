@@ -10433,3 +10433,6 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 /* (14/12) Raio-X: fontes de renda de aplicativo */
 .rx-apps-tit { margin-top: 6px; font-weight: 600; color: var(--text); }
 .rx-apps { margin: 4px 0 10px; }
+#cf-ov .cf-uber-lin { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; color: var(--text); }
+#cf-ov .cf-uber-lin span { color: var(--muted); }
+#cf-ov .cf-uber-ok b { color: #4ade80; }

@@ -30,7 +30,7 @@ import { periodo, andar, mesesBusca, mesesDo, diaISO, dataEfetiva } from './entr
 import * as MP from './mp-conexao.js';
 import { aoPuxar } from './puxar-atualizar.js';
 import { datasDoFalcon } from './seletor-data.js';
-import * as PU from './pet-uber.js?v=20261214b';
+import * as PU from './pet-uber.js?v=20261214c';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -649,14 +649,16 @@ function _uberAdiar() {
   } catch (_) {}
 }
 async function _carregarUber() {
-  if (!PU.horaDeFechar(Date.now())) { _uber = null; return; }
   const hoje = diaISO(new Date()), [y, m, d] = hoje.split('-').map(Number);
   const txs = await lerTransacoes(diaISO(new Date(y, m - 1, d - 35)), hoje).catch(() => []);
   const rx = await import('./raio-x.js').then(m => m.lerRaioX().then(d => m.temApp(d, PU.CONTA_UBER))).catch(() => false);
-  const c = PU.contextoUber(txs, hoje, rx);
-  _uber = c && { ...c, hoje, contas: [...new Set(txs.map(t => t.conta).filter(x => x && !x.includes(':') && x !== PU.CONTA_UBER && x !== 'Dinheiro'))].slice(0, 5) };
+  if (!PU.usaUber(txs, hoje, rx)) { _uber = null; return; }
+  const c = PU.horaDeFechar(Date.now()) ? PU.contextoUber(txs, hoje, rx) : null;
+  _uber = { pergunta: !!c, ...(c || {}), hoje, ultimo: PU.ultimoUber(txs),
+    contas: [...new Set(txs.map(t => t.conta).filter(x => x && !x.includes(':') && x !== PU.CONTA_UBER && x !== 'Dinheiro'))].slice(0, 5) };
 }
 const _ddmmU = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+// (14/12, Élton) O card nunca some: pergunta (segunda 12h30 até responder), sobra, ou o resultado da semana
 function _uberHtml() {
   if (_uberSobra) {
     const u = _uberSobra;
@@ -667,16 +669,31 @@ function _uberHtml() {
       <div class="cf-uber-bts"><button class="btn-primary" data-cf-uber-sobra="dinheiro" type="button">💵 Sim, passa pro Dinheiro</button><button class="btn-secondary" data-cf-uber-sobra="conferir" type="button">🤔 Vou conferir</button></div>
     </div>`;
   }
-  if (!_uber || _uberAdiado()) return '';
+  if (!_uber) return '';
   const u = _uber;
-  return `<form class="mp-res cf-uber" data-cf-uber-salvar>
+  if (u.pergunta) return `<form class="mp-res cf-uber" data-cf-uber-salvar>
       <div class="mp-res-tit">💵 A Uber já pagou a semana?</div>
       <div class="cf-uber-txt">${u.pendente ? `Corridas lançadas de ${_ddmmU(u.ini)} a ${_ddmmU(u.fim)}: <b>${brl(u.pendente)}</b>. ` : ''}Quanto caiu ${u.banco ? `no <b>${_esc(u.banco)}</b>` : 'na tua conta'}?</div>
       ${u.banco ? '' : `<select class="rx-sel" name="banco" required aria-label="Em qual conta caiu"><option value="">Em qual conta caiu?</option>${u.contas.map(c => `<option>${_esc(c)}</option>`).join('')}</select>`}
       <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" required aria-label="Quanto caiu" autocomplete="off">
         <button class="btn-primary" type="submit">Salvar</button></div>
-      <button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-ainda type="button">⏰ Ainda não caiu</button>
+      ${_uberAdiado() ? '<div class="cf-uber-txt"><small>⏰ Ainda não caiu: o card fica aqui até cair.</small></div>' : '<button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-ainda type="button">⏰ Ainda não caiu</button>'}
     </form>`;
+  // Resultado: o último pagamento registrado
+  const r = u.ultimo, hojeSeg = new Date().getDay() === 1;
+  const [sa, sm, sd] = PU.segundaDa(u.hoje).split('-').map(Number);
+  const prox = hojeSeg && r?.data < u.hoje ? 'hoje por volta das 12h30' : `segunda ${_ddmmU(diaISO(new Date(sa, sm - 1, sd + 7)))}`;
+  if (!r) return `<div class="mp-res cf-uber"><div class="mp-res-tit">💵 Pagamento da Uber</div>
+      <div class="cf-uber-txt">A Uber paga a semana na segunda, por volta das 12h30. Aí eu pergunto aqui quanto caiu.</div></div>`;
+  const linha = (rot, v, cls = '') => `<div class="cf-uber-lin${cls}"><span>${rot}</span><b>${brl(v)}</b></div>`;
+  return `<div class="mp-res cf-uber">
+      <div class="mp-res-tit">✅ Uber da semana ${_ddmmU(r.ini)} a ${_ddmmU(r.fim)}</div>
+      ${r.corridas ? linha('Corridas lançadas', r.corridas) : ''}
+      ${linha(`Caiu no ${_esc(r.banco)}`, r.valor, ' cf-uber-ok')}
+      ${r.naMao ? linha('Pago na mão (Dinheiro)', r.naMao) : ''}
+      ${r.corridas && Math.abs(r.corridas - r.valor - r.naMao) > 0.5 ? linha(r.corridas > r.valor + r.naMao ? 'Diferença' : 'Veio a mais', Math.abs(r.corridas - r.valor - r.naMao)) : ''}
+      <div class="cf-uber-txt"><small>Próximo pagamento: ${prox}.</small></div>
+    </div>`;
 }
 
 // 📋 Transações: saldo, registrar e o extrato por dia
@@ -1222,7 +1239,7 @@ async function _clique(e) {
   }
   // Tocou fora do nome: fecha as opções
   if (_pop && !e.target.closest('.cf-nome-box')) _mostrarNomes(_pop.querySelector('.cf-form'), false);
-  if (e.target.closest('[data-cf-uber-ainda]')) { _uberAdiar(); _pintarLista(); showToast('Beleza, pergunto de novo mais tarde 👍', 'success'); return; }
+  if (e.target.closest('[data-cf-uber-ainda]')) { _uberAdiar(); _pintarLista(); showToast('Beleza, o card fica aqui até cair 👍', 'success'); return; }
   const us = e.target.closest('[data-cf-uber-sobra]');
   if (us && _uberSobra) {
     const u = _uberSobra;
@@ -1233,7 +1250,7 @@ async function _clique(e) {
       showToast(`${brl(u.sobra)} passados pro Dinheiro ✓`, 'success');
       _cacheMan = {};
     }
-    _uberSobra = null;
+    _uberSobra = null; _uberBusca = null;
     _carregarPeriodo();
     return;
   }
@@ -1381,7 +1398,7 @@ async function _mudou(e) {
 
 async function _salvar(e) {
   const fu = e.target.closest('[data-cf-uber-salvar]');
-  if (fu && _uber) {
+  if (fu && _uber?.pergunta) {
     e.preventDefault();
     const fd = new FormData(fu), v = _num(fd.get('valor')), banco = _uber.banco || String(fd.get('banco') || '');
     if (!(v > 0)) return showToast('Diga quanto caiu', 'error');
@@ -1391,7 +1408,7 @@ async function _salvar(e) {
     try { await salvarTransacao({ tipo: 'transf', data: u.hoje, valor: v, conta: PU.CONTA_UBER, destino: banco, descricao: 'Pagamento da Uber', detalhe: semana }); }
     catch (er) { fu.querySelector('[type="submit"]').disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
     const sobra = Math.round((u.pendente - v) * 100) / 100;
-    _uber = null; _cacheMan = {};
+    _uber = null; _uberBusca = null; _cacheMan = {};
     if (u.pendente && sobra > 0.5) _uberSobra = { ...u, valor: v, sobra };
     showToast(u.pendente && sobra < -0.5 ? `Registrado ✓ Caíram ${brl(-sobra)} a mais do que as corridas lançadas: vê se faltou algum dia.` : 'Pagamento da Uber registrado ✓', 'success');
     _carregarPeriodo();
