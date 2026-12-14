@@ -3890,10 +3890,10 @@ async function prepararCheckin() {
 
 // (14/12) Fechamento da Uber: só na segunda lê as transações (o resto da semana nem busca)
 async function _contextoUber(agora) {
-  if (new Date(agora).getDay() !== 1) return null;
   const [PU, TX] = await Promise.all([import('./pet-uber.js?v=20261214a'), import('./transacoes.js')]);
   const hoje = dayId(new Date(agora));
   const txs = await TX.lerTransacoes(dayId(new Date(agora - 35 * 86400000)), hoje);
+  if (!PU.horaDeFechar(agora)) return null;
   const c = PU.contextoUber(txs, hoje);
   if (!c) return null;
   // Contas pra escolher, se ainda não se sabe em qual banco a Uber paga

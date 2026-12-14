@@ -4,6 +4,8 @@
 // BLOCO 1: contextoUber (lê as transações e diz se dá pra perguntar)
 // BLOCO 2: lerValor (frase → valor que caiu)
 // ─────────────────────────────────────────────────────────────
+// Só aparece pra quem trabalha com aplicativo: quem tem ganho lançado na conta "Uber" nas últimas
+// 3 semanas. Quem não usa essa conta nunca vê a pergunta.
 // A Uber paga a semana (seg a dom) na segunda por volta das 12h30, no banco da pessoa (não é o
 // Mercado Pago, então não entra sozinho). Depois das 12h30 o Pet pergunta "quanto caiu?",
 // registra a transferência Uber → banco e, se sobrou diferença (corrida paga na mão, em dinheiro
@@ -26,21 +28,28 @@ export function contextoUber(txs = [], hoje) {
   const usa = txs.some(t => t.tipo === 'ganho' && ehUber(t.conta) && t.data >= menos(hoje, 21));
   if (!usa) return null;
   const saiuDaUber = txs.filter(t => t.tipo === 'transf' && ehUber(t.conta));
-  if (saiuDaUber.some(t => t.data === hoje)) return null;   // já fechou hoje
+  // (14/12) A Uber às vezes atrasa: a pergunta fica até a pessoa responder, de segunda a domingo
+  const seg = segundaDa(hoje);
+  if (saiuDaUber.some(t => t.data >= seg && t.data <= hoje && t.destino !== 'Dinheiro')) return null;   // já fechou essa semana
   // Pra onde a Uber costuma pagar: o banco da última transferência (fora Dinheiro e cofres)
   const banco = saiuDaUber.filter(t => t.destino && !/^(cofre|negocio):/.test(t.destino) && t.destino !== 'invest' && t.destino !== 'Dinheiro')
     .sort((a, b) => String(b.data).localeCompare(String(a.data)))[0]?.destino || null;
-  // A semana que cai hoje: de segunda passada a domingo
-  const ini = menos(hoje, 7), fim = menos(hoje, 1);
+  // A semana que a Uber paga agora: de segunda passada a domingo
+  const ini = menos(seg, 7), fim = menos(seg, 1);
   const pendente = r2(txs.filter(t => t.tipo === 'ganho' && ehUber(t.conta) && t.data >= ini && t.data <= fim)
     .reduce((s, t) => s + (Number(t.valor) || 0), 0));
   return { banco, pendente, ini, fim };
 }
 
-// Já passou das 12h30 de segunda?
+// Segunda-feira da semana do dia (seg a dom)
+export function segundaDa(iso) {
+  const [y, m, d] = iso.split('-').map(Number), dt = new Date(y, m - 1, d);
+  return menos(iso, (dt.getDay() + 6) % 7);
+}
+// Já passou das 12h30 de segunda? (vale até domingo: a pergunta espera a resposta)
 export function horaDeFechar(agora) {
   const d = new Date(agora);
-  return d.getDay() === 1 && d.getHours() * 60 + d.getMinutes() >= HORA_UBER[0] * 60 + HORA_UBER[1];
+  return d.getDay() !== 1 || d.getHours() * 60 + d.getMinutes() >= HORA_UBER[0] * 60 + HORA_UBER[1];
 }
 
 // === BLOCO 2: lerValor ===

@@ -189,13 +189,14 @@ function regraCorrida({ corridas, agora }) {
 // e ainda não registrou a transferência de hoje)
 function regraUber({ uber, agora }) {
   const d = new Date(agora);
-  if (!uber || d.getDay() !== 1 || d.getHours() * 60 + d.getMinutes() < 12 * 60 + 30) return null;
+  // De segunda 12h30 até domingo (a Uber às vezes atrasa), enquanto não for respondida
+  if (!uber || (d.getDay() === 1 && d.getHours() * 60 + d.getMinutes() < 12 * 60 + 30)) return null;
   const limpa = (x) => String(x || '').replace(/[&<>"']/g, '').trim();
   return {
     tipo: 'uber',
     conversa: true,
     dados: uber,
-    texto: `💵 A Uber já pagou a semana? Quanto caiu ${uber.banco ? `no <strong>${limpa(uber.banco)}</strong>` : 'na tua conta'} hoje? É só me falar o valor.`,
+    texto: `💵 A Uber já pagou a semana? Quanto caiu ${uber.banco ? `no <strong>${limpa(uber.banco)}</strong>` : 'na tua conta'}? É só me falar o valor.`,
     botoes: [],
   };
 }
@@ -204,7 +205,7 @@ function regraUber({ uber, agora }) {
 // BLOCO 3: ESCOLHER A PERGUNTA DO DIA
 // ═══════════════════════════════════════════════════════════════
 const ORDEM = [regraUber, regraParou, regraRitmo, regraOntem, regraCorrida, regraNota, regraNotaHoje, regraPeso];
-export const FOLGA = { parou: 7, ritmo: 7, peso: 7, ontem: 1, nota: 1, nota_hoje: 0.5, corrida_semana: 1, uber: 0.3 };       // dias depois de perguntar
+export const FOLGA = { parou: 7, ritmo: 7, peso: 7, ontem: 1, nota: 1, nota_hoje: 0.5, corrida_semana: 1, uber: 1 };       // dias depois de perguntar
 export const ADIA = { parou: 30, ritmo: 30, peso: 30, ontem: 1, nota: 1, nota_hoje: 0.5, corrida_semana: 1, uber: 0.08 };     // dias depois do "Depois" (uber: ~2h)
 
 // `estado` = { tipos: { [tipo]: { perguntadoEm, adiadoAte } } }

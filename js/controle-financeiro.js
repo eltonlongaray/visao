@@ -40,7 +40,7 @@ const _hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocal
 const _num = v => { const s = String(v ?? '').replace(/[^\d,.-]/g, ''); if (!s) return 0; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? n : 0; };
 // (11/12, Élton) Botão verde com 3 setinhas: pra cima com a folha fechada, pra baixo aberta
 // (12/12, Élton) Cards que abrem e fecham pra baixo (Ganhos e gastos aberto, Saldo nas contas fechado)
-const _DOBRA_PADRAO = { graf: true, saldo: false, lim: false };
+const _DOBRA_PADRAO = { uber: true, graf: true, saldo: false, lim: false };
 function _dobraAberta(k) { try { const v = localStorage.getItem('falcon_cf_dobra_' + k); return v == null ? _DOBRA_PADRAO[k] : v === '1'; } catch (_) { return _DOBRA_PADRAO[k]; } }
 const _dobraTopo = (k, titulo, valor = '') => `<button class="cf-dobra-top" data-cf-dobra="${k}" type="button" aria-expanded="${_dobraAberta(k)}"><span class="mp-res-tit">${titulo}</span>${valor}<i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(_dobraAberta(k))}</i></button>`;
 const _setas = cima => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${cima ? '' : ' style="transform:rotate(180deg)"'}><path d="M6 9l6-5 6 5M6 15l6-5 6 5M6 21l6-5 6 5"/></svg>`;
@@ -669,12 +669,14 @@ function _uberHtml() {
   if (!_uber || _uberAdiado()) return '';
   const u = _uber;
   return `<form class="mp-res cf-uber" data-cf-uber-salvar>
-      <div class="mp-res-tit">💵 A Uber já pagou a semana?</div>
-      <div class="cf-uber-txt">${u.pendente ? `Corridas lançadas de ${_ddmmU(u.ini)} a ${_ddmmU(u.fim)}: <b>${brl(u.pendente)}</b>. ` : ''}Quanto caiu ${u.banco ? `no <b>${_esc(u.banco)}</b>` : 'na tua conta'} hoje?</div>
+      ${_dobraTopo('uber', '💵 A Uber já pagou a semana?')}
+      <div class="cf-dobra-corpo" ${_dobraAberta('uber') ? '' : 'hidden'}>
+      <div class="cf-uber-txt">${u.pendente ? `Corridas lançadas de ${_ddmmU(u.ini)} a ${_ddmmU(u.fim)}: <b>${brl(u.pendente)}</b>. ` : ''}Quanto caiu ${u.banco ? `no <b>${_esc(u.banco)}</b>` : 'na tua conta'}?</div>
       ${u.banco ? '' : `<select class="rx-sel" name="banco" required aria-label="Em qual conta caiu"><option value="">Em qual conta caiu?</option>${u.contas.map(c => `<option>${_esc(c)}</option>`).join('')}</select>`}
       <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" required aria-label="Quanto caiu" autocomplete="off">
         <button class="btn-primary" type="submit">Salvar</button></div>
       <button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-ainda type="button">⏰ Ainda não caiu</button>
+      </div>
     </form>`;
 }
 
