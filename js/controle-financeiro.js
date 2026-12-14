@@ -312,7 +312,8 @@ function _efeitos(i) {
   const v = Number(i.valor) || 0, t = i.manual;
   if (!t) {   // Mercado Pago
     if (i.tipo === 'entrada') return [[CONTA_MP, Number(i.liquido) || v]];
-    if (i.tipo === 'transferencia') return [[CONTA_MP, v]];
+    // (14/12) Transferência entre contas tuas com a conta de onde veio: sai de lá também
+    if (i.tipo === 'transferencia') { const mk = _marcas[i.id] || {}; return mk.fonte === MP.SO_TRANSF && mk.de ? [[CONTA_MP, v], [mk.de, -v]] : [[CONTA_MP, v]]; }
     if (i.tipo === 'gasto') return [[CONTA_MP, -v]];
     if (i.tipo === 'cofre') { const c = 'cofre:' + (i.cofre || 'Cofrinho'); return i.direcao === 'guardou' ? [[CONTA_MP, -v], [c, v]] : [[CONTA_MP, v], [c, -v]]; }
     return [];
@@ -820,8 +821,9 @@ function _linha(i, cheio) {
   } else {
     const dev = _ehDev(i) && _negocios.find(n => MP.DEVOLUCAO + n.id === _fonte(i));
     // Pix de outra conta marcado como renda: o nome é a renda (ex.: 🚗 Uber), não quem mandou
-    nome = dev ? `↩️ ${dev.nome} te devolveu` : i.tipo === 'transferencia' ? (md === 'ganho' ? _fonte(i) : 'Veio de outra conta sua') : (i.descricao || i.quem || (i.tipo === 'entrada' ? 'Recebimento' : 'Pagamento'));
-    onde = `🔗 Mercado Pago${MP.METODO[i.metodo] ? ' · ' + MP.METODO[i.metodo] : ''}`;
+    const de = i.tipo === 'transferencia' && _fonte(i) === MP.SO_TRANSF ? _marcas[i.id]?.de : '';
+    nome = dev ? `↩️ ${dev.nome} te devolveu` : i.tipo === 'transferencia' ? (md === 'ganho' ? _fonte(i) : de ? `Veio do ${_nomeConta(de)}` : 'Veio de outra conta sua') : (i.descricao || i.quem || (i.tipo === 'entrada' ? 'Recebimento' : 'Pagamento'));
+    onde = `${de ? _nomeConta(de) + ' → ' : ''}🔗 Mercado Pago${MP.METODO[i.metodo] ? ' · ' + MP.METODO[i.metodo] : ''}`;
   }
   if (md === 'gasto') { cls = 'mp-v-menos'; sinal = '−'; oque = (MP.CATS[cat] || '❔ sem classificar') + (MP.DO_NEGOCIO.includes(cat) && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : ''); }
   else if (md === 'ganho') { cls = 'mp-v-mais'; sinal = '+'; oque = i.tipo !== 'transferencia' && _fonte(i) && !_fonte(i).startsWith('__') ? _fonte(i) : ''; }
@@ -851,12 +853,22 @@ function _linha(i, cheio) {
       </div>
       ${saldo ? `<small class="cf-saldo-mov">💰 ${saldo}</small>` : ''}
       ${mexer && i.tipo === 'transferencia' ? _marcaSelect(i) : ''}
+      ${mexer && i.tipo === 'transferencia' && _fonte(i) === MP.SO_TRANSF ? _deSelect(i) : ''}
       ${mexer && i.tipo === 'entrada' && (cheio || _mexidos.has(i.id)) ? _marcaSelect(i, true) : ''}
       ${mexer && (cheio || _mexidos.has(i.id)) && md === 'ganho' ? _semanaSelect(i) : ''}
       ${mexer && i.tipo === 'gasto' ? _catSelect(i) : ''}
       ${aberto && !t ? _notaMpHtml(i, mk) : ''}
       ${aberto && t ? `<div class="cf-item-acoes"><button class="btn-secondary" data-cf-editar="${_esc(t.id)}" type="button">✏️ Editar</button><button class="btn-secondary cf-item-apagar" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar</button></div>` : ''}
     </div>`;
+}
+// (14/12, Élton) Transferência entre contas tuas: de qual conta veio (ex.: Next)
+function _deSelect(i) {
+  const de = _marcas[i.id]?.de || '', contas = _contasSaldo().filter(c => c !== CONTA_MP && !c.startsWith('cofre:'));
+  if (de && !contas.includes(de)) contas.push(de);
+  return `<label class="mp-marca"><span>De qual conta veio?</span>
+    <select class="rx-sel" data-mp-de="${_esc(i.id)}" aria-label="De qual conta veio">
+      <option value=""${!de ? ' selected' : ''}>Escolher…</option>${contas.map(c => `<option value="${_esc(c)}"${de === c ? ' selected' : ''}>${_esc(_nomeConta(c))}</option>`).join('')}
+    </select></label>`;
 }
 // Descrição do movimento do Mercado Pago (e as parcelas que faltam, se for dívida)
 function _notaMpHtml(i, mk) {
@@ -1403,11 +1415,16 @@ function _digitou(e) {
 
 async function _mudou(e) {
   // Movimentos do Mercado Pago
-  const sel = e.target.closest('[data-mp-marca], [data-mp-cat], [data-mp-neg], [data-mp-ref]'); if (!sel) return;
+  const sel = e.target.closest('[data-mp-marca], [data-mp-cat], [data-mp-neg], [data-mp-ref], [data-mp-de]'); if (!sel) return;
   const v = sel.value;
   sel.disabled = true;
-  _mexidos.add(sel.dataset.mpMarca || sel.dataset.mpCat || sel.dataset.mpNeg || sel.dataset.mpRef);
+  _mexidos.add(sel.dataset.mpMarca || sel.dataset.mpCat || sel.dataset.mpNeg || sel.dataset.mpRef || sel.dataset.mpDe);
   try {
+    if (sel.dataset.mpDe) {
+      _marcas = await MP.salvarMarca(sel.dataset.mpDe, { de: v });
+      showToast(v ? `Veio do ${_nomeConta(v)} ✓` : 'Marcação tirada.', 'success');
+      _carregarPeriodo(); return;   // o saldo da conta de onde saiu muda
+    }
     if (sel.dataset.mpNeg) {
       _marcas = await MP.salvarMarca(sel.dataset.mpNeg, { neg: v });
       showToast(v ? 'Negócio anotado ✓' : 'Marcação tirada.', 'success');
