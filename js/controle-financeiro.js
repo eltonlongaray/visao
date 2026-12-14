@@ -838,7 +838,9 @@ function _linha(i, cheio) {
   const mexer = ok && !t && (cheio || _pendente(i) || _mexidos.has(i.id));
   // (12/12, Élton) Sem Editar/Apagar na lista: tocar na transação abre pra editar (o Apagar fica lá dentro)
   const tocar = t && _aba === 'transacoes';
-  return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}${tocar ? ' cf-item-tocar' : ''}"${tocar ? ` data-cf-editar="${_esc(t.id)}" role="button" tabindex="0"` : ''}>
+  // (14/12, Élton) Movimento do Mercado Pago: tocar abre as opções pra corrigir o que é (e fecha de novo)
+  const tocarMp = !t && ok && i.tipo !== 'cofre' && _aba === 'transacoes';
+  return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}${tocar || tocarMp ? ' cf-item-tocar' : ''}"${tocar ? ` data-cf-editar="${_esc(t.id)}" role="button" tabindex="0"` : tocarMp ? ` data-cf-mexer="${_esc(i.id)}" role="button" tabindex="0"` : ''}>
       <div class="mp-item-linha">
         <div class="mp-item-tx"><b>${t && _recDaTx(t.id) ? '🔁 ' : ''}${_esc(nome)}</b><small>${sub}</small>${t?.detalhe ? `<small class="cf-detalhe">📝 ${_esc(t.detalhe)}</small>` : ''}</div>
         <div class="mp-item-v ${cls}">${sinal}${brl(i.valor)}</div>
@@ -846,8 +848,8 @@ function _linha(i, cheio) {
       </div>
       ${saldo ? `<small class="cf-saldo-mov">💰 ${saldo}</small>` : ''}
       ${mexer && i.tipo === 'transferencia' ? _marcaSelect(i) : ''}
-      ${mexer && i.tipo === 'entrada' && cheio ? _marcaSelect(i, true) : ''}
-      ${mexer && cheio && md === 'ganho' ? _semanaSelect(i) : ''}
+      ${mexer && i.tipo === 'entrada' && (cheio || _mexidos.has(i.id)) ? _marcaSelect(i, true) : ''}
+      ${mexer && (cheio || _mexidos.has(i.id)) && md === 'ganho' ? _semanaSelect(i) : ''}
       ${mexer && i.tipo === 'gasto' ? _catSelect(i) : ''}
     </div>`;
 }
@@ -1330,6 +1332,12 @@ async function _clique(e) {
     try { await _salvarSaldo(st.dataset.cfSaldoTirar, null); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Pronto.', 'success'); }
     catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); }
     return;
+  }
+  const mx = e.target.closest('[data-cf-mexer]');
+  if (mx && !e.target.closest('select, label, button, a')) {
+    const id = mx.dataset.cfMexer;
+    if (_mexidos.has(id)) _mexidos.delete(id); else _mexidos.add(id);
+    _pintarLista(); return;
   }
   const ed = e.target.closest('[data-cf-editar]');
   if (ed) { const t = (_j?.itens || []).find(i => i.manual?.id === ed.dataset.cfEditar)?.manual; if (t) _abrirForm(t.tipo, t); return; }
