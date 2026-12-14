@@ -4,8 +4,8 @@
 // BLOCO 1: contextoUber (lê as transações e diz se dá pra perguntar)
 // BLOCO 2: lerValor (frase → valor que caiu)
 // ─────────────────────────────────────────────────────────────
-// Só aparece pra quem trabalha com aplicativo: quem tem ganho lançado na conta "Uber" nas últimas
-// 3 semanas. Quem não usa essa conta nunca vê a pergunta.
+// Só aparece pra quem trabalha com aplicativo: quem escolheu a Uber nas fontes de renda do Raio-X
+// (ou tem ganho lançado na conta "Uber" nas últimas 3 semanas). Os outros nunca veem a pergunta.
 // A Uber paga a semana (seg a dom) na segunda por volta das 12h30, no banco da pessoa (não é o
 // Mercado Pago, então não entra sozinho). Depois das 12h30 o Pet pergunta "quanto caiu?",
 // registra a transferência Uber → banco e, se sobrou diferença (corrida paga na mão, em dinheiro
@@ -24,8 +24,8 @@ const r2 = v => Math.round(v * 100) / 100;
 // === BLOCO 1: contextoUber ===
 // txs = transações dos últimos ~5 semanas (fin_transacoes). hoje = 'AAAA-MM-DD'.
 // Devolve null quando não é caso de perguntar (não usa a conta Uber ou já fechou hoje).
-export function contextoUber(txs = [], hoje) {
-  const usa = txs.some(t => t.tipo === 'ganho' && ehUber(t.conta) && t.data >= menos(hoje, 21));
+export function contextoUber(txs = [], hoje, noRaioX = false) {
+  const usa = noRaioX || txs.some(t => t.tipo === 'ganho' && ehUber(t.conta) && t.data >= menos(hoje, 21));
   if (!usa) return null;
   const saiuDaUber = txs.filter(t => t.tipo === 'transf' && ehUber(t.conta));
   // (14/12) A Uber às vezes atrasa: a pergunta fica até a pessoa responder, de segunda a domingo

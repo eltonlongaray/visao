@@ -3890,11 +3890,12 @@ async function prepararCheckin() {
 
 // (14/12) Fechamento da Uber: só na segunda lê as transações (o resto da semana nem busca)
 async function _contextoUber(agora) {
-  const [PU, TX] = await Promise.all([import('./pet-uber.js?v=20261214a'), import('./transacoes.js')]);
+  const [PU, TX] = await Promise.all([import('./pet-uber.js?v=20261214b'), import('./transacoes.js')]);
   const hoje = dayId(new Date(agora));
   const txs = await TX.lerTransacoes(dayId(new Date(agora - 35 * 86400000)), hoje);
   if (!PU.horaDeFechar(agora)) return null;
-  const c = PU.contextoUber(txs, hoje);
+  const noRaioX = await import('./raio-x.js').then(m => m.lerRaioX().then(d => m.temApp(d, PU.CONTA_UBER))).catch(() => false);
+  const c = PU.contextoUber(txs, hoje, noRaioX);
   if (!c) return null;
   // Contas pra escolher, se ainda não se sabe em qual banco a Uber paga
   const contas = [...new Set(txs.map(t => t.conta).filter(x => x && !/^(cofre|negocio):/.test(x) && x !== 'invest' && x !== PU.CONTA_UBER && x !== 'Dinheiro'))].slice(0, 5);
@@ -4646,7 +4647,7 @@ Object.assign(PASSOS, {
       adiarTipos(['uber'], _CK.ADIA.uber);
       return encerrarConversa('Beleza, eu pergunto de novo mais tarde 👍');
     }
-    const PU = await import('./pet-uber.js?v=20261214a');
+    const PU = await import('./pet-uber.js?v=20261214b');
     const v = PU.lerValor(texto);
     if (!v) return undefined;
     const semana = d.ini && d.fim ? `Semana ${_ddmm(d.ini)} a ${_ddmm(d.fim)}` : '';
