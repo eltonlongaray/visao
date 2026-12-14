@@ -6,7 +6,7 @@
 //   - Firebase/CDN → sempre rede (não cacheia)
 // ═══════════════════════════════════════════════════════════════
 
-const CACHE_NAME = 'visao-v1097';
+const CACHE_NAME = 'visao-v1098';
 
 // Estado de mute — atualizado via postMessage do app principal
 let _muted = false;
