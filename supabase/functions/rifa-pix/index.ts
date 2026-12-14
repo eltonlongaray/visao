@@ -273,6 +273,8 @@ async function recebimentos(req: Request, body: any = {}) {
       metodo: p.payment_type_id || '', operacao: op, tipo, cofre: String(cofre).slice(0, 60), direcao,
       descricao: String(p.description || '').slice(0, 120), quem: String(quem).slice(0, 80),
       recebido: tipo === 'entrada',
+      // (14/12) Pix entre contas da pessoa: só o NOME do banco de onde veio (nunca agência nem número da conta)
+      banco: tipo === 'transferencia' ? String(bi.payer?.long_name || p.additional_info?.bank_info?.payer?.long_name || '').slice(0, 60) : '',
     };
   });
   return json({ connected: true, dias, mes, total: data?.paging?.total ?? itens.length, por_operacao, itens });
