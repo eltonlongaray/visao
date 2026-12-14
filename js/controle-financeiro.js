@@ -868,7 +868,7 @@ function _linha(i, cheio) {
 }
 // (14/12, Élton) Transferência entre contas tuas: de qual conta veio (ex.: Next)
 function _deSelect(i) {
-  const de = _deDe(i), contas = _contasSaldo().filter(c => c !== CONTA_MP && !c.startsWith('cofre:'));
+  const de = _deDe(i), contas = _contasSaldo().filter(c => c !== CONTA_MP && c !== 'Dinheiro' && !c.startsWith('cofre:'));
   if (de && !contas.includes(de)) contas.push(de);
   return `<label class="mp-marca"><span>De qual conta veio?</span>
     <select class="rx-sel" data-mp-de="${_esc(i.id)}" aria-label="De qual conta veio">
