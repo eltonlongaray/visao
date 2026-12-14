@@ -3890,7 +3890,7 @@ async function prepararCheckin() {
 
 // (14/12) Fechamento da Uber: só na segunda lê as transações (o resto da semana nem busca)
 async function _contextoUber(agora) {
-  const [PU, TX] = await Promise.all([import('./pet-uber.js?v=20261214b'), import('./transacoes.js')]);
+  const [PU, TX] = await Promise.all([import('./pet-uber.js?v=20261214d'), import('./transacoes.js')]);
   const hoje = dayId(new Date(agora));
   const txs = await TX.lerTransacoes(dayId(new Date(agora - 35 * 86400000)), hoje);
   if (!PU.horaDeFechar(agora)) return null;
@@ -4647,7 +4647,7 @@ Object.assign(PASSOS, {
       adiarTipos(['uber'], _CK.ADIA.uber);
       return encerrarConversa('Beleza, eu pergunto de novo mais tarde 👍');
     }
-    const PU = await import('./pet-uber.js?v=20261214b');
+    const PU = await import('./pet-uber.js?v=20261214d');
     const v = PU.lerValor(texto);
     if (!v) return undefined;
     const semana = d.ini && d.fim ? `Semana ${_ddmm(d.ini)} a ${_ddmm(d.fim)}` : '';
