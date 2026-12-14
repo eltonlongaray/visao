@@ -3865,7 +3865,7 @@ async function prepararCheckin() {
   if (_checkinRodou || !String(getLang()).startsWith('pt')) return;
   _checkinRodou = true;
   try {
-    _CK = await import('./pet-checkin.js?v=20261202a');
+    _CK = await import('./pet-checkin.js?v=20261214a');
     const agora = Date.now();
     const ontem = new Date(agora - 86400000);
     const [prof, dias] = await Promise.all([
@@ -3874,16 +3874,45 @@ async function prepararCheckin() {
     ]);
     _ckDias = dias || [];
     const corridas = await _corridasDaSemana().catch(() => []);
-    const ctx = { dias, prof, agora, corridas, ontemId: dayId(ontem), hojeId: dayId(new Date(agora)) };
+    const uber = await _contextoUber(agora).catch(() => null);
+    const ctx = { dias, prof, agora, corridas, uber, ontemId: dayId(ontem), hojeId: dayId(new Date(agora)) };
     _fila = _CK.listarPerguntas(ctx, lerCheckin())
       .map(p => ({ ...p, ontemId: dayId(ontem) }));
     agendarFimDoDia(ctx);
+    agendarUber(ctx);
     if (!_fila.length) return;
     if (chatAberto()) mostrarCheckin();
     else setBadge(_fila.length);
   } catch (err) {
     console.warn('[pet-checkin]', err);
   }
+}
+
+// (14/12) Fechamento da Uber: só na segunda lê as transações (o resto da semana nem busca)
+async function _contextoUber(agora) {
+  const [PU, TX] = await Promise.all([import('./pet-uber.js?v=20261214b'), import('./transacoes.js')]);
+  const hoje = dayId(new Date(agora));
+  const txs = await TX.lerTransacoes(dayId(new Date(agora - 35 * 86400000)), hoje);
+  if (!PU.horaDeFechar(agora)) return null;
+  const noRaioX = await import('./raio-x.js').then(m => m.lerRaioX().then(d => m.temApp(d, PU.CONTA_UBER))).catch(() => false);
+  const c = PU.contextoUber(txs, hoje, noRaioX);
+  if (!c) return null;
+  // Contas pra escolher, se ainda não se sabe em qual banco a Uber paga
+  const contas = [...new Set(txs.map(t => t.conta).filter(x => x && !/^(cofre|negocio):/.test(x) && x !== 'invest' && x !== PU.CONTA_UBER && x !== 'Dinheiro'))].slice(0, 5);
+  return { ...c, contas, hoje };
+}
+
+// Segunda com o app aberto antes das 12h30: às 12h30 o Pet puxa a pergunta da Uber
+function agendarUber(ctx) {
+  if (!ctx.uber) return;
+  const as1230 = new Date(ctx.agora); as1230.setHours(12, 30, 0, 0);
+  if (ctx.agora >= as1230.getTime()) return;
+  setTimeout(() => {
+    const p = _CK.listarPerguntas({ ...ctx, agora: Date.now() }, lerCheckin()).find(x => x.tipo === 'uber');
+    if (!p || _fila.some(x => x.tipo === 'uber')) return;
+    _fila.unshift({ ...p, ontemId: ctx.ontemId });
+    if (chatAberto() && !conversaAtiva()) mostrarCheckin(); else setBadge(_fila.length);
+  }, as1230.getTime() - ctx.agora);
 }
 
 // Fim do dia: com o app aberto, às 21h o Pet já puxa a nota de hoje (bolinha
@@ -3909,6 +3938,8 @@ function agendarFimDoDia(ctx) {
 // A fila é montada quando o app abre: até a pergunta aparecer, a nota pode ter
 // sido feita na tela (ou pelo Pet). Relê o dia antes de pedir de novo.
 async function _notaAindaFalta(p) {
+  // Uber: pode ter sido respondida no card do Controle financeiro
+  if (p.tipo === 'uber') { try { return !!(await _contextoUber(Date.now())); } catch { return true; } }
   if (p.tipo !== 'nota' && p.tipo !== 'nota_hoje') return true;
   try {
     const dia = await getDay(p.dados?.diaId);
@@ -3932,6 +3963,7 @@ async function mostrarCheckin() {
     st.tipos = { ...(st.tipos || {}), [p.tipo]: { ...(st.tipos?.[p.tipo] || {}), perguntadoEm: Date.now() } };
     gravarCheckin(st);
   }
+  if (p.tipo === 'uber') { iniciarConversaUber(p); return; }
   if (p.conversa) { if (p.tipo === 'nota' || p.tipo === 'nota_hoje') iniciarConversaNota(p); else iniciarConversaTreino(p); return; }
   if (p.tipo === 'ontem') { checklistOntem(p); return; }
   addChoices(p.texto, p.botoes.map(b => ({ label: b.label, action: async () => {
@@ -4578,6 +4610,72 @@ function iniciarConversaNota(p) {
 }
 
 const qualDia = (d) => d.hoje ? 'hoje' : (d.rotulo || 'ontem');
+
+// ─── Fechamento da Uber (14/12, Élton) ───────────────────────
+// "Quanto caiu?" → transferência Uber → banco. Se veio menos do que as corridas lançadas na
+// semana, a diferença costuma ser corrida paga na mão: oferece passar pro Dinheiro (zera a Uber).
+const _brlU = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const _ddmm = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const UBER_AINDA = BT('ainda', '⏰ Ainda não caiu');
+
+function iniciarConversaUber(p) {
+  const d = { ...(p.dados || {}) };
+  if (!d.banco) {
+    const ops = (d.contas || []).map((c, i) => BT('conta_' + i, c));
+    return perguntar('uber_banco', '💵 A Uber já pagou a semana? Em qual conta ela te paga?', [...ops, UBER_AINDA], d,
+      'Em qual conta a Uber te paga? Pode escrever o nome do banco.');
+  }
+  return perguntar('uber_valor', p.texto, [UBER_AINDA], d, `Quanto caiu da Uber no ${_esc(d.banco)} hoje?`);
+}
+
+async function _salvarTransfUber(valor, destino, descricao, detalhe, hoje) {
+  const TX = await import('./transacoes.js');
+  return TX.salvarTransacao({ tipo: 'transf', data: hoje, valor, conta: 'Uber', destino, descricao, detalhe });
+}
+
+Object.assign(PASSOS, {
+  async uber_banco({ id, texto }, d) {
+    if (id === 'ainda') { adiarTipos(['uber'], _CK.ADIA.uber); return encerrarConversa('Beleza, eu pergunto de novo mais tarde 👍'); }
+    let banco = id?.startsWith('conta_') ? d.contas[Number(id.slice(6))] : null;
+    if (!banco && texto && !/\d/.test(texto) && texto.trim().length <= 40) banco = texto.trim().replace(/^(no|na|em|o|a)\s+/i, '').replace(/^./, c => c.toUpperCase());
+    if (!banco) return undefined;
+    d.banco = banco;
+    return perguntar('uber_valor', `E quanto caiu no <strong>${_esc(banco)}</strong> hoje?`, [UBER_AINDA], d, `Quanto caiu da Uber no ${_esc(banco)}?`);
+  },
+  async uber_valor({ id, texto }, d) {
+    if (id === 'ainda' || (!id && /\b(ainda nao|ainda não|nao caiu|não caiu|nada ainda)\b/i.test(texto))) {
+      adiarTipos(['uber'], _CK.ADIA.uber);
+      return encerrarConversa('Beleza, eu pergunto de novo mais tarde 👍');
+    }
+    const PU = await import('./pet-uber.js?v=20261214b');
+    const v = PU.lerValor(texto);
+    if (!v) return undefined;
+    const semana = d.ini && d.fim ? `Semana ${_ddmm(d.ini)} a ${_ddmm(d.fim)}` : '';
+    try { await _salvarTransfUber(v, d.banco, 'Pagamento da Uber', semana, d.hoje); }
+    catch (e) { return encerrarConversa(`Não consegui registrar agora (${_esc(e.message)}). Tenta de novo daqui a pouco.`); }
+    window.dispatchEvent(new CustomEvent('falcon:financas-mudou'));
+    const feito = `✅ Registrei a transferência de <strong>${_brlU(v)}</strong> da Uber pro <strong>${_esc(d.banco)}</strong>.`;
+    const sobra = Math.round((d.pendente - v) * 100) / 100;
+    if (!d.pendente) return encerrarConversa(feito);
+    if (sobra < -0.5) return encerrarConversa(`${feito}<br>Caíram <strong>${_brlU(-sobra)}</strong> a mais do que as corridas que tu lançou na semana (${_brlU(d.pendente)}). Vê se faltou lançar algum dia.`);
+    if (sobra <= 0.5) return encerrarConversa(`${feito} Bateu com as corridas da semana 👌`);
+    diz(feito);
+    d.sobra = sobra;
+    const baixo = v < d.pendente * 0.7 ? `<br>⚠️ Veio bem abaixo do que tu lançou. Se não foi corrida paga na mão, vale conferir no app da Uber.` : '';
+    return perguntar('uber_sobra', `Tu lançou <strong>${_brlU(d.pendente)}</strong> de corridas na semana e caíram <strong>${_brlU(v)}</strong>. A diferença de <strong>${_brlU(sobra)}</strong> foi paga na mão pelos passageiros (dinheiro ou Pix)?${baixo}`,
+      [BT('dinheiro', '💵 Sim, passa pro Dinheiro'), BT('conferir', '🤔 Vou conferir')], d,
+      `Os ${_brlU(sobra)} de diferença foram pagos na mão?`);
+  },
+  async uber_sobra({ id, texto }, d) {
+    const op = id || (/^\s*(sim|foi|isso|pode|passa|s)\b/i.test(texto) ? 'dinheiro' : /^\s*(n[aã]o|vou conferir|depois)\b/i.test(texto) ? 'conferir' : null);
+    if (!op) return undefined;
+    if (op === 'conferir') return encerrarConversa('Combinado. Quando conferir, é só registrar a transferência da Uber pro Dinheiro (ou me falar).');
+    try { await _salvarTransfUber(d.sobra, 'Dinheiro', 'Corridas pagas na mão', d.ini && d.fim ? `Semana ${_ddmm(d.ini)} a ${_ddmm(d.fim)}` : '', d.hoje); }
+    catch (e) { return encerrarConversa(`Não consegui registrar agora (${_esc(e.message)}).`); }
+    window.dispatchEvent(new CustomEvent('falcon:financas-mudou'));
+    return encerrarConversa(`✅ Passei <strong>${_brlU(d.sobra)}</strong> da Uber pro Dinheiro. A conta Uber fechou a semana zerada 👌`);
+  },
+});
 
 function perguntarOrgulho(d) {
   d.textoFeito = true;

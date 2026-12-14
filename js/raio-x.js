@@ -23,7 +23,12 @@ import { trapModalBack } from './modal-voltar.js';
 // === BLOCO 1: CONTAS ===
 export const SEMANAS_MES = 4.33;
 export const POR = { mes: 'por mês', quinzena: 'por quinzena', semana: 'por semana', dia: 'por dia' };
-export const TIPOS_RENDA = { salario: '💼 Salário', negocio: '🚀 Negócio', outro: '➕ Outro' };
+export const TIPOS_RENDA = { salario: '💼 Salário', negocio: '🚀 Negócio', app: '📱 Aplicativo', outro: '➕ Outro' };
+// (14/12, Élton) Fontes de renda de aplicativo: quem escolhe aqui vê o fechamento da semana (ex.: card da Uber)
+export const APPS_RENDA = [['🚗', 'Uber'], ['🚕', '99'], ['🛵', 'iFood'], ['📦', 'Rappi'], ['🚚', 'Lalamove'], ['🏍️', 'Loggi']];
+const _semAc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+// Trabalha com esse app? (renda no Raio-X com o nome dele)
+export function temApp(d, nome) { return (d?.rendas || []).some(r => _semAc(r.nome) === _semAc(nome)); }
 
 // "1.234,56" / "1234.56" / "R$ 80" → número
 export function valor(v) {
@@ -63,7 +68,7 @@ export function resumo(d = {}) {
   const pctSobra = renda > 0 ? Math.max(0, saldo / renda * 100) : 0;
   const ticket = valor(d.ticket);
   const clientesSemana = ticket > 0 && faltaMeta > 0 ? Math.ceil(faltaMeta / ticket / SEMANAS_MES) : 0;
-  const autonoma = rendas.some(r => r.tipo === 'negocio' || r.por === 'dia' || r.por === 'semana');
+  const autonoma = rendas.some(r => r.tipo === 'negocio' || r.tipo === 'app' || r.por === 'dia' || r.por === 'semana');
   const salario = rendas.filter(r => r.tipo === 'salario').reduce((t, r) => t + rendaMensal(r), 0);
   const recebeSemana = rendas.some(r => r.por === 'dia' || r.por === 'semana');
   const recebeQuinzena = rendas.some(r => r.por === 'quinzena');
@@ -162,7 +167,7 @@ function _desenhar() {
   box.innerHTML = `
     <div class="rx-intro">Bota aqui <b>tudo</b> o que você ganha e gasta num mês, até as dívidas. Assim você vê de cara se gasta mais do que ganha e quanto precisa pra sobrar pros seus objetivos.<br><small>É uma estimativa: conforme você registrar os gastos do dia a dia, o Falcon ajusta com o valor real.</small></div>
     <div id="rx-resultado">${_resultadoHtml()}</div>
-    ${_secao('rendas', '💵 O que você ganha', 'A média de cada renda: salário, o que o negócio te paga, bicos… do jeito que você recebe. O que entra de verdade você vê no 📊 Controle financeiro.', '＋ Outra renda')}
+    ${_secao('rendas', '💵 O que você ganha', 'A média de cada renda: salário, o que o negócio te paga, bicos… do jeito que você recebe. O que entra de verdade você vê no 📊 Controle financeiro.', '＋ Outra renda', _chipsApps())}
     ${_secao('fixos', '🏠 Contas fixas', 'O que vem todo mês: aluguel, luz, internet, escola, plano de saúde…', '＋ Outra conta fixa')}
     ${_secao('variaveis', '🛒 Gastos que variam', 'Uma média por mês. Se não sabe, chuta: dá pra ajustar depois.', '＋ Outro gasto')}
     ${_secao('dividas', '💳 Dívidas e parcelas', 'Cartão parcelado, empréstimo, financiamento… quanto paga por mês e quantas parcelas faltam.', '＋ Dívida ou parcela')}
@@ -176,13 +181,20 @@ function _desenhar() {
   _ligar(box);
 }
 
-function _secao(k, tit, sub, mais) {
+function _secao(k, tit, sub, mais, extra = '') {
   const itens = _d[k] || [];
   return `<section class="rx-sec rx-sec-${k}">
-    <div class="rx-sec-tit">${tit}</div><div class="rx-sec-sub">${sub}</div>
+    <div class="rx-sec-tit">${tit}</div><div class="rx-sec-sub">${sub}</div>${extra}
     ${itens.map(x => _linhaHtml(k, x)).join('')}
     <button class="rx-mais" data-mais="${k}" type="button">${mais}</button>
   </section>`;
+}
+
+// Trabalha com aplicativo? Um toque e a renda entra (por semana, tipo Aplicativo)
+function _chipsApps() {
+  const chips = APPS_RENDA.filter(([, n]) => !temApp(_d, n))
+    .map(([e, n]) => `<button class="rx-obj-chip" data-app-renda="${_esc(n)}" type="button">${e} ${_esc(n)}</button>`).join('');
+  return chips ? `<div class="rx-sec-sub rx-apps-tit">📱 Trabalha com aplicativo? Toque no seu:</div><div class="rx-obj-chips rx-apps">${chips}</div>` : '';
 }
 
 function _secaoObjetivos() {
@@ -318,6 +330,15 @@ function _ligar(box) {
       (_d[k] = _d[k] || []).push(k === 'objetivos' ? { id: _id(), nome: '', total: '', meses: '' } : k === 'rendas' ? { id: _id(), nome: '', valor: '', por: 'mes', dias: 5, tipo: 'negocio' } : k === 'dividas' ? { id: _id(), nome: '', parcela: '', faltam: '' } : { id: _id(), nome: '', valor: '', dia: '' });
       _desenharMantendoScroll();
       const ult = _ov.querySelectorAll(`.rx-item[data-k="${k}"]`); ult[ult.length - 1]?.querySelector('.rx-nome')?.focus();
+      return _mudou();
+    }
+    const app = e.target.closest('[data-app-renda]');
+    if (app) {
+      // Tira a linha vazia do começo, se ainda estiver em branco
+      _d.rendas = (_d.rendas || []).filter(r => r.nome || r.valor);
+      _d.rendas.push({ id: _id(), nome: app.dataset.appRenda, valor: '', por: 'semana', dias: 5, tipo: 'app' });
+      _desenharMantendoScroll();
+      const ult = _ov.querySelectorAll('.rx-item[data-k="rendas"]'); ult[ult.length - 1]?.querySelector('[data-campo="valor"]')?.focus();
       return _mudou();
     }
     const mod = e.target.closest('[data-obj-modelo]');

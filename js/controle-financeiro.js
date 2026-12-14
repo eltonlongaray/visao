@@ -30,6 +30,7 @@ import { periodo, andar, mesesBusca, mesesDo, diaISO, dataEfetiva } from './entr
 import * as MP from './mp-conexao.js';
 import { aoPuxar } from './puxar-atualizar.js';
 import { datasDoFalcon } from './seletor-data.js';
+import * as PU from './pet-uber.js?v=20261214b';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -101,7 +102,7 @@ export async function abrirControle({ aba } = {}) {
   sc.addEventListener('change', _mudou);
   sc.addEventListener('input', _digitou);
   sc.addEventListener('submit', _salvar);
-  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _mexidos = new Set(); _j = null; _saldoAberto = '';
+  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = '';
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
   await _carregarBase();
@@ -208,7 +209,9 @@ async function _carregarPeriodo() {
   const doGrafico = _periodosGrafico(_p).flatMap(mesesDo);
   const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes), ...doGrafico])].filter(m => m <= hojeMes).sort();
   if (_conectado && !_saidasMp) _saidasMp = MP.lerSaidas().catch(() => ({ saidas: [] }));
-  const [mpResp, manRows, saidasResp] = await Promise.all([
+  if (!_uberBusca) _uberBusca = _carregarUber().catch(() => { _uber = null; });
+  const [, mpResp, manRows, saidasResp] = await Promise.all([
+    _uberBusca,
     _conectado ? Promise.all(meses.map(async m => _cacheMp[m] ||= await MP.lerRecebimentos(m)))
       .catch(e => { erros.push(`Mercado Pago: ${e.message}`); return []; }) : [],
     Promise.all(meses.map(async m => _cacheMan[m] ||= await lerTransacoes(`${m}-01`, _fimMes(m))))
@@ -630,6 +633,52 @@ function _abaNegocios() {
     ${lista.length ? `<div class="mp-res-tit mp-sub">Movimentos ${_doPeriodo()}</div><div class="cf-lista">${lista.map(i => _linha(i, true)).join('')}</div>` : ''}`;
 }
 
+// (14/12, Élton) Fechamento da Uber: segunda depois das 12h30, card embaixo de Ganhos e gastos
+// "Quanto caiu no Next?" → transferência Uber → banco; a diferença das corridas da semana, se foi
+// paga na mão, vai pro Dinheiro. Mesmo "Ainda não caiu" do Pet (falcon_pet_checkin.tipos.uber).
+let _uber = null, _uberSobra = null, _uberBusca = null;
+const CK_KEY = 'falcon_pet_checkin';
+function _uberAdiado() {
+  try { const st = JSON.parse(localStorage.getItem(CK_KEY)) || {}; return (st.tipos?.uber?.adiadoAte || 0) > Date.now(); } catch (_) { return false; }
+}
+function _uberAdiar() {
+  try {
+    const st = JSON.parse(localStorage.getItem(CK_KEY)) || {};
+    st.tipos = { ...(st.tipos || {}), uber: { ...(st.tipos?.uber || {}), adiadoAte: Date.now() + 2 * 3600e3 } };
+    localStorage.setItem(CK_KEY, JSON.stringify(st));
+  } catch (_) {}
+}
+async function _carregarUber() {
+  if (!PU.horaDeFechar(Date.now())) { _uber = null; return; }
+  const hoje = diaISO(new Date()), [y, m, d] = hoje.split('-').map(Number);
+  const txs = await lerTransacoes(diaISO(new Date(y, m - 1, d - 35)), hoje).catch(() => []);
+  const rx = await import('./raio-x.js').then(m => m.lerRaioX().then(d => m.temApp(d, PU.CONTA_UBER))).catch(() => false);
+  const c = PU.contextoUber(txs, hoje, rx);
+  _uber = c && { ...c, hoje, contas: [...new Set(txs.map(t => t.conta).filter(x => x && !x.includes(':') && x !== PU.CONTA_UBER && x !== 'Dinheiro'))].slice(0, 5) };
+}
+const _ddmmU = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+function _uberHtml() {
+  if (_uberSobra) {
+    const u = _uberSobra;
+    return `<div class="mp-res cf-uber">
+      <div class="mp-res-tit">💵 Sobrou diferença da Uber</div>
+      <div class="cf-uber-txt">Tu lançou <b>${brl(u.pendente)}</b> de corridas de ${_ddmmU(u.ini)} a ${_ddmmU(u.fim)} e caíram <b>${brl(u.valor)}</b>. A diferença de <b>${brl(u.sobra)}</b> foi paga na mão pelos passageiros (dinheiro ou Pix)?
+      ${u.valor < u.pendente * 0.7 ? '<br><small>⚠️ Veio bem abaixo do que tu lançou. Se não foi corrida paga na mão, confere no app da Uber.</small>' : ''}</div>
+      <div class="cf-uber-bts"><button class="btn-primary" data-cf-uber-sobra="dinheiro" type="button">💵 Sim, passa pro Dinheiro</button><button class="btn-secondary" data-cf-uber-sobra="conferir" type="button">🤔 Vou conferir</button></div>
+    </div>`;
+  }
+  if (!_uber || _uberAdiado()) return '';
+  const u = _uber;
+  return `<form class="mp-res cf-uber" data-cf-uber-salvar>
+      <div class="mp-res-tit">💵 A Uber já pagou a semana?</div>
+      <div class="cf-uber-txt">${u.pendente ? `Corridas lançadas de ${_ddmmU(u.ini)} a ${_ddmmU(u.fim)}: <b>${brl(u.pendente)}</b>. ` : ''}Quanto caiu ${u.banco ? `no <b>${_esc(u.banco)}</b>` : 'na tua conta'}?</div>
+      ${u.banco ? '' : `<select class="rx-sel" name="banco" required aria-label="Em qual conta caiu"><option value="">Em qual conta caiu?</option>${u.contas.map(c => `<option>${_esc(c)}</option>`).join('')}</select>`}
+      <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" required aria-label="Quanto caiu" autocomplete="off">
+        <button class="btn-primary" type="submit">Salvar</button></div>
+      <button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-ainda type="button">⏰ Ainda não caiu</button>
+    </form>`;
+}
+
 // 📋 Transações: saldo, registrar e o extrato por dia
 function _abaTransacoes() {
   const itens = [..._j.itens].sort(_ordem);
@@ -637,7 +686,7 @@ function _abaTransacoes() {
   const pend = itens.filter(_pendente).length;
   // (11/12, Élton) Registrar fica no botão flutuante ＋ (abre um pop-up); aqui vai o gráfico
   const vazio = `<div class="ag-vazio">Nenhuma transação ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.</div>`;
-  return `${_graficoHtml()}${_saldosHtml()}${_limitesHtml(true)}
+  return `${_graficoHtml()}${_uberHtml()}${_saldosHtml()}${_limitesHtml(true)}
     ${pend ? `<div class="cf-pend">❔ ${pend} ${pend === 1 ? 'movimento do Mercado Pago precisa' : 'movimentos do Mercado Pago precisam'} que você diga o que ${pend === 1 ? 'é' : 'são'}: estão marcados aqui embaixo.</div>` : ''}
     <div class="tab-switch cf-seg-filtro">${FILTROS.map(([k, t]) => `<button class="tab-btn ${_filtro === k ? 'active' : ''}" data-cf-filtro="${k}" type="button">${t}</button>`).join('')}</div>
     ${doTipo.length ? _porDia(doTipo) : vazio}
@@ -1156,7 +1205,7 @@ async function _clique(e) {
   const nav = e.target.closest('[data-cf-andar]');
   if (nav) { const prox = andar(_p, Number(nav.dataset.cfAndar)); if (prox.ini > diaISO(new Date())) return; _p = prox; _carregarPeriodo(); return; }
   if (e.target.closest('[data-cf-raiox]')) {
-    import('./raio-x.js').then(m => m.abrirRaioX({ aoFechar: async () => { await _carregarBase(); if (_ov) { _pintarLista(); if (_aba === 'raiox') _pintarRaioX(); } } }))
+    import('./raio-x.js').then(m => m.abrirRaioX({ aoFechar: async () => { await _carregarBase(); _uberBusca = _carregarUber().catch(() => { _uber = null; }); await _uberBusca; if (_ov) { _pintarLista(); if (_aba === 'raiox') _pintarRaioX(); } } }))
       .catch(er => showToast(er.message, 'error'));
     return;
   }
@@ -1173,6 +1222,21 @@ async function _clique(e) {
   }
   // Tocou fora do nome: fecha as opções
   if (_pop && !e.target.closest('.cf-nome-box')) _mostrarNomes(_pop.querySelector('.cf-form'), false);
+  if (e.target.closest('[data-cf-uber-ainda]')) { _uberAdiar(); _pintarLista(); showToast('Beleza, pergunto de novo mais tarde 👍', 'success'); return; }
+  const us = e.target.closest('[data-cf-uber-sobra]');
+  if (us && _uberSobra) {
+    const u = _uberSobra;
+    if (us.dataset.cfUberSobra === 'dinheiro') {
+      us.disabled = true;
+      try { await salvarTransacao({ tipo: 'transf', data: u.hoje, valor: u.sobra, conta: PU.CONTA_UBER, destino: 'Dinheiro', descricao: 'Corridas pagas na mão', detalhe: `Semana ${_ddmmU(u.ini)} a ${_ddmmU(u.fim)}` }); }
+      catch (er) { us.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
+      showToast(`${brl(u.sobra)} passados pro Dinheiro ✓`, 'success');
+      _cacheMan = {};
+    }
+    _uberSobra = null;
+    _carregarPeriodo();
+    return;
+  }
   const cp = e.target.closest('[data-cf-campo]');
   if (cp) {
     const l = cp.nextElementSibling, abrir = l.hidden;
@@ -1316,6 +1380,23 @@ async function _mudou(e) {
 }
 
 async function _salvar(e) {
+  const fu = e.target.closest('[data-cf-uber-salvar]');
+  if (fu && _uber) {
+    e.preventDefault();
+    const fd = new FormData(fu), v = _num(fd.get('valor')), banco = _uber.banco || String(fd.get('banco') || '');
+    if (!(v > 0)) return showToast('Diga quanto caiu', 'error');
+    if (!banco) return showToast('Diga em qual conta caiu', 'error');
+    const u = _uber, semana = `Semana ${_ddmmU(u.ini)} a ${_ddmmU(u.fim)}`;
+    fu.querySelector('[type="submit"]').disabled = true;
+    try { await salvarTransacao({ tipo: 'transf', data: u.hoje, valor: v, conta: PU.CONTA_UBER, destino: banco, descricao: 'Pagamento da Uber', detalhe: semana }); }
+    catch (er) { fu.querySelector('[type="submit"]').disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
+    const sobra = Math.round((u.pendente - v) * 100) / 100;
+    _uber = null; _cacheMan = {};
+    if (u.pendente && sobra > 0.5) _uberSobra = { ...u, valor: v, sobra };
+    showToast(u.pendente && sobra < -0.5 ? `Registrado ✓ Caíram ${brl(-sobra)} a mais do que as corridas lançadas: vê se faltou algum dia.` : 'Pagamento da Uber registrado ✓', 'success');
+    _carregarPeriodo();
+    return;
+  }
   const fl = e.target.closest('[data-cf-lim-salvar]');
   if (fl) {
     e.preventDefault();

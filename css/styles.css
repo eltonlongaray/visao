@@ -10421,3 +10421,15 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 .anu-saldo .fi-btn { align-self: flex-start; margin-top: 4px; }
 .anu-saldo-hist { font-size: 13px; color: var(--muted); }
 .anu-saldo-hist summary { cursor: pointer; }
+
+/* (14/12) Fechamento da Uber no Controle financeiro */
+#cf-ov .cf-uber { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; border-color: rgba(245,158,11,.4); border-left-color: #f59e0b; }
+#cf-ov .cf-uber .mp-res-tit { margin: 0; font-size: 16px; }
+#cf-ov .cf-uber-txt { font-size: 14px; line-height: 1.45; color: var(--text); }
+#cf-ov .cf-uber-txt small { color: var(--muted); }
+#cf-ov .cf-uber-bts { display: flex; flex-wrap: wrap; gap: 8px; }
+#cf-ov .cf-uber-bts button { flex: 1; min-width: 140px; }
+#cf-ov .cf-uber-ainda { align-self: flex-start; }
+/* (14/12) Raio-X: fontes de renda de aplicativo */
+.rx-apps-tit { margin-top: 6px; font-weight: 600; color: var(--text); }
+.rx-apps { margin: 4px 0 10px; }
