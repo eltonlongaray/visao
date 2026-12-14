@@ -10441,3 +10441,4 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-uber-hist td { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
 #cf-ov .cf-uber-hist th:not(:first-child), #cf-ov .cf-uber-hist td:not(:first-child) { text-align: right; }
 #cf-ov .cf-uber-fora td { color: #fbbf24; }
+#cf-ov .cf-uber-corpo:not([hidden]) { display: flex; flex-direction: column; gap: 10px; }
