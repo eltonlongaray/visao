@@ -649,7 +649,7 @@ function _abaNegocios() {
 // (14/12, Élton) Fechamento da Uber: segunda depois das 12h30, card embaixo de Ganhos e gastos
 // "Quanto caiu no Next?" → transferência Uber → banco; a diferença das corridas da semana, se foi
 // paga na mão, vai pro Dinheiro. Mesmo "Ainda não caiu" do Pet (falcon_pet_checkin.tipos.uber).
-let _uberTxs = [];
+let _uberTxs = [], _uberEdAberto = false;
 let _uber = null, _uberSobra = null, _uberBusca = null, _uberHist = null, _uberHistAberto = false;
 const CK_KEY = 'falcon_pet_checkin';
 function _uberAdiado() {
@@ -714,7 +714,7 @@ function _uberHtml() {
       ${(() => {   // (14/12, Élton) Dá pra corrigir o que foi registrado no fechamento
         const seg = PU.segundaDa(r.data), ate = diaISO(new Date(Date.parse(seg + 'T12:00:00') + 6 * 864e5));
         const pg = _uberTxs.filter(t => t.tipo === 'transf' && String(t.conta || '').toLowerCase() === PU.CONTA_UBER.toLowerCase() && t.data >= seg && t.data <= ate);
-        return pg.length ? `<div class="cf-uber-bts">${pg.map(t => `<button class="cf-saldo-bt cf-uber-ed" data-cf-uber-editar="${_esc(t.id)}" type="button">✏️ ${t.destino === 'Dinheiro' ? 'Pago na mão' : 'O que caiu no ' + _esc(_nomeConta(t.destino))}</button>`).join('')}</div>` : '';
+        return pg.length ? `<button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-edbt type="button">${_uberEdAberto ? '✕ Fechar' : '✏️ Editar'}</button>${!_uberEdAberto ? '' : `<div class="cf-uber-bts">${pg.map(t => `<button class="cf-saldo-bt cf-uber-ed" data-cf-uber-editar="${_esc(t.id)}" type="button">✏️ ${t.destino === 'Dinheiro' ? 'Pago na mão' : 'O que caiu no ' + _esc(_nomeConta(t.destino))}</button>`).join('')}</div>`}` : '';
       })()}
       ${r.corridas && Math.abs(r.corridas - r.valor - r.naMao) > 0.5 ? linha(r.corridas > r.valor + r.naMao ? 'Diferença' : 'Veio a mais', Math.abs(r.corridas - r.valor - r.naMao)) : ''}
       <div class="cf-uber-txt"><small>Próximo pagamento: ${prox}.</small></div>
@@ -765,8 +765,9 @@ function _porDia(itens) {
 function _diaQueCai(i, m) {
   const t = i.manual;
   if (t?.tipo === 'ganho' && t.recebe_em) return t.recebe_em;
-  // (14/12, Élton) Ganho lançado numa segunda conta nessa mesma segunda; de terça a domingo, na segunda seguinte
-  if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return new Date(t.data + 'T12:00:00').getDay() === 1 ? t.data : _proxSegunda(t.data);
+  // Corrida lançada na conta Uber (de segunda a domingo) conta na segunda seguinte, quando a Uber paga.
+  // (14/12) Pagamento da Uber lançado como ganho direto no banco (ex.: Next) conta no próprio dia.
+  if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return _proxSegunda(t.data);
   return dataEfetiva(i, m);
 }
 const _periodosGrafico = p => [-2, -1, 0, 1, 2].map(n => andar(p, n));
@@ -1454,6 +1455,7 @@ async function _clique(e) {
     if (_mexidos.has(id)) _mexidos.delete(id); else _mexidos.add(id);
     _pintarLista(); return;
   }
+  if (e.target.closest('[data-cf-uber-edbt]')) { _uberEdAberto = !_uberEdAberto; _pintarLista(); return; }
   const ue = e.target.closest('[data-cf-uber-editar]');
   if (ue) { const t = _uberTxs.find(x => x.id === ue.dataset.cfUberEditar); if (t) _abrirForm(t.tipo, t); return; }
   const ed = e.target.closest('[data-cf-editar]');
