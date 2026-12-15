@@ -53,7 +53,8 @@ const NOME = { gasto: 'gasto', ganho: 'ganho', transf: 'transferência' };
 const SEM = 4.33;   // semanas por mês (igual ao Raio-X)
 // Categorias que dá pra escolher num gasto (aporte e investimento são transferência)
 const CATS_GASTO = ['fixo', 'variavel', 'divida', 'trabalho', 'conta_negocio'];
-const CATS_TRANSF = ['cofre', 'investimento', 'negocio'];
+const CATS_TRANSF = ['cofre', 'investimento', 'negocio', 'ja_lancado'];
+// (14/12, Élton) Pix que paga algo já lançado na mão (ex.: gasolina do dia a dia paga de uma vez pro pai): não é gasto de novo
 const NOVA = '__nova', NOVO_COFRE = '__novo_cofre';
 const CONTA_MP = 'Mercado Pago';
 
@@ -848,7 +849,7 @@ function _linha(i, cheio) {
   else if (md === 'ganho') { cls = 'mp-v-mais'; sinal = '+'; oque = i.tipo !== 'transferencia' && _fonte(i) && !_fonte(i).startsWith('__') ? _fonte(i) : ''; }
   else {
     // Guardar (cofre, aporte, investimento) é verde; tirar do cofre e mudar de conta é branco: nunca vermelho
-    if ((i.tipo === 'cofre' && i.direcao === 'guardou') || CATS_TRANSF.includes(cat)) cls = 'mp-v-mais';
+    if ((i.tipo === 'cofre' && i.direcao === 'guardou') || (CATS_TRANSF.includes(cat) && cat !== 'ja_lancado')) cls = 'mp-v-mais';
     if (CATS_TRANSF.includes(cat)) oque = (MP.CATS[cat] || '') + (cat === 'negocio' && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : '');
     else if (i.tipo === 'transferencia' && !_fonte(i)) oque = '❔ de onde veio?';
   }
@@ -1014,7 +1015,7 @@ function _catSelect(i) {
     <select class="rx-sel" data-mp-cat="${_esc(i.id)}" aria-label="O que foi">
       <option value=""${!cat ? ' selected' : ''}>Escolher…</option>
       <optgroup label="Gasto">${CATS_GASTO.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
-      <optgroup label="Transferência (não é gasto)">${CATS_TRANSF.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
+      <optgroup label="Não é gasto">${CATS_TRANSF.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
     </select></label>
     ${temRegra ? `<small class="mp-regra">↻ ${regra ? 'Marcado pela regra' : 'Tem regra'}: tudo que vier como “${_esc(d0)}” fica ${_esc(MP.CATS[temRegra])}. <button class="cf-saldo-bt mp-esq-bt" data-mp-regra-tirar="${_esc(i.id)}" type="button">Tirar a regra</button></small>`
       : ''}
