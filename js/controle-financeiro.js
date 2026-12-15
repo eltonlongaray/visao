@@ -964,17 +964,20 @@ function _negSelect(i, cat) {
     </select></label>`;
 }
 // O que foi esse movimento? + regra pela descrição
+const _GENERICO = /^(pix|pix (enviado|recebido)|transfer[eê]ncia( pix)?( (enviada|recebida))?|pagamento( (com|via) (qr )?pix)?|dinheiro (enviado|recebido)|saque|recebimento)$/i;
 function _catSelect(i) {
-  const { cat, regra } = MP.catDe(i, _marcas, _regras), desc = String(i.descricao || '').trim();
-  const temRegra = desc && _regras[MP.chaveDesc(desc)];
+  const { cat, regra } = MP.catDe(i, _marcas, _regras), d0 = String(i.descricao || '').trim();
+  // (14/12, Élton) Nome padrão do relatório ("Pix enviado") não diz o que é: sem regra pra ele
+  const desc = _GENERICO.test(d0) ? '' : d0;
+  const temRegra = d0 && _regras[MP.chaveDesc(d0)];
   return `<label class="mp-marca"><span>O que foi?</span>
     <select class="rx-sel" data-mp-cat="${_esc(i.id)}" aria-label="O que foi">
       <option value=""${!cat ? ' selected' : ''}>Escolher…</option>
       <optgroup label="Gasto">${CATS_GASTO.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
       <optgroup label="Transferência (não é gasto)">${CATS_TRANSF.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
     </select></label>
-    ${!desc ? '' : temRegra ? `<small class="mp-regra">↻ ${regra ? 'Marcado pela regra' : 'Tem regra'}: tudo que vier como “${_esc(desc)}” fica ${_esc(MP.CATS[temRegra])}. <button class="mt-link-mini" data-mp-regra-tirar="${_esc(i.id)}" type="button">Tirar a regra</button></small>`
-      : cat ? `<button class="mt-link-mini mp-regra" data-mp-regra="${_esc(i.id)}" type="button">↻ Marcar sempre assim o que vier como “${_esc(desc)}”</button>` : ''}
+    ${temRegra ? `<small class="mp-regra">↻ ${regra ? 'Marcado pela regra' : 'Tem regra'}: tudo que vier como “${_esc(d0)}” fica ${_esc(MP.CATS[temRegra])}. <button class="mt-link-mini" data-mp-regra-tirar="${_esc(i.id)}" type="button">Tirar a regra</button></small>`
+      : cat && desc ? `<button class="cf-saldo-bt mp-regra-bt" data-mp-regra="${_esc(i.id)}" type="button" title="Tudo que vier como “${_esc(desc)}” fica assim">🧠 Memorizar gasto padrão</button>` : ''}
     ${_negSelect(i, cat)}`;
 }
 
