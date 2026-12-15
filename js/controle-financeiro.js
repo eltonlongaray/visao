@@ -228,7 +228,8 @@ async function _carregarPeriodo() {
   const saidas = _conectado ? _casarSaidas(saidasResp?.saidas || [], man) : [];
   const todos = [...(_conectado ? mpResp.flatMap(j => j.itens || []) : []), ...saidas, ...man].filter(i => !vistosT.has(i.id) && vistosT.add(i.id));
   // (14/12, Élton) Gasto padrão memorizado: o próximo igual já vem com nome e "o que foi"
-  for (const i of todos) { if (i.manual || i.tipo !== 'gasto' || _marcas[i.id]?.cat) continue; const pd = _padroes[_chavePadrao(i)]; if (pd) _virt[i.id] = { ..._marcas[i.id], ...pd, padrao: true }; }
+  for (const i of todos) { if (i.manual || i.tipo !== 'gasto' || _marcas[i.id]?.cat) continue; const k = _chavePadrao(i), pd = k && _padroes[k]; if (pd) _virt[i.id] = { ..._marcas[i.id], ...pd, padrao: true }; }
+  _contaDoCofre(todos);
   const m = _todas();
   const itens = todos.filter(i => { const d = dataEfetiva(i, m); return d >= _p.ini && d <= _p.fim; });
   const mesItens = _p.tipo === 'semana' ? todos.filter(i => dataEfetiva(i, m).slice(0, 7) === mesRef) : null;
@@ -896,15 +897,15 @@ async function _salvarPadrao(chave, val) {
 }
 function _notaMpHtml(i, mk) {
   const cat = MP.catDe(i, _todas(), _regras).cat, divida = cat === 'divida';
-  const gasto = i.tipo === 'gasto', pd = gasto && _padroes[_chavePadrao(i)];
-  const generico = _GENERICO.test(MP.chaveDesc(i.descricao || ''));
-  const quem = `tudo que vier como “${_esc(i.descricao || 'Pagamento')}”${generico ? ` de ${brl(i.valor)}` : ''}`;
+  const gasto = i.tipo === 'gasto', k = gasto && _chavePadrao(i), pd = k && _padroes[k], vc = _todas()[i.id]?.doCofre;
+  const quem = `tudo que vier como “${_esc(i.descricao || 'Pagamento')}”`;
   return `<form class="cf-mp-nota" data-cf-mp-nota="${_esc(i.id)}">
       <label class="mp-marca"><span>✏️ Nome</span><input class="rx-nome" name="nome" maxlength="60" value="${_esc(mk.nome || '')}" placeholder="${_esc(i.descricao || 'Ex.: Internet da casa')}" autocomplete="off"></label>
       <label class="mp-marca"><span>📝 Descrição</span><input class="rx-nome" name="nota" maxlength="120" value="${_esc(mk.nota || '')}" placeholder="Detalhe, se quiser" autocomplete="off"></label>
       ${divida ? `<label class="mp-marca"><span>💳 Parcelas que faltam</span><input class="rx-num" name="faltam" type="number" min="0" max="600" inputmode="numeric" value="${_esc(mk.faltam || '')}" placeholder="0"></label>` : ''}
       ${pd ? `<small class="mp-regra">🧠 Memorizado: ${quem} fica ${pd.nome ? `<b>${_esc(pd.nome)}</b> · ` : ''}${_esc(MP.CATS[pd.cat] || '')}. <button class="cf-saldo-bt mp-esq-bt" data-mp-esquecer="${_esc(i.id)}" type="button">Esquecer</button></small>` : ''}
-      ${gasto && cat === 'fixo' && !pd ? `<small class="mp-regra">🧠 Gasto fixo: ao salvar, ${quem} já vem com esse nome.</small>` : ''}
+      ${vc ? `<small class="mp-regra">🐷 Pago logo depois de tirar do cofre <b>${_esc(vc)}</b>: por isso já veio como essa conta.</small>` : ''}
+      ${k && cat === 'fixo' && !pd ? `<small class="mp-regra">🧠 Gasto fixo: ao salvar, ${quem} já vem com esse nome.</small>` : ''}
       <button class="btn-primary" type="submit">Salvar</button>
     </form>`;
 }
@@ -979,7 +980,30 @@ function _negSelect(i, cat) {
 }
 // O que foi esse movimento? + regra pela descrição
 // Chave do gasto padrão: nome que diz o que é ("Netflix") ou, no nome padrão do relatório ("Pix enviado"), nome + valor
-const _chavePadrao = i => { const d = MP.chaveDesc(i.descricao || ''); return _GENERICO.test(d) ? `${d}|${Number(i.valor).toFixed(2)}` : d; };
+// (14/12, Élton) "Pix enviado" não tem nome fixo nem valor fixo (a conta sobe com o tempo): não memoriza por ele
+const _chavePadrao = i => { const d = MP.chaveDesc(i.descricao || ''); return _GENERICO.test(d) ? '' : d; };
+// (14/12, Élton) Conta paga com o cofre: na segunda ele tira do cofre "Internet Casa - Dia 10" e paga logo depois.
+// O Pix enviado logo após um resgate de cofre de conta (até 3h depois, valor até o resgatado) já vem como
+// Gasto fixo com o nome da conta. Vários resgates seguidos: cada Pix fica com o resgate de valor mais perto.
+function _contaDoCofre(todos) {
+  const resg = todos.filter(i => !i.manual && i.tipo === 'cofre' && i.direcao !== 'guardou' && i.status === 'approved' && MP.ehCofreDeConta(i.cofre));
+  if (!resg.length) return;
+  const usados = new Set();
+  const pix = todos.filter(i => !i.manual && i.tipo === 'gasto' && i.status === 'approved' && !_marcas[i.id]?.cat && !_virt[i.id] && _GENERICO.test(MP.chaveDesc(i.descricao || '')))
+    .sort((a, b) => Date.parse(a.data) - Date.parse(b.data));
+  // Pares possíveis, do mais parecido no valor pro menos: cada resgate e cada Pix entram uma vez só
+  const pares = [];
+  for (const p of pix) for (const r of resg) {
+    const dt = Date.parse(p.data) - Date.parse(r.data), v = Number(p.valor) || 0;
+    if (dt >= 0 && dt <= 3 * 3600e3 && v <= Number(r.valor) + 0.5) pares.push({ p, r, d: Number(r.valor) - v });
+  }
+  const pixUsados = new Set();
+  for (const { p, r } of pares.sort((a, b) => a.d - b.d)) {
+    if (usados.has(r.id) || pixUsados.has(p.id)) continue;
+    usados.add(r.id); pixUsados.add(p.id);
+    _virt[p.id] = { ..._marcas[p.id], cat: 'fixo', nome: _marcas[p.id]?.nome || String(r.cofre).replace(/\s*-\s*dia\s*\d+\s*$/i, '').trim(), doCofre: r.cofre };
+  }
+}
 const _GENERICO = /^(pix|pix (enviado|recebido)|transfer[eê]ncia( pix)?( (enviada|recebida))?|pagamento( (com|via) (qr )?pix)?|dinheiro (enviado|recebido)|saque|recebimento)$/i;
 function _catSelect(i) {
   const { cat, regra } = MP.catDe(i, _todas(), _regras), d0 = String(i.descricao || '').trim();
@@ -1511,7 +1535,7 @@ async function _salvar(e) {
       // Marca de verdade (com o "o que foi" que veio do padrão, pra não perder se o padrão for esquecido)
       _marcas = await MP.salvarMarca(id, { nome, nota, ...(cat && !_marcas[id]?.cat ? { cat } : {}), ...(faltam !== undefined ? { faltam } : {}) });
       // (14/12, Élton) Gasto fixo se repete: salvar já memoriza (o próximo igual vem com nome e "o que foi")
-      var memo = i?.tipo === 'gasto' && cat === 'fixo';
+      var memo = i?.tipo === 'gasto' && cat === 'fixo' && !!_chavePadrao(i);
       if (memo) _padroes = await _salvarPadrao(_chavePadrao(i), { cat, ...(nome ? { nome } : {}) });
     } catch (er) { fn.querySelectorAll('button').forEach(b => { b.disabled = false; }); return showToast(`Não salvou: ${er.message}`, 'error'); }
     _mexidos.delete(id);
