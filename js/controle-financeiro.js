@@ -723,7 +723,7 @@ function _uberHtml() {
       ${linha(`Caiu no ${_esc(_nomeConta(r.banco))}`, r.valor, ' cf-uber-ok')}
       ${r.naMao ? linha('Pago na mão (Dinheiro)', r.naMao) : ''}
       ${r.corridas && Math.abs(r.corridas - r.valor - r.naMao) > 0.5 ? linha(r.corridas > r.valor + r.naMao ? 'Diferença' : 'Veio a mais', Math.abs(r.corridas - r.valor - r.naMao)) : ''}
-      <button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-editar="${_esc(r.tx.id)}" type="button">✏️ Editar</button>
+      <div class="cf-uber-ed-box"><button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-editar="${_esc(r.tx.id)}" type="button">✏️ Editar</button></div>
       ${r.seg === segHoje ? `<div class="cf-uber-txt"><small>Próximo pagamento: ${prox}.</small></div>` : ''}
       ${_uberHistHtml()}
       </div>
@@ -1269,31 +1269,42 @@ function _aoFecharPop() {
   if (!_descartar && _pop && !_form?.t) { _pop.hidden = true; return; }
   _descartar = false; _pop?.remove(); _pop = null; _form = null;
 }
+// O voltar do celular só fecha o pop-up que estava aberto quando ele foi armado
+function _armar() { const meu = _pop; _fecharPop = trapModalBack(() => { if (_pop === meu) _aoFecharPop(); }); }
 function _reabrirRascunho() {
   if (!_pop?.hidden) return false;
-  _pop.hidden = false; _fecharPop = trapModalBack(_aoFecharPop);
+  _pop.hidden = false; _armar();
   return true;
 }
-function _abrirForm(tipo, t = null, pre = null) {
-  if (_pop?.hidden) { _pop.hidden = false; _fecharPop = trapModalBack(_aoFecharPop); }
+// (14/12, Élton) Editar abre ali dentro, pra baixo (igual ao cardzinho da transação), não na folha que sobe.
+// ancora = onde o formulário entra (o cardzinho aberto ou o card da Uber). Registrar continua na folha.
+function _abrirForm(tipo, t = null, pre = null, ancora = null) {
+  const dentro = !!(t && ancora);
+  if (_pop && (_pop.classList.contains('cf-pop-dentro') !== dentro || (dentro && _pop.parentNode !== ancora))) {
+    const f = _fecharPop; _fecharPop = null; _pop.remove(); _pop = null; _form = null; f?.();
+  }
+  if (_pop?.hidden) { _pop.hidden = false; _armar(); }
   _form = { tipo, t };
   if (!_pop) {
     _pop = document.createElement('div');
-    _pop.className = 'modal-overlay'; _pop.id = 'cf-pop';
-    _pop.innerHTML = '<div class="modal cf-pop" role="dialog" aria-modal="true" aria-label="Registrar transação"></div>';
-    document.body.appendChild(_pop);
+    _pop.className = dentro ? 'cf-pop-dentro' : 'modal-overlay'; _pop.id = 'cf-pop';
+    _pop.innerHTML = `<div class="${dentro ? '' : 'modal '}cf-pop" role="${dentro ? 'group' : 'dialog'}"${dentro ? '' : ' aria-modal="true"'} aria-label="Registrar transação"></div>`;
+    (dentro ? ancora : document.body).appendChild(_pop);
     datasDoFalcon(_pop);
-    _fecharPop = trapModalBack(_aoFecharPop);
-    _pop.addEventListener('click', e => { if (e.target === _pop) _fecharForm(); else _clique(e); });
-    _pop.addEventListener('input', _digitou);
+    _armar();
+    const so = e => { if (dentro) e.stopPropagation(); };
+    _pop.addEventListener('click', e => { so(e); if (e.target === _pop) { if (!dentro) _fecharForm(); } else _clique(e); });
+    _pop.addEventListener('input', e => { so(e); _digitou(e); });
+    _pop.addEventListener('change', so);
     _pop.addEventListener('focusin', e => { if (e.target.name === 'descricao') _mostrarNomes(e.target.closest('form'), true); });
-    _pop.addEventListener('submit', _salvar);
+    _pop.addEventListener('submit', e => { so(e); _salvar(e); });
   }
   const modal = [['gasto', 'Gasto'], ['ganho', 'Ganho'], ['transf', '🔁 Transferência']];
   _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit" data-cf-cancelar><span>${t ? `Editar ${NOME[tipo][0].toUpperCase() + NOME[tipo].slice(1)}` : 'Registrar Transação'}</span><button class="cf-setas" data-cf-cancelar type="button" aria-label="Fechar">${_setas(false)}</button></div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
   _repeteMp(_pop.querySelector('.cf-form'));
+  if (dentro) requestAnimationFrame(() => _pop?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 }
 function _fecharForm(descartar = false) {
   _descartar = descartar;
@@ -1466,9 +1477,9 @@ async function _clique(e) {
   if (un) { const seg = un.dataset.cfUberNovo, [y, m, d] = seg.split('-').map(Number);
     _abrirForm('ganho', null, { descricao: `Uber ${_ddmmU(diaISO(new Date(y, m - 1, d - 7)))} a ${_ddmmU(diaISO(new Date(y, m - 1, d - 1)))}`, data: seg, categoria: 'Uber' }); return; }
   const ue = e.target.closest('[data-cf-uber-editar]');
-  if (ue) { const t = _uberTxs.find(x => x.id === ue.dataset.cfUberEditar); if (t) _abrirForm(t.tipo, t); return; }
+  if (ue) { const t = _uberTxs.find(x => x.id === ue.dataset.cfUberEditar); if (t) _abrirForm(t.tipo, t, null, ue.parentElement); return; }
   const ed = e.target.closest('[data-cf-editar]');
-  if (ed) { const t = (_j?.itens || []).find(i => i.manual?.id === ed.dataset.cfEditar)?.manual; if (t) _abrirForm(t.tipo, t); return; }
+  if (ed) { const t = (_j?.itens || []).find(i => i.manual?.id === ed.dataset.cfEditar)?.manual; if (t) _abrirForm(t.tipo, t, null, ed.closest('.mp-item')); return; }
   const ap = e.target.closest('[data-cf-apagar]');
   if (ap) {
     const t = (_j?.itens || []).find(i => i.manual?.id === ap.dataset.cfApagar)?.manual || _uberTxs.find(x => x.id === ap.dataset.cfApagar); if (!t) return;
