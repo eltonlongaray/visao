@@ -765,7 +765,8 @@ function _porDia(itens) {
 function _diaQueCai(i, m) {
   const t = i.manual;
   if (t?.tipo === 'ganho' && t.recebe_em) return t.recebe_em;
-  if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return _proxSegunda(t.data);
+  // (14/12, Élton) Ganho lançado numa segunda conta nessa mesma segunda; de terça a domingo, na segunda seguinte
+  if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return new Date(t.data + 'T12:00:00').getDay() === 1 ? t.data : _proxSegunda(t.data);
   return dataEfetiva(i, m);
 }
 const _periodosGrafico = p => [-2, -1, 0, 1, 2].map(n => andar(p, n));
