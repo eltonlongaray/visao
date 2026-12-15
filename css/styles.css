@@ -10485,3 +10485,4 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .cf-mp-nota-bts .mp-regra-bt { flex: 1; width: auto; margin: 0; }
 .mp-esq-bt { display: inline-block; margin: 6px 0 0; padding: 4px 10px; font-size: 12px; }
 .cf-uber-ed { margin: 0; }
+#cf-ov .cf-uber-falta { color: #f59e0b; font-weight: 700; }

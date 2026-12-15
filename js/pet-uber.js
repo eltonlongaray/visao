@@ -60,6 +60,23 @@ export function ultimoUber(txs = []) {
   };
 }
 
+// (14/12, Élton) O fechamento da semana que a pessoa está vendo (seg = segunda dessa semana): o que a
+// Uber pagou nessa segunda (corridas da semana anterior). Sem transferência, vale um ganho lançado
+// direto no banco com o nome ou a renda Uber (ex.: antes de começar a lançar as corridas).
+export function uberDaSemana(txs = [], seg) {
+  const ate = menos(seg, -6), ini = menos(seg, 7), fim = menos(seg, 1);
+  const soma = l => r2(l.reduce((s, t) => s + (Number(t.valor) || 0), 0));
+  const pgs = txs.filter(t => t.tipo === 'transf' && ehUber(t.conta) && t.destino && t.destino !== 'Dinheiro' && t.data >= seg && t.data <= ate);
+  const corridas = soma(txs.filter(t => t.tipo === 'ganho' && ehUber(t.conta) && t.data >= ini && t.data <= fim));
+  if (pgs.length) {
+    const mao = txs.filter(t => t.tipo === 'transf' && ehUber(t.conta) && t.destino === 'Dinheiro' && t.data >= seg && t.data <= ate);
+    return { seg, ini, fim, banco: pgs[0].destino, valor: soma(pgs), naMao: soma(mao), corridas, tx: pgs[0] };
+  }
+  const direto = txs.find(t => t.tipo === 'ganho' && !ehUber(t.conta) && t.data >= seg && t.data <= ate && (/\buber\b/i.test(t.categoria || '') || /\buber\b/i.test(t.descricao || '')));
+  if (direto) return { seg, ini, fim, banco: direto.conta, valor: r2(Number(direto.valor) || 0), naMao: 0, corridas, tx: direto };
+  return { seg, ini, fim, corridas, tx: null };
+}
+
 // (14/12, Élton) Histórico: uma linha por segunda de pagamento (mais nova primeiro) e a média do
 // que foi pago na mão, pra perceber quando uma semana destoa muito.
 export function historicoUber(txs = []) {
