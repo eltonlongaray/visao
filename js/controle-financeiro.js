@@ -803,6 +803,25 @@ function _diaQueCai(i, m) {
   return dataEfetiva(i, m);
 }
 const _periodosGrafico = p => [-2, -1, 0, 1, 2].map(n => andar(p, n));
+// (15/12, Élton) Reserva: só cofre com "Reserva" no nome + resgate de investimento (CDB, Tesouro...).
+// Tirar de lá vira "dinheiro da reserva pra usar"; colocar de volta diminui. Na semana em que os gastos
+// passam dos ganhos, a diferença sai desse valor e não fica como "Faltou".
+const _ehReserva = n => /reserva/i.test(String(n || '')) && !MP.ehCofreDeConta(n);
+const _ehInvest = n => /\b(cdb|invest|tesouro|lci|lca|renda fixa)/i.test(String(n || ''));
+function _movReserva(i) {
+  const v = Number(i.valor) || 0, t = i.manual;
+  if (t) {
+    if (t.tipo !== 'transf') return 0;
+    const sem = c => String(c || '').replace(/^cofre:/, ''), de = sem(t.conta), para = sem(t.destino);
+    const ehR = c => _ehReserva(c) || _ehInvest(c);
+    if (ehR(de) && !ehR(para)) return v;
+    if (ehR(para) && !ehR(de)) return -v;
+    return 0;
+  }
+  if (i.tipo === 'cofre' && _ehReserva(i.cofre)) return i.direcao === 'guardou' ? -v : v;
+  if (i.tipo === 'gasto' && _cat(i) === 'investimento') return -v;
+  return 0;
+}
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
   const fatias = _periodosGrafico(_p).map(per => {
@@ -825,15 +844,26 @@ function _graficoHtml() {
     else { f.p += v; const c = i.manual?.conta || ''; if (c.startsWith('cofre:') && MP.ehCofreDeConta(c.slice(6))) f.usado += v; }
   }
   for (const f of fatias) f.p += f.sep - Math.min(f.usado, f.p);
-  const at = fatias[2], saldo = at.g - at.p;
+  // Reserva: corre em ordem (o período antes do gráfico só aquece o valor guardado pra usar)
+  const pre = andar(_p, -3); let pra = 0;
+  for (const i of _j.todos) { if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d >= pre.ini && d <= pre.fim) pra = Math.max(0, pra + _movReserva(i)); }
+  for (const f of fatias) {
+    for (const i of _j.todos) { if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d >= f.per.ini && d <= f.per.fim) pra = Math.max(0, pra + _movReserva(i)); }
+    f.coberto = Math.min(pra, Math.max(0, f.p - f.g)); pra -= f.coberto; f.resta = pra;
+  }
+  const at = fatias[2], saldo = at.g - at.p + at.coberto;
+  const topoGraf = at.coberto && saldo >= 0 ? `<small>Reserva</small><b>🛟 ${brl(at.coberto)}</b>` : `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
+  const resLinha = at.coberto ? `<div class="cf-graf-res">🛟 <b>${brl(at.coberto)}</b> cobertos com a reserva${at.resta ? ` · restam <b>${brl(at.resta)}</b> pra usar` : ''}</div>`
+    : at.resta ? `<div class="cf-graf-res">🛟 <b>${brl(at.resta)}</b> da reserva separados pra usar</div>` : '';
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
   return `<div class="mp-res cf-graf">
-      ${_dobraTopo('graf', 'Ganhos e gastos', `<span class="cf-graf-sobra"><small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b></span>`)}
+      ${_dobraTopo('graf', 'Ganhos e gastos', `<span class="cf-graf-sobra">${topoGraf}</span>`)}
       <div class="cf-dobra-corpo" ${_dobraAberta('graf') ? '' : 'hidden'}>
       <div class="cf-graf-barras">${fatias.map(f => `<button class="cf-graf-col${f.atual ? ' cf-graf-atual' : ''}" type="button" ${f.futuro ? 'disabled' : `data-cf-ir="${f.per.ini}"`} aria-label="${_esc(f.rot)} ${_esc(f.sub)}: ganhos ${brl(f.g)}, gastos ${brl(f.p)}">
           <span class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></span>
           <small>${_esc(f.rot)}<br>${_esc(f.sub)}</small></button>`).join('')}</div>
       <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
+      ${resLinha}
       </div>
     </div>`;
 }
