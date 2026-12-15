@@ -649,6 +649,7 @@ function _abaNegocios() {
 // (14/12, Élton) Fechamento da Uber: segunda depois das 12h30, card embaixo de Ganhos e gastos
 // "Quanto caiu no Next?" → transferência Uber → banco; a diferença das corridas da semana, se foi
 // paga na mão, vai pro Dinheiro. Mesmo "Ainda não caiu" do Pet (falcon_pet_checkin.tipos.uber).
+let _uberTxs = [];
 let _uber = null, _uberSobra = null, _uberBusca = null, _uberHist = null, _uberHistAberto = false;
 const CK_KEY = 'falcon_pet_checkin';
 function _uberAdiado() {
@@ -666,7 +667,7 @@ async function _carregarUber() {
   const txs = await lerTransacoes(diaISO(new Date(y, m - 1, d - 120)), hoje).catch(() => []);
   const rx = await import('./raio-x.js').then(m => m.lerRaioX().then(d => m.temApp(d, PU.CONTA_UBER))).catch(() => false);
   if (!PU.usaUber(txs, hoje, rx)) { _uber = null; return; }
-  _uberHist = PU.historicoUber(txs);
+  _uberHist = PU.historicoUber(txs); _uberTxs = txs;
   const c = PU.horaDeFechar(Date.now()) ? PU.contextoUber(txs, hoje, rx) : null;
   _uber = { pergunta: !!c, ...(c || {}), hoje, ultimo: PU.ultimoUber(txs),
     contas: [...new Set(txs.map(t => t.conta).filter(x => x && !x.includes(':') && x !== PU.CONTA_UBER && x !== 'Dinheiro'))].slice(0, 5) };
@@ -710,6 +711,11 @@ function _uberHtml() {
       ${r.corridas ? linha('Corridas lançadas', r.corridas) : ''}
       ${linha(`Caiu no ${_esc(r.banco)}`, r.valor, ' cf-uber-ok')}
       ${r.naMao ? linha('Pago na mão (Dinheiro)', r.naMao) : ''}
+      ${(() => {   // (14/12, Élton) Dá pra corrigir o que foi registrado no fechamento
+        const seg = PU.segundaDa(r.data), ate = diaISO(new Date(Date.parse(seg + 'T12:00:00') + 6 * 864e5));
+        const pg = _uberTxs.filter(t => t.tipo === 'transf' && String(t.conta || '').toLowerCase() === PU.CONTA_UBER.toLowerCase() && t.data >= seg && t.data <= ate);
+        return pg.length ? `<div class="cf-uber-bts">${pg.map(t => `<button class="cf-saldo-bt cf-uber-ed" data-cf-uber-editar="${_esc(t.id)}" type="button">✏️ ${t.destino === 'Dinheiro' ? 'Pago na mão' : 'O que caiu no ' + _esc(_nomeConta(t.destino))}</button>`).join('')}</div>` : '';
+      })()}
       ${r.corridas && Math.abs(r.corridas - r.valor - r.naMao) > 0.5 ? linha(r.corridas > r.valor + r.naMao ? 'Diferença' : 'Veio a mais', Math.abs(r.corridas - r.valor - r.naMao)) : ''}
       <div class="cf-uber-txt"><small>Próximo pagamento: ${prox}.</small></div>
       ${_uberHistHtml()}
@@ -759,7 +765,8 @@ function _porDia(itens) {
 function _diaQueCai(i, m) {
   const t = i.manual;
   if (t?.tipo === 'ganho' && t.recebe_em) return t.recebe_em;
-  if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return _proxSegunda(t.data);
+  // (14/12, Élton) Ganho lançado numa segunda conta nessa mesma segunda; de terça a domingo, na segunda seguinte
+  if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return new Date(t.data + 'T12:00:00').getDay() === 1 ? t.data : _proxSegunda(t.data);
   return dataEfetiva(i, m);
 }
 const _periodosGrafico = p => [-2, -1, 0, 1, 2].map(n => andar(p, n));
@@ -1447,14 +1454,16 @@ async function _clique(e) {
     if (_mexidos.has(id)) _mexidos.delete(id); else _mexidos.add(id);
     _pintarLista(); return;
   }
+  const ue = e.target.closest('[data-cf-uber-editar]');
+  if (ue) { const t = _uberTxs.find(x => x.id === ue.dataset.cfUberEditar); if (t) _abrirForm(t.tipo, t); return; }
   const ed = e.target.closest('[data-cf-editar]');
   if (ed) { const t = (_j?.itens || []).find(i => i.manual?.id === ed.dataset.cfEditar)?.manual; if (t) _abrirForm(t.tipo, t); return; }
   const ap = e.target.closest('[data-cf-apagar]');
   if (ap) {
-    const t = (_j?.itens || []).find(i => i.manual?.id === ap.dataset.cfApagar)?.manual; if (!t) return;
+    const t = (_j?.itens || []).find(i => i.manual?.id === ap.dataset.cfApagar)?.manual || _uberTxs.find(x => x.id === ap.dataset.cfApagar); if (!t) return;
     const ok = await confirmModal({ title: 'Apagar essa transação?', message: `${t.descricao} · ${brl(t.valor)} · ${_dataBr(t.data)}. Não dá pra desfazer.`, confirmText: 'Sim, apagar', cancelText: 'Não', danger: true });
     if (!ok) return;
-    try { await apagarTransacao(t.id); if (ap.closest('#cf-pop')) _fecharForm(true); _cacheMan = {}; showToast('Apagada.', 'success'); _recarregarNegocio(); _carregarPeriodo(); }
+    try { await apagarTransacao(t.id); if (ap.closest('#cf-pop')) _fecharForm(true); _cacheMan = {}; _uberBusca = null; showToast('Apagada.', 'success'); _recarregarNegocio(); _carregarPeriodo(); }
     catch (er) { showToast(`Não apagou: ${er.message}`, 'error'); }
     return;
   }
@@ -1640,7 +1649,7 @@ async function _salvar(e) {
     try { if (salva?.id) await _marcarRepete({ ...t, ...salva }, !!f.repete?.checked && !_viaMp(t.conta)); } catch (er) { console.warn('[cf] repete', er); }
     if (tipo !== 'transf' && t.conta) localStorage.setItem('falcon_cf_conta_' + tipo, t.conta);
     const novo = !t.id;
-    _fecharForm(true); _cacheMan = {};
+    _fecharForm(true); _cacheMan = {}; _uberBusca = null;
     // (12/12) O nome entra na hora no histórico (não espera a busca no banco)
     if (t.descricao && !/^venda:/i.test(t.descricao)) {
       const ns = { ...(_usadas.nomes || {}) }, k = t.descricao.trim().toLowerCase();
