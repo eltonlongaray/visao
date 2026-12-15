@@ -60,6 +60,7 @@ const CONTA_MP = 'Mercado Pago';
 let _ov = null, _aba = 'transacoes', _filtro = 'todas', _p = null, _conectado = false;
 let _cacheMp = {}, _cacheMan = {}, _saidasMp = null;   // _saidasMp: Pix enviados do MP (relatório), uma vez por abertura
           // AAAA-MM → movimentos (não busca o mesmo mês de novo)
+let _padroes = {};
 let _marcas = {}, _regras = {}, _saldos = {}, _rx = {}, _rendas = [], _negocios = [], _usadas = { contas: [], cofres: [] };
 let _virt = {};                              // marcas das transações da mão (categoria, renda, negócio)
 let _j = null;                               // { itens, mesItens, mesRef, todos, cortado, erros }
@@ -176,7 +177,7 @@ async function _carregarBase() {
     negocioManual().catch(() => []),
   ]);
   const d = dados || {};
-  _conectado = conectado; _marcas = d.mp_marcas || {}; _regras = d.mp_regras || {}; _bancos = d.mp_bancos || {}; _saldos = d.saldos || {}; _rx = d;
+  _conectado = conectado; _marcas = d.mp_marcas || {}; _regras = d.mp_regras || {}; _padroes = d.mp_padroes || {}; _bancos = d.mp_bancos || {}; _saldos = d.saldos || {}; _rx = d;
   _rendas = rendas; _negocios = negocios; _usadas = usadas; _negAporte = negMan;
   if (!_negocios.some(n => n.id === _negSel)) _negSel = _negocios[0]?.id || '';
 }
@@ -226,6 +227,8 @@ async function _carregarPeriodo() {
   const vistosT = new Set();
   const saidas = _conectado ? _casarSaidas(saidasResp?.saidas || [], man) : [];
   const todos = [...(_conectado ? mpResp.flatMap(j => j.itens || []) : []), ...saidas, ...man].filter(i => !vistosT.has(i.id) && vistosT.add(i.id));
+  // (14/12, Élton) Gasto padrão memorizado: o próximo igual já vem com nome e "o que foi"
+  for (const i of todos) { if (i.manual || i.tipo !== 'gasto' || _marcas[i.id]?.cat) continue; const pd = _padroes[_chavePadrao(i)]; if (pd) _virt[i.id] = { ..._marcas[i.id], ...pd, padrao: true }; }
   const m = _todas();
   const itens = todos.filter(i => { const d = dataEfetiva(i, m); return d >= _p.ini && d <= _p.fim; });
   const mesItens = _p.tipo === 'semana' ? todos.filter(i => dataEfetiva(i, m).slice(0, 7) === mesRef) : null;
@@ -837,6 +840,7 @@ function _linha(i, cheio) {
     // Pix de outra conta marcado como renda: o nome é a renda (ex.: 🚗 Uber), não quem mandou
     const de = i.tipo === 'transferencia' && _fonte(i) === MP.SO_TRANSF ? _deDe(i) : '';
     nome = dev ? `↩️ ${dev.nome} te devolveu` : i.tipo === 'transferencia' ? (md === 'ganho' ? _fonte(i) : de ? `Veio do ${_nomeConta(de)}` : 'Veio de outra conta sua') : (i.descricao || i.quem || (i.tipo === 'entrada' ? 'Recebimento' : 'Pagamento'));
+    if (_todas()[i.id]?.nome) nome = _todas()[i.id].nome;
     onde = `${de ? _nomeConta(de) + ' → ' : ''}🔗 Mercado Pago${MP.METODO[i.metodo] ? ' · ' + MP.METODO[i.metodo] : ''}`;
   }
   if (md === 'gasto') { cls = 'mp-v-menos'; sinal = '−'; oque = (MP.CATS[cat] || '❔ sem classificar') + (MP.DO_NEGOCIO.includes(cat) && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : ''); }
@@ -857,7 +861,7 @@ function _linha(i, cheio) {
   // Lançada na mão: ✏️ Editar e 🗑️ Apagar. Mercado Pago: o que é, descrição e parcelas que faltam.
   const tocar = _aba === 'transacoes' && (t || (ok && i.tipo !== 'cofre'));
   const chave = t ? 'm:' + t.id : i.id, aberto = tocar && _mexidos.has(chave);
-  const mk = !t ? _marcas[i.id] || {} : {};
+  const mk = !t ? _todas()[i.id] || {} : {};
   const notaMp = !t && (mk.nota || mk.faltam) ? `<small class="cf-detalhe">${mk.nota ? '📝 ' + _esc(mk.nota) : ''}${mk.nota && mk.faltam ? ' · ' : ''}${mk.faltam ? `💳 faltam ${_esc(mk.faltam)} parcela${Number(mk.faltam) === 1 ? '' : 's'}` : ''}</small>` : '';
   return `<div class="mp-item${ok ? '' : ' mp-item-off'}${_pendente(i) ? ' cf-item-pend' : ''}${tocar ? ' cf-item-tocar' : ''}${aberto ? ' cf-item-aberto' : ''}"${tocar ? ` data-cf-mexer="${_esc(chave)}" role="button" tabindex="0" aria-expanded="${aberto}"` : ''}>
       <div class="mp-item-linha">
@@ -886,11 +890,21 @@ function _deSelect(i) {
     ${i.banco ? `<small class="mp-regra">🏦 O Mercado Pago diz que veio do banco <b>${_esc(i.banco)}</b>. ${_bancos[i.banco] ? `Tudo que vier desse banco já entra como ${_esc(_nomeConta(_bancos[i.banco]))}.` : 'Escolhendo a conta, os próximos desse banco já entram sozinhos.'}</small>` : ''}`;
 }
 // Descrição do movimento do Mercado Pago (e as parcelas que faltam, se for dívida)
+async function _salvarPadrao(chave, val) {
+  const d = await MP.mexerDados(d => { const p = { ...(d.mp_padroes || {}) }; if (val) p[chave] = val; else delete p[chave]; d.mp_padroes = p; });
+  return d.mp_padroes || {};
+}
 function _notaMpHtml(i, mk) {
-  const divida = MP.catDe(i, _marcas, _regras).cat === 'divida';
+  const cat = MP.catDe(i, _todas(), _regras).cat, divida = cat === 'divida';
+  const gasto = i.tipo === 'gasto', pd = gasto && _padroes[_chavePadrao(i)];
+  const generico = _GENERICO.test(MP.chaveDesc(i.descricao || ''));
+  const quem = `tudo que vier como “${_esc(i.descricao || 'Pagamento')}”${generico ? ` de ${brl(i.valor)}` : ''}`;
   return `<form class="cf-mp-nota" data-cf-mp-nota="${_esc(i.id)}">
-      <label class="mp-marca"><span>📝 Descrição</span><input class="rx-nome" name="nota" maxlength="120" value="${_esc(mk.nota || '')}" placeholder="O que foi isso?" autocomplete="off"></label>
+      <label class="mp-marca"><span>✏️ Nome</span><input class="rx-nome" name="nome" maxlength="60" value="${_esc(mk.nome || '')}" placeholder="${_esc(i.descricao || 'Ex.: Internet da casa')}" autocomplete="off"></label>
+      <label class="mp-marca"><span>📝 Descrição</span><input class="rx-nome" name="nota" maxlength="120" value="${_esc(mk.nota || '')}" placeholder="Detalhe, se quiser" autocomplete="off"></label>
       ${divida ? `<label class="mp-marca"><span>💳 Parcelas que faltam</span><input class="rx-num" name="faltam" type="number" min="0" max="600" inputmode="numeric" value="${_esc(mk.faltam || '')}" placeholder="0"></label>` : ''}
+      ${pd ? `<small class="mp-regra">🧠 Memorizado: ${quem} fica ${pd.nome ? `<b>${_esc(pd.nome)}</b> · ` : ''}${_esc(MP.CATS[pd.cat] || '')}. <button class="cf-saldo-bt mp-esq-bt" data-mp-esquecer="${_esc(i.id)}" type="button">Esquecer</button></small>` : ''}
+      ${gasto && cat === 'fixo' && !pd ? `<small class="mp-regra">🧠 Gasto fixo: ao salvar, ${quem} já vem com esse nome.</small>` : ''}
       <button class="btn-primary" type="submit">Salvar</button>
     </form>`;
 }
@@ -964,9 +978,11 @@ function _negSelect(i, cat) {
     </select></label>`;
 }
 // O que foi esse movimento? + regra pela descrição
+// Chave do gasto padrão: nome que diz o que é ("Netflix") ou, no nome padrão do relatório ("Pix enviado"), nome + valor
+const _chavePadrao = i => { const d = MP.chaveDesc(i.descricao || ''); return _GENERICO.test(d) ? `${d}|${Number(i.valor).toFixed(2)}` : d; };
 const _GENERICO = /^(pix|pix (enviado|recebido)|transfer[eê]ncia( pix)?( (enviada|recebida))?|pagamento( (com|via) (qr )?pix)?|dinheiro (enviado|recebido)|saque|recebimento)$/i;
 function _catSelect(i) {
-  const { cat, regra } = MP.catDe(i, _marcas, _regras), d0 = String(i.descricao || '').trim();
+  const { cat, regra } = MP.catDe(i, _todas(), _regras), d0 = String(i.descricao || '').trim();
   // (14/12, Élton) Nome padrão do relatório ("Pix enviado") não diz o que é: sem regra pra ele
   const desc = _GENERICO.test(d0) ? '' : d0;
   const temRegra = d0 && _regras[MP.chaveDesc(d0)];
@@ -976,8 +992,8 @@ function _catSelect(i) {
       <optgroup label="Gasto">${CATS_GASTO.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
       <optgroup label="Transferência (não é gasto)">${CATS_TRANSF.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
     </select></label>
-    ${temRegra ? `<small class="mp-regra">↻ ${regra ? 'Marcado pela regra' : 'Tem regra'}: tudo que vier como “${_esc(d0)}” fica ${_esc(MP.CATS[temRegra])}. <button class="mt-link-mini" data-mp-regra-tirar="${_esc(i.id)}" type="button">Tirar a regra</button></small>`
-      : cat && desc ? `<button class="cf-saldo-bt mp-regra-bt" data-mp-regra="${_esc(i.id)}" type="button" title="Tudo que vier como “${_esc(desc)}” fica assim">🧠 Memorizar gasto padrão</button>` : ''}
+    ${temRegra ? `<small class="mp-regra">↻ ${regra ? 'Marcado pela regra' : 'Tem regra'}: tudo que vier como “${_esc(d0)}” fica ${_esc(MP.CATS[temRegra])}. <button class="cf-saldo-bt mp-esq-bt" data-mp-regra-tirar="${_esc(i.id)}" type="button">Tirar a regra</button></small>`
+      : ''}
     ${_negSelect(i, cat)}`;
 }
 
@@ -1394,6 +1410,14 @@ async function _clique(e) {
     catch (er) { showToast(`Não apagou: ${er.message}`, 'error'); }
     return;
   }
+  const esq = e.target.closest('[data-mp-esquecer]');
+  if (esq) {
+    const i = _item(esq.dataset.mpEsquecer); if (!i) return;
+    esq.disabled = true;
+    try { _padroes = await _salvarPadrao(_chavePadrao(i), null); } catch (er) { esq.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
+    showToast('Esquecido.', 'success'); _carregarPeriodo();
+    return;
+  }
   const rg = e.target.closest('[data-mp-regra], [data-mp-regra-tirar]');
   if (rg) {
     const tirar = !!rg.dataset.mpRegraTirar, i = _item(rg.dataset.mpRegra || rg.dataset.mpRegraTirar); if (!i) return;
@@ -1478,11 +1502,21 @@ async function _salvar(e) {
   const fn = e.target.closest('[data-cf-mp-nota]');
   if (fn) {
     e.preventDefault();
-    const fd = new FormData(fn), id = fn.dataset.cfMpNota, nota = String(fd.get('nota') || '').trim(), faltam = fd.has('faltam') ? String(fd.get('faltam') || '').trim() : undefined;
-    fn.querySelector('[type="submit"]').disabled = true;
-    try { _marcas = await MP.salvarMarca(id, { nota, ...(faltam !== undefined ? { faltam } : {}) }); }
-    catch (er) { fn.querySelector('[type="submit"]').disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
-    _mexidos.delete(id); _pintarLista(); showToast('Salvo ✓', 'success');
+    const fd = new FormData(fn), id = fn.dataset.cfMpNota, nota = String(fd.get('nota') || '').trim(), nome = String(fd.get('nome') || '').trim();
+    const faltam = fd.has('faltam') ? String(fd.get('faltam') || '').trim() : undefined;
+    const i = _item(id);
+    fn.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    try {
+      const cat = i ? MP.catDe(i, _todas(), _regras).cat : '';
+      // Marca de verdade (com o "o que foi" que veio do padrão, pra não perder se o padrão for esquecido)
+      _marcas = await MP.salvarMarca(id, { nome, nota, ...(cat && !_marcas[id]?.cat ? { cat } : {}), ...(faltam !== undefined ? { faltam } : {}) });
+      // (14/12, Élton) Gasto fixo se repete: salvar já memoriza (o próximo igual vem com nome e "o que foi")
+      var memo = i?.tipo === 'gasto' && cat === 'fixo';
+      if (memo) _padroes = await _salvarPadrao(_chavePadrao(i), { cat, ...(nome ? { nome } : {}) });
+    } catch (er) { fn.querySelectorAll('button').forEach(b => { b.disabled = false; }); return showToast(`Não salvou: ${er.message}`, 'error'); }
+    _mexidos.delete(id);
+    if (memo) { _virt = {}; _carregarPeriodo(); showToast('Memorizado: os próximos já vêm assim ✓', 'success'); }
+    else { _pintarLista(); showToast('Salvo ✓', 'success'); }
     return;
   }
   const fu = e.target.closest('[data-cf-uber-salvar]');
