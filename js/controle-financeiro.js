@@ -53,7 +53,8 @@ const NOME = { gasto: 'gasto', ganho: 'ganho', transf: 'transferência' };
 const SEM = 4.33;   // semanas por mês (igual ao Raio-X)
 // Categorias que dá pra escolher num gasto (aporte e investimento são transferência)
 const CATS_GASTO = ['fixo', 'variavel', 'divida', 'trabalho', 'conta_negocio'];
-const CATS_TRANSF = ['cofre', 'investimento', 'negocio'];
+const CATS_TRANSF = ['cofre', 'investimento', 'negocio', 'ja_lancado'];
+// (14/12, Élton) Pix que paga algo já lançado na mão (ex.: gasolina do dia a dia paga de uma vez pro pai): não é gasto de novo
 const NOVA = '__nova', NOVO_COFRE = '__novo_cofre';
 const CONTA_MP = 'Mercado Pago';
 
@@ -230,6 +231,7 @@ async function _carregarPeriodo() {
   // (14/12, Élton) Gasto padrão memorizado: o próximo igual já vem com nome e "o que foi"
   for (const i of todos) { if (i.manual || i.tipo !== 'gasto' || _marcas[i.id]?.cat) continue; const k = _chavePadrao(i), pd = k && _padroes[k]; if (pd) _virt[i.id] = { ..._marcas[i.id], ...pd, padrao: true }; }
   _contaDoCofre(todos);
+  _jaLancado(todos);
   const m = _todas();
   const itens = todos.filter(i => { const d = dataEfetiva(i, m); return d >= _p.ini && d <= _p.fim; });
   const mesItens = _p.tipo === 'semana' ? todos.filter(i => dataEfetiva(i, m).slice(0, 7) === mesRef) : null;
@@ -848,7 +850,7 @@ function _linha(i, cheio) {
   else if (md === 'ganho') { cls = 'mp-v-mais'; sinal = '+'; oque = i.tipo !== 'transferencia' && _fonte(i) && !_fonte(i).startsWith('__') ? _fonte(i) : ''; }
   else {
     // Guardar (cofre, aporte, investimento) é verde; tirar do cofre e mudar de conta é branco: nunca vermelho
-    if ((i.tipo === 'cofre' && i.direcao === 'guardou') || CATS_TRANSF.includes(cat)) cls = 'mp-v-mais';
+    if ((i.tipo === 'cofre' && i.direcao === 'guardou') || (CATS_TRANSF.includes(cat) && cat !== 'ja_lancado')) cls = 'mp-v-mais';
     if (CATS_TRANSF.includes(cat)) oque = (MP.CATS[cat] || '') + (cat === 'negocio' && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : '');
     else if (i.tipo === 'transferencia' && !_fonte(i)) oque = '❔ de onde veio?';
   }
@@ -904,6 +906,7 @@ function _notaMpHtml(i, mk) {
       <label class="mp-marca"><span>📝 Descrição</span><input class="rx-nome" name="nota" maxlength="120" value="${_esc(mk.nota || '')}" placeholder="Detalhe, se quiser" autocomplete="off"></label>
       ${divida ? `<label class="mp-marca"><span>💳 Parcelas que faltam</span><input class="rx-num" name="faltam" type="number" min="0" max="600" inputmode="numeric" value="${_esc(mk.faltam || '')}" placeholder="0"></label>` : ''}
       ${pd ? `<small class="mp-regra">🧠 Memorizado: ${quem} fica ${pd.nome ? `<b>${_esc(pd.nome)}</b> · ` : ''}${_esc(MP.CATS[pd.cat] || '')}. <button class="cf-saldo-bt mp-esq-bt" data-mp-esquecer="${_esc(i.id)}" type="button">Esquecer</button></small>` : ''}
+      ${_todas()[i.id]?.jaLancado ? (j => `<small class="mp-regra">🧾 Esse Pix paga ${j.n} lançamentos de ${_esc(MP.CATS[j.cat] || '')} que já estão aqui (${_dataBr(j.ini)} a ${_dataBr(j.fim)}, mesma soma). Por isso não conta de novo como gasto.</small>`)(_todas()[i.id].jaLancado) : ''}
       ${vc ? `<small class="mp-regra">🐷 Pago logo depois de tirar do cofre <b>${_esc(vc)}</b>: por isso já veio como essa conta.</small>` : ''}
       ${k && cat === 'fixo' && !pd ? `<small class="mp-regra">🧠 Gasto fixo: ao salvar, ${quem} já vem com esse nome.</small>` : ''}
       <button class="btn-primary" type="submit">Salvar</button>
@@ -985,6 +988,27 @@ const _chavePadrao = i => { const d = MP.chaveDesc(i.descricao || ''); return _G
 // (14/12, Élton) Conta paga com o cofre: na segunda ele tira do cofre "Internet Casa - Dia 10" e paga logo depois.
 // O Pix enviado logo após um resgate de cofre de conta (até 3h depois, valor até o resgatado) já vem como
 // Gasto fixo com o nome da conta. Vários resgates seguidos: cada Pix fica com o resgate de valor mais perto.
+// (14/12, Élton) Pix marcado como gasto (ex.: Gasolina) que paga de uma vez o que já foi lançado dia a dia
+// na conta Mercado Pago com a mesma categoria: se a soma de dias seguidos (até 3 semanas antes) bate com o
+// Pix, ele vira "pagamento de algo já lançado" e não conta de novo. Ex.: gasolina 30/11 a 05/12 = 218.
+function _jaLancado(todos) {
+  const usados = new Set();
+  const pix = todos.filter(i => !i.manual && i.tipo === 'gasto' && i.status === 'approved' && CATS_GASTO.includes(_marcas[i.id]?.cat))
+    .sort((a, b) => Date.parse(a.data) - Date.parse(b.data));
+  for (const p of pix) {
+    const cat = _marcas[p.id].cat, fim = diaISO(new Date(p.data)), ini = diaISO(new Date(Date.parse(p.data) - 21 * 864e5)), v = Number(p.valor) || 0;
+    const lst = todos.filter(i => i.manual && i.manual.tipo === 'gasto' && i.manual.conta === CONTA_MP && i.manual.categoria === cat && !i.casouSaida
+      && !usados.has(i.id) && i.manual.data >= ini && i.manual.data <= fim).sort((a, b) => a.manual.data.localeCompare(b.manual.data));
+    let achou = null;
+    for (let b = lst.length - 1; b >= 0 && !achou; b--) {
+      let soma = 0;
+      for (let a = b; a >= 0; a--) { soma += Number(lst[a].valor) || 0; if (Math.abs(soma - v) < 0.01) { achou = lst.slice(a, b + 1); break; } if (soma > v) break; }
+    }
+    if (!achou || achou.length < 2) continue;
+    achou.forEach(i => usados.add(i.id));
+    _virt[p.id] = { ..._marcas[p.id], nome: _marcas[p.id]?.nome || `${achou[0].manual.descricao || 'Pagamento'} de ${_dataBr(achou[0].manual.data)} a ${_dataBr(achou[achou.length - 1].manual.data)}`, cat: 'ja_lancado', jaLancado: { cat, n: achou.length, ini: achou[0].manual.data, fim: achou[achou.length - 1].manual.data } };
+  }
+}
 function _contaDoCofre(todos) {
   const resg = todos.filter(i => !i.manual && i.tipo === 'cofre' && i.direcao !== 'guardou' && i.status === 'approved' && MP.ehCofreDeConta(i.cofre));
   if (!resg.length) return;
@@ -1014,7 +1038,7 @@ function _catSelect(i) {
     <select class="rx-sel" data-mp-cat="${_esc(i.id)}" aria-label="O que foi">
       <option value=""${!cat ? ' selected' : ''}>Escolher…</option>
       <optgroup label="Gasto">${CATS_GASTO.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
-      <optgroup label="Transferência (não é gasto)">${CATS_TRANSF.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
+      <optgroup label="Não é gasto">${CATS_TRANSF.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
     </select></label>
     ${temRegra ? `<small class="mp-regra">↻ ${regra ? 'Marcado pela regra' : 'Tem regra'}: tudo que vier como “${_esc(d0)}” fica ${_esc(MP.CATS[temRegra])}. <button class="cf-saldo-bt mp-esq-bt" data-mp-regra-tirar="${_esc(i.id)}" type="button">Tirar a regra</button></small>`
       : ''}
@@ -1517,6 +1541,7 @@ async function _mudou(e) {
       // Voltou pra "Escolher…" num que vinha da regra: tira a regra também
       if (!v && i?.descricao && _regras[MP.chaveDesc(i.descricao)]) _regras = await MP.salvarRegra(i.descricao, '');
       showToast(v ? `${MP.CATS[v]} ✓` : 'Marcação tirada.', 'success');
+      _carregarPeriodo(); return;   // (14/12) refaz as contas: o Pix pode pagar algo já lançado
     }
     _pintarLista();
   } catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); sel.disabled = false; }
