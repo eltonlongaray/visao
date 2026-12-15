@@ -808,19 +808,20 @@ const _periodosGrafico = p => [-2, -1, 0, 1, 2].map(n => andar(p, n));
 // passam dos ganhos, a diferença sai desse valor e não fica como "Faltou".
 const _ehReserva = n => /reserva/i.test(String(n || '')) && !MP.ehCofreDeConta(n);
 const _ehInvest = n => /\b(cdb|invest|tesouro|lci|lca|renda fixa)/i.test(String(n || ''));
+// Devolve [nome da reserva, +valor tirado | −valor guardado]. (15/12, Élton) Guardar numa reserva só desconta
+// o que foi tirado DESSA mesma reserva: guardar em outra não mexe no que já tinha sido tirado pra usar.
 function _movReserva(i) {
   const v = Number(i.valor) || 0, t = i.manual;
   if (t) {
-    if (t.tipo !== 'transf') return 0;
+    if (t.tipo !== 'transf') return null;
     const sem = c => String(c || '').replace(/^cofre:/, ''), de = sem(t.conta), para = sem(t.destino);
     const ehR = c => _ehReserva(c) || _ehInvest(c);
-    if (ehR(de) && !ehR(para)) return v;
-    if (ehR(para) && !ehR(de)) return -v;
-    return 0;
+    if (ehR(de) && !ehR(para)) return [de, v];
+    if (ehR(para) && !ehR(de)) return [para, -v];
+    return null;
   }
-  if (i.tipo === 'cofre' && _ehReserva(i.cofre)) return i.direcao === 'guardou' ? -v : v;
-  if (i.tipo === 'gasto' && _cat(i) === 'investimento') return -v;
-  return 0;
+  if (i.tipo === 'cofre' && _ehReserva(i.cofre)) return [i.cofre, i.direcao === 'guardou' ? -v : v];
+  return null;
 }
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
@@ -845,11 +846,15 @@ function _graficoHtml() {
   }
   for (const f of fatias) f.p += f.sep - Math.min(f.usado, f.p);
   // Reserva: corre em ordem (o período antes do gráfico só aquece o valor guardado pra usar)
-  const pre = andar(_p, -3); let pra = 0;
-  for (const i of _j.todos) { if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d >= pre.ini && d <= pre.fim) pra = Math.max(0, pra + _movReserva(i)); }
+  const pre = andar(_p, -3), pra = {}, soma = () => Object.values(pra).reduce((a, b) => a + b, 0);
+  const mexer = per => { for (const i of _j.todos) { if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < per.ini || d > per.fim) continue;
+    const mv = _movReserva(i); if (mv) pra[mv[0]] = Math.max(0, (pra[mv[0]] || 0) + mv[1]); } };
+  mexer(pre);
   for (const f of fatias) {
-    for (const i of _j.todos) { if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d >= f.per.ini && d <= f.per.fim) pra = Math.max(0, pra + _movReserva(i)); }
-    f.coberto = Math.min(pra, Math.max(0, f.p - f.g)); pra -= f.coberto; f.resta = pra;
+    mexer(f.per);
+    let falta = f.coberto = Math.min(soma(), Math.max(0, f.p - f.g));
+    for (const k in pra) { const u = Math.min(pra[k], falta); pra[k] -= u; falta -= u; }
+    f.resta = soma();
   }
   const at = fatias[2], saldo = at.g - at.p + at.coberto;
   const topoGraf = at.coberto && saldo >= 0 ? `<small>Reserva</small><b>🛟 ${brl(at.coberto)}</b>` : `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
