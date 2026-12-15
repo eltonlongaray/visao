@@ -10493,3 +10493,4 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-pop.cf-pop-dentro .cf-pop-tit span { font-size: 17px; }
 @keyframes cfDesce { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .mp-item:has(#cf-pop.cf-pop-dentro) .cf-item-acoes, .cf-uber-ed-box:has(#cf-pop.cf-pop-dentro) > button { display: none; }
+#cf-ov .cf-uber-valor { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }

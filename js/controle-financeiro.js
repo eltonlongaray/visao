@@ -650,6 +650,8 @@ function _abaNegocios() {
 // "Quanto caiu no Next?" → transferência Uber → banco; a diferença das corridas da semana, se foi
 // paga na mão, vai pro Dinheiro. Mesmo "Ainda não caiu" do Pet (falcon_pet_checkin.tipos.uber).
 let _uberTxs = [];
+// (14/12, Élton) ✏️ Editar/Registrar do card da Uber só pede o valor, ali mesmo (id da transação ou 'novo:AAAA-MM-DD')
+let _uberEd = null;
 let _uber = null, _uberSobra = null, _uberBusca = null, _uberHist = null, _uberHistAberto = false;
 const CK_KEY = 'falcon_pet_checkin';
 function _uberAdiado() {
@@ -674,6 +676,13 @@ async function _carregarUber() {
 }
 const _ddmmU = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 // (14/12, Élton) O card nunca some: pergunta (segunda 12h30 até responder), sobra, ou o resultado da semana
+// Conta onde a Uber costuma pagar: a do último pagamento registrado (nunca Dinheiro)
+function _bancoUber(u) {
+  const ub = PU.CONTA_UBER.toLowerCase();
+  const pg = _uberTxs.filter(t => t.tipo === 'transf' && String(t.conta || '').toLowerCase() === ub && t.destino && t.destino !== 'Dinheiro').sort((a, b) => b.data.localeCompare(a.data))[0];
+  return pg?.destino || u?.banco || (u?.contas || []).find(c => c !== 'Dinheiro' && c.toLowerCase() !== ub) || (_usadas.contas || []).find(c => c !== 'Dinheiro' && c.toLowerCase() !== ub) || '';
+}
+function _focarUber() { requestAnimationFrame(() => { const i = document.querySelector('#cf-ov [data-cf-uber-valor] input'); if (i) { i.focus(); i.select(); } }); }
 function _uberHtml() {
   if (_uberSobra) {
     const u = _uberSobra;
@@ -708,6 +717,17 @@ function _uberHtml() {
   if (!r || (!r.tx && r.seg > segHoje)) return `<div class="mp-res cf-uber">${_dobraTopo('uber', '💵 Pagamento da Uber')}
       <div class="cf-dobra-corpo cf-uber-corpo" ${_dobraAberta('uber') ? '' : 'hidden'}><div class="cf-uber-txt">A Uber paga a semana na segunda, por volta das 12h30. Aí eu pergunto aqui quanto caiu.</div></div></div>`;
   const linha = (rot, v, cls = '') => `<div class="cf-uber-lin${cls}"><span>${rot}</span><b>${brl(v)}</b></div>`;
+  const valorForm = (chave, banco, v) => `<form class="cf-uber-valor" data-cf-uber-valor="${_esc(chave)}">
+      <div class="cf-uber-txt">Quanto caiu no <b>${_esc(_nomeConta(banco))}</b>?</div>
+      <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" required aria-label="Quanto caiu" autocomplete="off" value="${v ? _esc(String(v.toFixed(2)).replace('.', ',')) : ''}">
+        <button class="btn-primary" type="submit">Salvar</button></div>
+      <button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-fechar type="button">Cancelar</button></form>`;
+  if (!r.tx && _uberEd === 'novo:' + r.seg) return `<div class="mp-res cf-uber">
+      ${_dobraTopo('uber', `💵 Uber ${_ddmmU(r.ini)} a ${_ddmmU(r.fim)}`, '<small class="cf-uber-falta">não registrado</small>')}
+      <div class="cf-dobra-corpo cf-uber-corpo" ${_dobraAberta('uber') ? '' : 'hidden'}>
+      ${r.corridas ? linha('Corridas lançadas', r.corridas) : ''}
+      ${valorForm(_uberEd, _bancoUber(u), 0)}
+      </div></div>`;
   if (!r.tx) return `<div class="mp-res cf-uber">
       ${_dobraTopo('uber', `💵 Uber ${_ddmmU(r.ini)} a ${_ddmmU(r.fim)}`, '<small class="cf-uber-falta">não registrado</small>')}
       <div class="cf-dobra-corpo cf-uber-corpo" ${_dobraAberta('uber') ? '' : 'hidden'}>
@@ -720,10 +740,10 @@ function _uberHtml() {
       ${_dobraTopo('uber', `✅ Uber ${_ddmmU(r.ini)} a ${_ddmmU(r.fim)}`, `<b class="cf-saldo-total">${brl(r.valor)}</b>`)}
       <div class="cf-dobra-corpo cf-uber-corpo" ${_dobraAberta('uber') ? '' : 'hidden'}>
       ${r.corridas ? linha('Corridas lançadas', r.corridas) : ''}
-      ${linha(`Caiu no ${_esc(_nomeConta(r.banco))}`, r.valor, ' cf-uber-ok')}
+      ${_uberEd === r.tx.id ? valorForm(r.tx.id, r.banco, r.valor) : linha(`Caiu no ${_esc(_nomeConta(r.banco))}`, r.valor, ' cf-uber-ok')}
       ${r.naMao ? linha('Pago na mão (Dinheiro)', r.naMao) : ''}
       ${r.corridas && Math.abs(r.corridas - r.valor - r.naMao) > 0.5 ? linha(r.corridas > r.valor + r.naMao ? 'Diferença' : 'Veio a mais', Math.abs(r.corridas - r.valor - r.naMao)) : ''}
-      <div class="cf-uber-ed-box"><button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-editar="${_esc(r.tx.id)}" type="button">✏️ Editar</button></div>
+      ${_uberEd === r.tx.id ? '' : `<button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-editar="${_esc(r.tx.id)}" type="button">✏️ Editar</button>`}
       ${r.seg === segHoje ? `<div class="cf-uber-txt"><small>Próximo pagamento: ${prox}.</small></div>` : ''}
       ${_uberHistHtml()}
       </div>
@@ -1474,10 +1494,10 @@ async function _clique(e) {
     _pintarLista(); return;
   }
   const un = e.target.closest('[data-cf-uber-novo]');
-  if (un) { const seg = un.dataset.cfUberNovo, [y, m, d] = seg.split('-').map(Number);
-    _abrirForm('ganho', null, { descricao: `Uber ${_ddmmU(diaISO(new Date(y, m - 1, d - 7)))} a ${_ddmmU(diaISO(new Date(y, m - 1, d - 1)))}`, data: seg, categoria: 'Uber' }); return; }
+  if (un) { _uberEd = 'novo:' + un.dataset.cfUberNovo; _pintarLista(); _focarUber(); return; }
   const ue = e.target.closest('[data-cf-uber-editar]');
-  if (ue) { const t = _uberTxs.find(x => x.id === ue.dataset.cfUberEditar); if (t) _abrirForm(t.tipo, t, null, ue.parentElement); return; }
+  if (ue) { _uberEd = ue.dataset.cfUberEditar; _pintarLista(); _focarUber(); return; }
+  if (e.target.closest('[data-cf-uber-fechar]')) { _uberEd = null; _pintarLista(); return; }
   const ed = e.target.closest('[data-cf-editar]');
   if (ed) { const t = (_j?.itens || []).find(i => i.manual?.id === ed.dataset.cfEditar)?.manual; if (t) _abrirForm(t.tipo, t, null, ed.closest('.mp-item')); return; }
   const ap = e.target.closest('[data-cf-apagar]');
@@ -1597,6 +1617,26 @@ async function _salvar(e) {
     _mexidos.delete(id);
     if (memo) { _virt = {}; _carregarPeriodo(); showToast('Memorizado: os próximos já vêm assim ✓', 'success'); }
     else { _pintarLista(); showToast('Salvo ✓', 'success'); }
+    return;
+  }
+  const fv = e.target.closest('[data-cf-uber-valor]');
+  if (fv) {
+    e.preventDefault();
+    const v = _num(new FormData(fv).get('valor')), chave = fv.dataset.cfUberValor;
+    if (!(v > 0)) return showToast('Diga quanto caiu', 'error');
+    let t;
+    if (chave.startsWith('novo:')) {
+      const seg = chave.slice(5), [y, m, d] = seg.split('-').map(Number);
+      t = { tipo: 'ganho', data: seg, valor: v, conta: _bancoUber(_uber), categoria: 'Uber', descricao: `Uber ${_ddmmU(diaISO(new Date(y, m - 1, d - 7)))} a ${_ddmmU(diaISO(new Date(y, m - 1, d - 1)))}` };
+    } else {
+      const ant = _uberTxs.find(x => x.id === chave); if (!ant) return;
+      t = { ...ant, valor: v };
+    }
+    fv.querySelector('[type="submit"]').disabled = true;
+    try { await salvarTransacao(t); }
+    catch (er) { fv.querySelector('[type="submit"]').disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
+    _uberEd = null; _uberBusca = null; _cacheMan = {};
+    showToast('Salvo ✓', 'success'); _recarregarNegocio(); _carregarPeriodo();
     return;
   }
   const fu = e.target.closest('[data-cf-uber-salvar]');
