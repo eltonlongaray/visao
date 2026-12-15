@@ -682,6 +682,10 @@ function _bancoUber(u) {
   const pg = _uberTxs.filter(t => t.tipo === 'transf' && String(t.conta || '').toLowerCase() === ub && t.destino && t.destino !== 'Dinheiro').sort((a, b) => b.data.localeCompare(a.data))[0];
   return pg?.destino || u?.banco || (u?.contas || []).find(c => c !== 'Dinheiro' && c.toLowerCase() !== ub) || (_usadas.contas || []).find(c => c !== 'Dinheiro' && c.toLowerCase() !== ub) || '';
 }
+function _bancosUber(atual) {
+  const ub = PU.CONTA_UBER.toLowerCase();
+  return [...new Set([atual, ...(_uber?.contas || []), ...(_usadas.contas || [])].filter(c => c && c !== 'Dinheiro' && !c.includes(':') && c.toLowerCase() !== ub))];
+}
 function _focarUber() { requestAnimationFrame(() => { const i = document.querySelector('#cf-ov [data-cf-uber-valor] input'); if (i) { i.focus(); i.select(); } }); }
 function _uberHtml() {
   if (_uberSobra) {
@@ -718,7 +722,8 @@ function _uberHtml() {
       <div class="cf-dobra-corpo cf-uber-corpo" ${_dobraAberta('uber') ? '' : 'hidden'}><div class="cf-uber-txt">A Uber paga a semana na segunda, por volta das 12h30. Aí eu pergunto aqui quanto caiu.</div></div></div>`;
   const linha = (rot, v, cls = '') => `<div class="cf-uber-lin${cls}"><span>${rot}</span><b>${brl(v)}</b></div>`;
   const valorForm = (chave, banco, v) => `<form class="cf-uber-valor" data-cf-uber-valor="${_esc(chave)}">
-      <div class="cf-uber-txt">Quanto caiu no <b>${_esc(_nomeConta(banco))}</b>?</div>
+      <div class="cf-uber-txt">Quanto caiu e em qual conta?</div>
+      <select class="rx-sel" name="banco" aria-label="Em qual conta caiu">${_bancosUber(banco).map(c => `<option value="${_esc(c)}"${c === banco ? ' selected' : ''}>${_esc(_nomeConta(c))}</option>`).join('')}</select>
       <div class="rx-linha"><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" required aria-label="Quanto caiu" autocomplete="off" value="${v ? _esc(String(v.toFixed(2)).replace('.', ',')) : ''}">
         <button class="btn-primary" type="submit">Salvar</button></div>
       <button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-fechar type="button">Cancelar</button></form>`;
@@ -1622,15 +1627,15 @@ async function _salvar(e) {
   const fv = e.target.closest('[data-cf-uber-valor]');
   if (fv) {
     e.preventDefault();
-    const v = _num(new FormData(fv).get('valor')), chave = fv.dataset.cfUberValor;
+    const fdv = new FormData(fv), v = _num(fdv.get('valor')), chave = fv.dataset.cfUberValor, bancoEsc = String(fdv.get('banco') || '');
     if (!(v > 0)) return showToast('Diga quanto caiu', 'error');
     let t;
     if (chave.startsWith('novo:')) {
       const seg = chave.slice(5), [y, m, d] = seg.split('-').map(Number);
-      t = { tipo: 'ganho', data: seg, valor: v, conta: _bancoUber(_uber), categoria: 'Uber', descricao: `Uber ${_ddmmU(diaISO(new Date(y, m - 1, d - 7)))} a ${_ddmmU(diaISO(new Date(y, m - 1, d - 1)))}` };
+      t = { tipo: 'ganho', data: seg, valor: v, conta: bancoEsc || _bancoUber(_uber), categoria: 'Uber', descricao: `Uber ${_ddmmU(diaISO(new Date(y, m - 1, d - 7)))} a ${_ddmmU(diaISO(new Date(y, m - 1, d - 1)))}` };
     } else {
       const ant = _uberTxs.find(x => x.id === chave); if (!ant) return;
-      t = { ...ant, valor: v };
+      t = { ...ant, valor: v, ...(bancoEsc ? (ant.tipo === 'transf' ? { destino: bancoEsc } : { conta: bancoEsc }) : {}) };
     }
     fv.querySelector('[type="submit"]').disabled = true;
     try { await salvarTransacao(t); }
