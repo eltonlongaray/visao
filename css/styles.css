@@ -10496,3 +10496,5 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-uber-valor { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
 #cf-ov .cf-graf-res { margin-top: 8px; font-size: 13.5px; color: var(--muted); text-align: center; }
 #cf-ov .cf-graf-res b { color: var(--text); }
+#cf-ov .cf-res-bts { display: flex; gap: 8px; margin-top: 10px; }
+#cf-ov .cf-res-bts button { flex: 1; }

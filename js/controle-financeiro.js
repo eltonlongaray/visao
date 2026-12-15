@@ -846,9 +846,17 @@ function _graficoHtml() {
   }
   for (const f of fatias) f.p += f.sep - Math.min(f.usado, f.p);
   // Reserva: corre em ordem (o período antes do gráfico só aquece o valor guardado pra usar)
+  const perg = [];
   const pre = andar(_p, -3), pra = {}, soma = () => Object.values(pra).reduce((a, b) => a + b, 0);
   const mexer = per => { for (const i of _j.todos) { if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < per.ini || d > per.fim) continue;
-    const mv = _movReserva(i); if (mv) pra[mv[0]] = Math.max(0, (pra[mv[0]] || 0) + mv[1]); } };
+    const mv = _movReserva(i); if (!mv) continue;
+    // (15/12, Élton) Guardou na MESMA reserva de onde tinha tirado: pergunta se é o dinheiro do resgate voltando
+    // ou ganho novo. Sem resposta, conta como ganho novo (não mexe) e a pergunta fica na tela.
+    if (mv[1] < 0 && (pra[mv[0]] || 0) > 0.5) {
+      const r = _marcas[i.id]?.res;
+      if (r !== 'resgate') { if (!r) perg.push({ id: i.id, nome: mv[0], v: -mv[1], tirado: pra[mv[0]] }); continue; }
+    }
+    pra[mv[0]] = Math.max(0, (pra[mv[0]] || 0) + mv[1]); } };
   mexer(pre);
   for (const f of fatias) {
     mexer(f.per);
@@ -860,6 +868,8 @@ function _graficoHtml() {
   const topoGraf = at.coberto && saldo >= 0 ? `<small>Reserva</small><b>🛟 ${brl(at.coberto)}</b>` : `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
   const resLinha = at.coberto ? `<div class="cf-graf-res">🛟 <b>${brl(at.coberto)}</b> cobertos com a reserva${at.resta ? ` · restam <b>${brl(at.resta)}</b> pra usar` : ''}</div>`
     : at.resta ? `<div class="cf-graf-res">🛟 <b>${brl(at.resta)}</b> da reserva separados pra usar</div>` : '';
+  const pergHtml = [...new Map(perg.map(q => [q.id, q])).values()].map(q => `<div class="cf-pend cf-res-perg">🛟 Tu guardou <b>${brl(q.v)}</b> na <b>${_esc(q.nome)}</b> e tinha tirado <b>${brl(q.tirado)}</b> dela há pouco. Esse dinheiro é do resgate voltando ou de ganho novo?
+      <div class="cf-res-bts"><button class="cf-saldo-bt" data-cf-res="${_esc(q.id)}" data-res="resgate" type="button">↩️ Do resgate</button><button class="cf-saldo-bt" data-cf-res="${_esc(q.id)}" data-res="novo" type="button">💵 Ganho novo</button></div></div>`).join('');
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
   return `<div class="mp-res cf-graf">
       ${_dobraTopo('graf', 'Ganhos e gastos', `<span class="cf-graf-sobra">${topoGraf}</span>`)}
@@ -870,7 +880,7 @@ function _graficoHtml() {
       <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
       ${resLinha}
       </div>
-    </div>`;
+    </div>${pergHtml}`;
 }
 
 // 🐷 Cofrinhos: saldo de cada cofre + o que guardou e resgatou no período (guardar verde, resgatar branco)
@@ -1453,6 +1463,9 @@ async function _clique(e) {
   }
   // Tocou fora do nome: fecha as opções
   if (_pop && !e.target.closest('.cf-nome-box')) _mostrarNomes(_pop.querySelector('.cf-form'), false);
+  const rq = e.target.closest('[data-cf-res]');
+  if (rq) { rq.disabled = true; try { _marcas = await MP.salvarMarca(rq.dataset.cfRes, { res: rq.dataset.res }); } catch (er) { rq.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
+    _pintarLista(); showToast('Anotado ✓', 'success'); return; }
   if (e.target.closest('[data-cf-uber-hist]')) { _uberHistAberto = !_uberHistAberto; _pintarLista(); return; }
   if (e.target.closest('[data-cf-uber-ainda]')) { _uberAdiar(); _pintarLista(); showToast('Beleza, o card fica aqui até cair 👍', 'success'); return; }
   const us = e.target.closest('[data-cf-uber-sobra]');
