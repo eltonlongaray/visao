@@ -10498,3 +10498,4 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-graf-res b { color: var(--text); }
 #cf-ov .cf-res-bts { display: flex; gap: 8px; margin-top: 10px; }
 #cf-ov .cf-res-bts button { flex: 1; }
+#cf-ov .cf-res-dentro { margin-top: 10px; font-size: 14px; line-height: 1.4; }

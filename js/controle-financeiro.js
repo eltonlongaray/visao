@@ -802,6 +802,10 @@ function _diaQueCai(i, m) {
   if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return _proxSegunda(t.data);
   return dataEfetiva(i, m);
 }
+// (15/12) Pergunta "do resgate ou ganho novo?": no card de cima e dentro da transação
+let _pergRes = new Map();
+const _pergResHtml = (q, dentro = false) => `<div class="${dentro ? 'cf-res-dentro' : 'cf-pend cf-res-perg'}">🛟 Tu guardou <b>${brl(q.v)}</b> na <b>${_esc(q.nome)}</b> e tinha tirado <b>${brl(q.tirado)}</b> dela há pouco. Esse dinheiro é do resgate voltando ou de ganho novo?
+      <div class="cf-res-bts"><button class="cf-saldo-bt" data-cf-res="${_esc(q.id)}" data-res="resgate" type="button">↩️ Do resgate</button><button class="cf-saldo-bt" data-cf-res="${_esc(q.id)}" data-res="novo" type="button">💵 Ganho novo</button></div></div>`;
 const _periodosGrafico = p => [-2, -1, 0, 1, 2].map(n => andar(p, n));
 // (15/12, Élton) Reserva: só cofre com "Reserva" no nome + resgate de investimento (CDB, Tesouro...).
 // Tirar de lá vira "dinheiro da reserva pra usar"; colocar de volta diminui. Na semana em que os gastos
@@ -868,8 +872,8 @@ function _graficoHtml() {
   const topoGraf = at.coberto && saldo >= 0 ? `<small>Reserva</small><b>🛟 ${brl(at.coberto)}</b>` : `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
   const resLinha = at.coberto ? `<div class="cf-graf-res">🛟 <b>${brl(at.coberto)}</b> cobertos com a reserva${at.resta ? ` · restam <b>${brl(at.resta)}</b> pra usar` : ''}</div>`
     : at.resta ? `<div class="cf-graf-res">🛟 <b>${brl(at.resta)}</b> da reserva separados pra usar</div>` : '';
-  const pergHtml = [...new Map(perg.map(q => [q.id, q])).values()].map(q => `<div class="cf-pend cf-res-perg">🛟 Tu guardou <b>${brl(q.v)}</b> na <b>${_esc(q.nome)}</b> e tinha tirado <b>${brl(q.tirado)}</b> dela há pouco. Esse dinheiro é do resgate voltando ou de ganho novo?
-      <div class="cf-res-bts"><button class="cf-saldo-bt" data-cf-res="${_esc(q.id)}" data-res="resgate" type="button">↩️ Do resgate</button><button class="cf-saldo-bt" data-cf-res="${_esc(q.id)}" data-res="novo" type="button">💵 Ganho novo</button></div></div>`).join('');
+  _pergRes = new Map(perg.map(q => [q.id, q]));
+  const pergHtml = [..._pergRes.values()].map(q => _pergResHtml(q)).join('');
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
   return `<div class="mp-res cf-graf">
       ${_dobraTopo('graf', 'Ganhos e gastos', `<span class="cf-graf-sobra">${topoGraf}</span>`)}
@@ -947,7 +951,7 @@ function _linha(i, cheio) {
   // (12/12, Élton) Sem Editar/Apagar na lista: tocar na transação abre pra editar (o Apagar fica lá dentro)
   // (14/12, Élton) Tocar em qualquer transação abre o cardzinho pra baixo (igual ao Kanban) e tocar de novo fecha.
   // Lançada na mão: ✏️ Editar e 🗑️ Apagar. Mercado Pago: o que é, descrição e parcelas que faltam.
-  const tocar = _aba === 'transacoes' && (t || (ok && i.tipo !== 'cofre'));
+  const tocar = _aba === 'transacoes' && (t || (ok && (i.tipo !== 'cofre' || _pergRes.has(i.id))));
   const chave = t ? 'm:' + t.id : i.id, aberto = tocar && _mexidos.has(chave);
   const mk = !t ? _todas()[i.id] || {} : {};
   const notaMp = !t && (mk.nota || mk.faltam) ? `<small class="cf-detalhe">${mk.nota ? '📝 ' + _esc(mk.nota) : ''}${mk.nota && mk.faltam ? ' · ' : ''}${mk.faltam ? `💳 faltam ${_esc(mk.faltam)} parcela${Number(mk.faltam) === 1 ? '' : 's'}` : ''}</small>` : '';
@@ -958,6 +962,7 @@ function _linha(i, cheio) {
         ${ok && !t && i.tipo === 'entrada' && (!_todas()[i.id]?.venda || _todas()[i.id]?.venda === 'sem-produto') ? `<button class="cf-enviar" data-cf-enviar="${_esc(i.id)}" type="button" aria-label="Mandar pra um negócio">${SVG_ENVIAR}</button>` : ''}
       </div>
       ${saldo ? `<small class="cf-saldo-mov">💰 ${saldo}</small>` : ''}
+      ${aberto && _pergRes.has(i.id) ? _pergResHtml(_pergRes.get(i.id), true) : ''}
       ${mexer && i.tipo === 'transferencia' ? _marcaSelect(i) : ''}
       ${mexer && i.tipo === 'transferencia' && _fonte(i) === MP.SO_TRANSF ? _deSelect(i) : ''}
       ${mexer && i.tipo === 'entrada' && (cheio || _mexidos.has(i.id)) ? _marcaSelect(i, true) : ''}
