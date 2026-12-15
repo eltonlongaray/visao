@@ -977,7 +977,7 @@ function _catSelect(i) {
       <optgroup label="Transferência (não é gasto)">${CATS_TRANSF.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
     </select></label>
     ${temRegra ? `<small class="mp-regra">↻ ${regra ? 'Marcado pela regra' : 'Tem regra'}: tudo que vier como “${_esc(d0)}” fica ${_esc(MP.CATS[temRegra])}. <button class="mt-link-mini" data-mp-regra-tirar="${_esc(i.id)}" type="button">Tirar a regra</button></small>`
-      : cat && desc ? `<button class="cf-saldo-bt mp-regra-bt" data-mp-regra="${_esc(i.id)}" type="button">↻ Marcar sempre assim o que vier como “${_esc(desc)}”</button>` : ''}
+      : cat && desc ? `<button class="cf-saldo-bt mp-regra-bt" data-mp-regra="${_esc(i.id)}" type="button" title="Tudo que vier como “${_esc(desc)}” fica assim">🧠 Memorizar gasto padrão</button>` : ''}
     ${_negSelect(i, cat)}`;
 }
 
