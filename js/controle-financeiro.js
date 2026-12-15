@@ -30,7 +30,7 @@ import { periodo, andar, mesesBusca, mesesDo, diaISO, dataEfetiva } from './entr
 import * as MP from './mp-conexao.js';
 import { aoPuxar } from './puxar-atualizar.js';
 import { datasDoFalcon } from './seletor-data.js';
-import * as PU from './pet-uber.js?v=20261214e';
+import * as PU from './pet-uber.js?v=20261214f';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

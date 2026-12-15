@@ -72,7 +72,8 @@ export function uberDaSemana(txs = [], seg) {
     const mao = txs.filter(t => t.tipo === 'transf' && ehUber(t.conta) && t.destino === 'Dinheiro' && t.data >= seg && t.data <= ate);
     return { seg, ini, fim, banco: pgs[0].destino, valor: soma(pgs), naMao: soma(mao), corridas, tx: pgs[0] };
   }
-  const direto = txs.find(t => t.tipo === 'ganho' && !ehUber(t.conta) && t.data >= seg && t.data <= ate && (/\buber\b/i.test(t.categoria || '') || /\buber\b/i.test(t.descricao || '')));
+  // Só no banco (nunca Dinheiro: corrida particular paga na mão não é o pagamento da Uber), no nome "Uber …"
+  const direto = txs.find(t => t.tipo === 'ganho' && !ehUber(t.conta) && t.conta !== 'Dinheiro' && t.data >= seg && t.data <= ate && /^uber\b/i.test(String(t.descricao || '').trim()));
   if (direto) return { seg, ini, fim, banco: direto.conta, valor: r2(Number(direto.valor) || 0), naMao: 0, corridas, tx: direto };
   return { seg, ini, fim, corridas, tx: null };
 }
