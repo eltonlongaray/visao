@@ -10478,3 +10478,6 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 /* Campo de número sem as setinhas brancas do celular */
 input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+/* (14/12) Regra do 'O que foi?' como botão */
+.mp-regra-bt { display: block; width: 100%; margin: 8px 0 0; white-space: normal; text-align: center; line-height: 1.35; padding: 9px 12px; }
