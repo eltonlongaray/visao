@@ -10494,3 +10494,8 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 @keyframes cfDesce { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .mp-item:has(#cf-pop.cf-pop-dentro) .cf-item-acoes, .cf-uber-ed-box:has(#cf-pop.cf-pop-dentro) > button { display: none; }
 #cf-ov .cf-uber-valor { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+#cf-ov .cf-graf-res { margin-top: 8px; font-size: 13.5px; color: var(--muted); text-align: center; }
+#cf-ov .cf-graf-res b { color: var(--text); }
+#cf-ov .cf-res-bts { display: flex; gap: 8px; margin-top: 10px; }
+#cf-ov .cf-res-bts button { flex: 1; }
+#cf-ov .cf-res-dentro { margin-top: 10px; font-size: 14px; line-height: 1.4; }

@@ -802,7 +802,31 @@ function _diaQueCai(i, m) {
   if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return _proxSegunda(t.data);
   return dataEfetiva(i, m);
 }
+// (15/12) Pergunta "do resgate ou ganho novo?": no card de cima e dentro da transação
+let _pergRes = new Map();
+const _pergResHtml = (q, dentro = false) => `<div class="${dentro ? 'cf-res-dentro' : 'cf-pend cf-res-perg'}">🛟 Tu guardou <b>${brl(q.v)}</b> na <b>${_esc(q.nome)}</b> e tinha tirado <b>${brl(q.tirado)}</b> dela há pouco. Esse dinheiro é do resgate voltando ou de ganho novo?
+      <div class="cf-res-bts"><button class="cf-saldo-bt" data-cf-res="${_esc(q.id)}" data-res="resgate" type="button">↩️ Do resgate</button><button class="cf-saldo-bt" data-cf-res="${_esc(q.id)}" data-res="novo" type="button">💵 Ganho novo</button></div></div>`;
 const _periodosGrafico = p => [-2, -1, 0, 1, 2].map(n => andar(p, n));
+// (15/12, Élton) Reserva: só cofre com "Reserva" no nome + resgate de investimento (CDB, Tesouro...).
+// Tirar de lá vira "dinheiro da reserva pra usar"; colocar de volta diminui. Na semana em que os gastos
+// passam dos ganhos, a diferença sai desse valor e não fica como "Faltou".
+const _ehReserva = n => /reserva/i.test(String(n || '')) && !MP.ehCofreDeConta(n);
+const _ehInvest = n => /\b(cdb|invest|tesouro|lci|lca|renda fixa)/i.test(String(n || ''));
+// Devolve [nome da reserva, +valor tirado | −valor guardado]. (15/12, Élton) Guardar numa reserva só desconta
+// o que foi tirado DESSA mesma reserva: guardar em outra não mexe no que já tinha sido tirado pra usar.
+function _movReserva(i) {
+  const v = Number(i.valor) || 0, t = i.manual;
+  if (t) {
+    if (t.tipo !== 'transf') return null;
+    const sem = c => String(c || '').replace(/^cofre:/, ''), de = sem(t.conta), para = sem(t.destino);
+    const ehR = c => _ehReserva(c) || _ehInvest(c);
+    if (ehR(de) && !ehR(para)) return [de, v];
+    if (ehR(para) && !ehR(de)) return [para, -v];
+    return null;
+  }
+  if (i.tipo === 'cofre' && _ehReserva(i.cofre)) return [i.cofre, i.direcao === 'guardou' ? -v : v];
+  return null;
+}
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
   const fatias = _periodosGrafico(_p).map(per => {
@@ -825,17 +849,42 @@ function _graficoHtml() {
     else { f.p += v; const c = i.manual?.conta || ''; if (c.startsWith('cofre:') && MP.ehCofreDeConta(c.slice(6))) f.usado += v; }
   }
   for (const f of fatias) f.p += f.sep - Math.min(f.usado, f.p);
-  const at = fatias[2], saldo = at.g - at.p;
+  // Reserva: corre em ordem (o período antes do gráfico só aquece o valor guardado pra usar)
+  const perg = [];
+  const pre = andar(_p, -3), pra = {}, soma = () => Object.values(pra).reduce((a, b) => a + b, 0);
+  const mexer = per => { for (const i of _j.todos) { if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < per.ini || d > per.fim) continue;
+    const mv = _movReserva(i); if (!mv) continue;
+    // (15/12, Élton) Guardou na MESMA reserva de onde tinha tirado: pergunta se é o dinheiro do resgate voltando
+    // ou ganho novo. Sem resposta, conta como ganho novo (não mexe) e a pergunta fica na tela.
+    if (mv[1] < 0 && (pra[mv[0]] || 0) > 0.5) {
+      const r = _marcas[i.id]?.res;
+      if (r !== 'resgate') { if (!r) perg.push({ id: i.id, nome: mv[0], v: -mv[1], tirado: pra[mv[0]] }); continue; }
+    }
+    pra[mv[0]] = Math.max(0, (pra[mv[0]] || 0) + mv[1]); } };
+  mexer(pre);
+  for (const f of fatias) {
+    mexer(f.per);
+    let falta = f.coberto = Math.min(soma(), Math.max(0, f.p - f.g));
+    for (const k in pra) { const u = Math.min(pra[k], falta); pra[k] -= u; falta -= u; }
+    f.resta = soma();
+  }
+  const at = fatias[2], saldo = at.g - at.p + at.coberto;
+  const topoGraf = at.coberto && saldo >= 0 ? `<small>Reserva</small><b>🛟 ${brl(at.coberto)}</b>` : `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
+  const resLinha = at.coberto ? `<div class="cf-graf-res">🛟 <b>${brl(at.coberto)}</b> cobertos com a reserva${at.resta ? ` · restam <b>${brl(at.resta)}</b> pra usar` : ''}</div>`
+    : at.resta ? `<div class="cf-graf-res">🛟 <b>${brl(at.resta)}</b> da reserva separados pra usar</div>` : '';
+  _pergRes = new Map(perg.map(q => [q.id, q]));
+  const pergHtml = [..._pergRes.values()].map(q => _pergResHtml(q)).join('');
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
   return `<div class="mp-res cf-graf">
-      ${_dobraTopo('graf', 'Ganhos e gastos', `<span class="cf-graf-sobra"><small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b></span>`)}
+      ${_dobraTopo('graf', 'Ganhos e gastos', `<span class="cf-graf-sobra">${topoGraf}</span>`)}
       <div class="cf-dobra-corpo" ${_dobraAberta('graf') ? '' : 'hidden'}>
       <div class="cf-graf-barras">${fatias.map(f => `<button class="cf-graf-col${f.atual ? ' cf-graf-atual' : ''}" type="button" ${f.futuro ? 'disabled' : `data-cf-ir="${f.per.ini}"`} aria-label="${_esc(f.rot)} ${_esc(f.sub)}: ganhos ${brl(f.g)}, gastos ${brl(f.p)}">
           <span class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></span>
           <small>${_esc(f.rot)}<br>${_esc(f.sub)}</small></button>`).join('')}</div>
       <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
+      ${resLinha}
       </div>
-    </div>`;
+    </div>${pergHtml}`;
 }
 
 // 🐷 Cofrinhos: saldo de cada cofre + o que guardou e resgatou no período (guardar verde, resgatar branco)
@@ -889,8 +938,8 @@ function _linha(i, cheio) {
   if (md === 'gasto') { cls = 'mp-v-menos'; sinal = '−'; oque = (MP.CATS[cat] || '❔ sem classificar') + (MP.DO_NEGOCIO.includes(cat) && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : ''); }
   else if (md === 'ganho') { cls = 'mp-v-mais'; sinal = '+'; oque = i.tipo !== 'transferencia' && _fonte(i) && !_fonte(i).startsWith('__') ? _fonte(i) : ''; }
   else {
-    // Guardar (cofre, aporte, investimento) é verde; tirar do cofre e mudar de conta é branco: nunca vermelho
-    if ((i.tipo === 'cofre' && i.direcao === 'guardou') || (CATS_TRANSF.includes(cat) && cat !== 'ja_lancado')) cls = 'mp-v-mais';
+    // (14/12, Élton) Entrar no cofre é branco; sair do cofre é verde. Aporte e investimento verdes; nunca vermelho
+    if (i.tipo === 'cofre' ? i.direcao !== 'guardou' : (CATS_TRANSF.includes(cat) && cat !== 'ja_lancado')) cls = 'mp-v-mais';
     if (CATS_TRANSF.includes(cat)) oque = (MP.CATS[cat] || '') + (cat === 'negocio' && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : '');
     else if (i.tipo === 'transferencia' && !_fonte(i)) oque = '❔ de onde veio?';
   }
@@ -902,7 +951,7 @@ function _linha(i, cheio) {
   // (12/12, Élton) Sem Editar/Apagar na lista: tocar na transação abre pra editar (o Apagar fica lá dentro)
   // (14/12, Élton) Tocar em qualquer transação abre o cardzinho pra baixo (igual ao Kanban) e tocar de novo fecha.
   // Lançada na mão: ✏️ Editar e 🗑️ Apagar. Mercado Pago: o que é, descrição e parcelas que faltam.
-  const tocar = _aba === 'transacoes' && (t || (ok && i.tipo !== 'cofre'));
+  const tocar = _aba === 'transacoes' && (t || (ok && (i.tipo !== 'cofre' || _pergRes.has(i.id))));
   const chave = t ? 'm:' + t.id : i.id, aberto = tocar && _mexidos.has(chave);
   const mk = !t ? _todas()[i.id] || {} : {};
   const notaMp = !t && (mk.nota || mk.faltam) ? `<small class="cf-detalhe">${mk.nota ? '📝 ' + _esc(mk.nota) : ''}${mk.nota && mk.faltam ? ' · ' : ''}${mk.faltam ? `💳 faltam ${_esc(mk.faltam)} parcela${Number(mk.faltam) === 1 ? '' : 's'}` : ''}</small>` : '';
@@ -913,6 +962,7 @@ function _linha(i, cheio) {
         ${ok && !t && i.tipo === 'entrada' && (!_todas()[i.id]?.venda || _todas()[i.id]?.venda === 'sem-produto') ? `<button class="cf-enviar" data-cf-enviar="${_esc(i.id)}" type="button" aria-label="Mandar pra um negócio">${SVG_ENVIAR}</button>` : ''}
       </div>
       ${saldo ? `<small class="cf-saldo-mov">💰 ${saldo}</small>` : ''}
+      ${aberto && _pergRes.has(i.id) ? _pergResHtml(_pergRes.get(i.id), true) : ''}
       ${mexer && i.tipo === 'transferencia' ? _marcaSelect(i) : ''}
       ${mexer && i.tipo === 'transferencia' && _fonte(i) === MP.SO_TRANSF ? _deSelect(i) : ''}
       ${mexer && i.tipo === 'entrada' && (cheio || _mexidos.has(i.id)) ? _marcaSelect(i, true) : ''}
@@ -1418,6 +1468,9 @@ async function _clique(e) {
   }
   // Tocou fora do nome: fecha as opções
   if (_pop && !e.target.closest('.cf-nome-box')) _mostrarNomes(_pop.querySelector('.cf-form'), false);
+  const rq = e.target.closest('[data-cf-res]');
+  if (rq) { rq.disabled = true; try { _marcas = await MP.salvarMarca(rq.dataset.cfRes, { res: rq.dataset.res }); } catch (er) { rq.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
+    _pintarLista(); showToast('Anotado ✓', 'success'); return; }
   if (e.target.closest('[data-cf-uber-hist]')) { _uberHistAberto = !_uberHistAberto; _pintarLista(); return; }
   if (e.target.closest('[data-cf-uber-ainda]')) { _uberAdiar(); _pintarLista(); showToast('Beleza, o card fica aqui até cair 👍', 'success'); return; }
   const us = e.target.closest('[data-cf-uber-sobra]');
