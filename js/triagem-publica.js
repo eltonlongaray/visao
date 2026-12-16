@@ -27,7 +27,7 @@ let M, SERV = [], CHAVE, st, TESTE = false, PROMO = null;
   const s = document.createElement('script');
   const MOD = new URLSearchParams(location.search).get('modelo');
   const VAR = MOD === 'completa' ? '-completa' : MOD === 'nova' ? '-nova' : '';   // -completa = original guardada · -nova = versão em teste
-  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=56`;
+  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=57`;
   s.onload = iniciar;
   s.onerror = () => { app.innerHTML = '<p class="lead">Triagem não encontrada.</p>'; };
   document.head.appendChild(s);
@@ -194,13 +194,13 @@ function ofertas() {
         <b class="of-nome">${esc(x.rot)}</b><small class="of-sub">${esc(x.sub || '')}</small>
         ${x.desc ? `<p class="of-desc">${esc(x.desc)}</p>` : ''}
         <div class="of-pe">${esconde ? `<button class="of-vv" type="button" data-vv="${x.i}">Ver preço</button>` : `<span class="pr">${x.s.sessoes > 1 || x.s.pacoteDe ? precoTotal(x.s) : precoCurto(x.s)}</span>`}
-          <button class="btn of-agendar" type="button" data-ag="${x.i}">Agendar →</button></div>
+          <button class="btn of-agendar" type="button" data-ag="${x.i}">${P ? 'Agendar' : 'Agendar →'}</button></div>
         ${Q?.link ? `<button class="of-wpp" type="button" data-wpp="${x.i}">${esc(Q.link)}</button>` : ''}</div>`).join('')}</div>`; }).join('')
       + (O.comoFunciona ? `<h3 class="of-grupo">Como funciona</h3><ol class="of-passos">${O.comoFunciona.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol>` : '')
       + (Q?.titulo ? `<div class="of-duvida"><b>${esc(Q.titulo)}</b><span>${esc(Q.texto || '')}</span>
           <button class="btn of-wpp-btn" type="button" data-wpp="geral">${esc(Q.botao || 'Falar no WhatsApp')}</button></div>` : '')
       + ((M.depoimentos || []).length ? `<h3 class="of-grupo">${esc(O.depoTitulo || 'Depoimentos')}</h3><div class="of-depos">${M.depoimentos.map(d => depoHtml(d)).join('')}</div>` : '')
-      + `<button class="btn full of-topo" type="button" onclick="document.querySelector('${P ? '#pm-servicos' : '.of-grupo'}')?.scrollIntoView({behavior:'smooth'})">Escolher meu cuidado ↑</button>`
+      + `<button class="btn full of-topo" type="button" onclick="document.querySelector('${P ? '#pm-servicos' : '.of-grupo'}')?.scrollIntoView({behavior:'smooth'})">${P ? 'Escolher meu cuidado' : 'Escolher meu cuidado ↑'}</button>`
     : `<div class="ops escolha-ofertas" role="radiogroup">${itens.map(x => `<button type="button" class="op trat oferta" role="radio" aria-checked="${st.oferta === x.s.id}" data-of="${x.i}">
       <span class="marca-op"></span><span class="trat-tx"><span class="trat-nm"><b>${esc(x.rot)}</b></span>
       <small class="of-sub">${esc(x.sub || '')}</small>${x.desc ? `<small class="of-desc">${esc(x.desc)}</small>` : ''}<small class="pr">${x.s.sessoes > 1 || x.s.pacoteDe ? precoTotal(x.s) : precoCurto(x.s)}</small></span></button>`).join('')}</div>
@@ -277,7 +277,7 @@ function premiumTopo(P) {
     <h1 class="pm-h1">${esc(P.titulo)}</h1>
     ${P.lead ? `<p class="lead pm-lead">${esc(P.lead)}</p>` : ''}
     ${P.video ? `<div class="pm-video"><video src="${esc(P.video)}" poster="${esc(P.capa || '')}" controls playsinline preload="metadata"></video></div>` : ''}
-    <button class="btn full pm-cta" type="button" onclick="document.querySelector('#pm-servicos')?.scrollIntoView({behavior:'smooth'})">${esc(P.cta || 'Ver os cuidados ↓')}</button>
+    <button class="btn full pm-cta" type="button" onclick="document.querySelector('#pm-servicos')?.scrollIntoView({behavior:'smooth'})">${esc(P.cta || 'Ver os cuidados')}</button>
     ${P.sobre ? `<div class="pm-sobre">${P.retrato ? `<img src="${esc(P.retrato)}" alt="${esc(P.sobre.nome || '')}" loading="lazy">` : ''}
       <div><b>${esc(P.sobre.nome || '')}</b><small>${esc(P.sobre.cargo || '')}</small>${(P.sobre.itens || []).map(t => `<span>✓ ${esc(t)}</span>`).join('')}</div></div>` : ''}
     ${clipes ? `<h2 class="pm-tit">${esc(P.atendTit || 'Como é o atendimento')}</h2>${P.atendSub ? `<p class="pm-sub">${esc(P.atendSub)}</p>` : ''}<div class="pm-clipes">${clipes}</div>` : ''}
@@ -301,13 +301,13 @@ function popupContato(P, x, acao, depois) {
   const ov = document.createElement('div'); ov.className = 'pm-pop';
   ov.innerHTML = `<div class="pm-pop-caixa" role="dialog" aria-modal="true">
     <button class="pm-pop-x" type="button" aria-label="Fechar">✕</button>
-    <h3>${esc(T.titulo || 'Antes, me conta quem é tu 💜')}</h3>
+    <h3>${esc(T.titulo || 'Quero te conhecer melhor 💜')}</h3>
     <p>${esc(acao === 'vv' ? (T.textoValor || T.texto || '') : (T.textoAgendar || T.texto || ''))}</p>
     ${x ? `<p class="pm-pop-serv">✨ ${esc(x.rot + (x.sub ? ` (${x.sub})` : ''))}</p>` : ''}
     <label class="campo">Teu nome<input id="pp-nome" autocomplete="name" placeholder="Como tu gosta de ser chamada" value="${esc(c.nome || '')}"></label>
     <label class="campo">Teu WhatsApp<input id="pp-zap" inputmode="tel" autocomplete="tel" placeholder="(51) 9 9999-9999" value="${esc(c.contato || '')}"></label>
     <p class="erro" id="pp-erro"></p>
-    <button class="btn full" id="pp-ok" type="button">${esc(acao === 'vv' ? (T.botaoValor || 'Ver o valor →') : (T.botaoAgendar || 'Escolher meu horário →'))}</button>
+    <button class="btn full" id="pp-ok" type="button">${esc(acao === 'vv' ? (T.botaoValor || 'Ver o preço') : (T.botaoAgendar || 'Escolher meu horário'))}</button>
     ${T.rodape ? `<small class="pm-pop-pe">${esc(T.rodape)}</small>` : ''}</div>`;
   document.body.appendChild(ov); document.body.style.overflow = 'hidden';
   const fechar = () => { ov.remove(); document.body.style.overflow = ''; };
