@@ -40,7 +40,7 @@ body.pm-landing .wrap{max-width:none;padding:0}
 .pm-selos svg,.pm-lista svg{color:var(--cor);width:18px;height:18px}
 .pm-hero-vid{width:100%;max-width:360px;margin:0 auto;border-radius:24px;overflow:hidden;background:#000;border:1px solid var(--borda)}
 .pm-hero-vid video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover}
-@media(min-width:840px){.pm-hero{grid-template-columns:1.2fr 1fr;padding:64px 32px 96px}.pm-h1{font-size:48px;line-height:1.05}}
+@media(min-width:840px){.pm-hero{grid-template-columns:1.2fr 1fr;padding:64px 24px 96px}.pm-hero-vid{margin-right:0}.pm-h1{font-size:48px;line-height:1.05}}
 
 /* === BLOCO 5: FRASE QUE ACENDE === */
 .pm-frase{background:var(--suave);padding:96px 24px}
@@ -74,9 +74,9 @@ body.pm-landing .wrap{max-width:none;padding:0}
 
 /* === BLOCO 7: CUIDADOS (cards) === */
 .pm-servicos{background:var(--suave);max-width:none;padding-left:0;padding-right:0}
-.pm-servicos>*{max-width:1032px;margin-left:auto;margin-right:auto;padding-left:24px;padding-right:24px}
+.pm-servicos>*{max-width:1080px;margin-left:auto;margin-right:auto;padding-left:24px;padding-right:24px}
 .pm-servicos>.of-cards{padding-left:24px;padding-right:24px}
-.pm-aviso{display:inline-block;font-size:14px;line-height:20px;font-weight:600;color:var(--tinta);background:#fff;border:1px solid var(--borda);border-radius:12px;padding:8px 12px;margin:4px 0 8px}
+.pm-aviso{display:block;width:fit-content;max-width:calc(100% - 48px);font-size:14px;line-height:20px;font-weight:600;color:var(--tinta);background:#fff;border:1px solid var(--borda);border-radius:12px;padding:8px 12px;margin:4px 0 8px max(24px,calc((100% - 1032px) / 2))!important}
 .pm .of-grupo{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--lilas-tx);margin-top:32px;margin-bottom:4px}
 .pm .of-grupo-sub{font-size:16px;line-height:24px;font-weight:600;color:var(--tinta);margin-bottom:16px}
 .pm .of-cards{display:grid;gap:16px}
@@ -165,3 +165,5 @@ body.pm-landing .wrap{max-width:none;padding:0}
 .pm .of-card,.pm-faq details,.pm-depos .depo-print,.pm-depos .depo{border-color:#D6CADF}
 /* barra fixa do topo (Espaço Viver) com a mesma sombra da luz de cima à direita */
 .pm-nav{border-color:#D6CADF;box-shadow:var(--sombra-1)}
+/* computador: barra do topo na mesma largura do conteúdo (16/12) */
+@media(min-width:840px){.pm-nav{max-width:1032px}}
