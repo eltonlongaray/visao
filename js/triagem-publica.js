@@ -27,7 +27,7 @@ let M, SERV = [], CHAVE, st, TESTE = false, PROMO = null;
   const s = document.createElement('script');
   const MOD = new URLSearchParams(location.search).get('modelo');
   const VAR = MOD === 'completa' ? '-completa' : MOD === 'nova' ? '-nova' : '';   // -completa = original guardada · -nova = versão em teste
-  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=60`;
+  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=61`;
   s.onload = iniciar;
   s.onerror = () => { app.innerHTML = '<p class="lead">Triagem não encontrada.</p>'; };
   document.head.appendChild(s);
@@ -146,7 +146,7 @@ function depoPara(texto, pular = []) {
   return ds.find(d => (d.chaves || []).some(k => t.includes(_semAc(k)))) || ds.find(d => d.destaque) || ds[0];
 }
 function depoHtml(d) {
-  if (d && d.img) return `<figure class="depo-print"><img src="/triagem-modelos/depoimentos/${esc(SLUG)}/${esc(d.img)}" alt="Depoimento de ${esc(d.nome)} pelo WhatsApp: ${esc(d.texto)}"></figure>`;
+  if (d && d.img) return `<figure class="depo-print"><img src="/triagem-modelos/depoimentos/${esc(SLUG)}/${esc(d.img)}"${d.wh ? ` width="${d.wh[0]}" height="${d.wh[1]}"` : ''} loading="lazy" decoding="async" alt="Depoimento de ${esc(d.nome)} pelo WhatsApp: ${esc(d.texto)}"></figure>`;
   return d ? `<figure class="depo"><blockquote>“${esc(d.texto)}”</blockquote><figcaption>— ${esc(d.nome)}${d.servico ? ` · ${esc(d.servico)}` : ''}</figcaption></figure>` : '';
 }
 const _respTxt = () => Object.values(st.r || {}).flat().join(' ');
@@ -292,7 +292,7 @@ function premiumPagina(P, O, Q, cartoes) {
   const L = P.landing || {};
   const frase = (L.frase || '').split(/\s+/).filter(Boolean).map(w => `<span class="pm-w">${esc(w)}</span>`).join(' ');
   const quebra = t => esc(t).replace(/\|/g, ' <br>');
-  const clipes = (P.clipes || []).map(c => `<video class="pm-clipe" src="${esc(c.src)}" poster="${esc(c.capa || '')}" muted loop playsinline preload="none" aria-label="${esc(c.alt || 'Atendimento')}"></video>`).join('');
+  const clipes = (P.clipes || []).map(c => `<video class="pm-clipe" width="480" height="854" src="${esc(c.src)}" poster="${esc(c.capa || '')}" muted loop playsinline preload="none" aria-label="${esc(c.alt || 'Atendimento')}"></video>`).join('');
   const irServ = `document.getElementById('pm-servicos')?.scrollIntoView({behavior:'smooth'})`;
   return `<div class="pm">
   <nav class="pm-nav" aria-label="Topo"><b>${esc(M.profissional.negocio)}</b><button class="pm-btn pm-btn-sm" type="button" onclick="${irServ}">${esc(L.navBotao || 'Agendar')}</button></nav>
@@ -305,13 +305,13 @@ function premiumPagina(P, O, Q, cartoes) {
       <button class="pm-btn" type="button" onclick="${irServ}">${esc(P.cta || 'Ver os cuidados')}</button>
       ${(L.selos || []).length ? `<ul class="pm-selos">${L.selos.map(t => `<li>${_ico.check}${esc(t)}</li>`).join('')}</ul>` : ''}
     </div>
-    ${P.video ? `<div class="pm-hero-vid pm-rev"><video src="${esc(P.video)}" poster="${esc(P.capa || '')}" controls playsinline preload="metadata"></video></div>` : ''}
+    ${P.video ? `<div class="pm-hero-vid pm-rev"><video width="432" height="768" src="${esc(P.video)}" poster="${esc(P.capa || '')}" controls playsinline preload="metadata"></video></div>` : ''}
   </header>
 
   ${frase ? `<section class="pm-frase" aria-label="${esc(L.frase)}"><p>${frase}</p></section>` : ''}
 
   ${P.sobre ? `<section class="pm-sec pm-sobre pm-rev">
-    ${P.retrato ? `<img class="pm-retrato" src="${esc(P.retrato)}" alt="${esc(P.sobre.nome || '')}" loading="lazy">` : ''}
+    ${P.retrato ? `<img class="pm-retrato" width="720" height="810" src="${esc(P.retrato)}" alt="${esc(P.sobre.nome || '')}" loading="lazy">` : ''}
     <div><p class="pm-eyebrow">${esc(P.sobre.cargo || '')}</p><h2 class="pm-h2">${esc(L.sobreTit || P.sobre.nome || '')}</h2>
       ${L.sobreTexto ? `<p class="pm-p">${esc(L.sobreTexto)}</p>` : ''}
       <ul class="pm-lista">${(P.sobre.itens || []).map(t => `<li>${_ico.check}${esc(t)}</li>`).join('')}</ul></div>
@@ -325,7 +325,7 @@ function premiumPagina(P, O, Q, cartoes) {
   ${(P.espaco || []).length ? `<section class="pm-sec pm-rev"><h2 class="pm-h2">${esc(P.espacoTit || 'O espaço')}</h2><div class="pm-fotos">${P.espaco.map(f => `<img src="${esc(f)}" alt="Espaço Viver" loading="lazy">`).join('')}</div></section>` : ''}
 
   ${P.resultados ? `<section class="pm-sec pm-res pm-rev"><div><h2 class="pm-h2">${esc(P.resultados.tit || 'Resultados')}</h2>${P.resultados.sub ? `<p class="pm-p">${esc(P.resultados.sub)}</p>` : ''}</div>
-    <video src="${esc(P.resultados.video)}" poster="${esc(P.resultados.capa || '')}" muted playsinline preload="none" controls></video></section>` : ''}
+    <video width="540" height="960" src="${esc(P.resultados.video)}" poster="${esc(P.resultados.capa || '')}" muted playsinline preload="none" controls></video></section>` : ''}
 
   <section class="pm-sec pm-servicos" id="pm-servicos">
     <h2 class="pm-h2">${esc(P.servicosTit || 'Escolha teu cuidado')}</h2>

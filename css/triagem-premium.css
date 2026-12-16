@@ -5,7 +5,7 @@
 body.pm-landing{font-family:"Manrope",system-ui,sans-serif;background:#fff!important}
 body.pm-landing .topo{display:none}
 body.pm-landing .wrap{max-width:none;padding:0}
-.pm{--verde:#25D366;--verde-esc:#1EB457;--borda:#E4DCEA;--suave:#F8F5FA;--curva:cubic-bezier(.22,1,.36,1);color:var(--tinta);font-size:16px;line-height:24px}
+.pm{--verde:#15803D;--verde-esc:#166534;--lilas-tx:#7A5E90;--cinza:#6E6276;--borda:#E4DCEA;--suave:#F8F5FA;--curva:cubic-bezier(.22,1,.36,1);color:var(--tinta);font-size:16px;line-height:24px}
 .pm h1,.pm h2,.pm h3,.pm b{font-family:"Manrope",system-ui,sans-serif;font-style:normal}
 .pm h1,.pm h2{text-wrap:balance;font-weight:700;letter-spacing:-.02em;color:var(--tinta)}
 .pm p{text-wrap:pretty}
@@ -31,7 +31,7 @@ body.pm-landing .wrap{max-width:none;padding:0}
 
 /* === BLOCO 4: HERÓI === */
 .pm-hero{max-width:1080px;margin:0 auto;padding:40px 24px 64px;display:grid;gap:32px;align-items:center}
-.pm-eyebrow{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--cor);margin-bottom:12px}
+.pm-eyebrow{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--lilas-tx);margin-bottom:12px}
 .pm-h1{font-size:30px;line-height:36px;max-width:680px;margin:0 0 16px}
 @media(max-width:599px){.pm-h1 br{display:none}}
 .pm-lead{font-size:18px;line-height:28px;color:var(--cinza);max-width:680px;margin:0 0 24px}
@@ -77,14 +77,14 @@ body.pm-landing .wrap{max-width:none;padding:0}
 .pm-servicos>*{max-width:1032px;margin-left:auto;margin-right:auto;padding-left:24px;padding-right:24px}
 .pm-servicos>.of-cards{padding-left:24px;padding-right:24px}
 .pm-aviso{display:inline-block;font-size:14px;line-height:20px;font-weight:600;color:var(--tinta);background:#fff;border:1px solid var(--borda);border-radius:12px;padding:8px 12px;margin:4px 0 8px}
-.pm .of-grupo{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--cor);margin-top:32px;margin-bottom:4px}
+.pm .of-grupo{font-size:12px;line-height:16px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--lilas-tx);margin-top:32px;margin-bottom:4px}
 .pm .of-grupo-sub{font-size:16px;line-height:24px;font-weight:600;color:var(--tinta);margin-bottom:16px}
 .pm .of-cards{display:grid;gap:16px}
 @media(min-width:700px){.pm .of-cards{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:1000px){.pm .of-cards{grid-template-columns:repeat(3,1fr)}}
 .pm .of-card{background:#fff;border:1px solid var(--borda);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:4px;transition:transform .5s var(--curva)}
 .pm .of-nome{font-size:20px;line-height:28px;font-weight:700;color:var(--tinta)}
-.pm .of-sub{font-size:14px;line-height:20px;font-weight:600;color:var(--cor)}
+.pm .of-sub{font-size:14px;line-height:20px;font-weight:600;color:var(--lilas-tx)}
 .pm .of-desc{font-size:16px;line-height:24px;color:var(--cinza);margin:8px 0 16px;flex:1}
 .pm .of-pe{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:auto}
 .pm .of-pe .pr{flex-basis:100%;font-size:16px;line-height:24px;color:var(--tinta);margin-bottom:8px}
@@ -136,7 +136,13 @@ body.pm-landing .wrap{max-width:none;padding:0}
 @media(min-width:600px){.pm-pop{align-items:center}.pm-pop-caixa{border-radius:24px}}
 .pm-pop-caixa h3{margin:0;font-size:20px;line-height:28px;font-weight:700;color:var(--tinta)}
 .pm-pop-caixa p{margin:0;color:var(--cinza)}
-.pm-pop-serv{font-weight:700;color:var(--cor)!important}
+.pm-pop-serv{font-weight:700;color:#7A5E90!important}
 .pm-pop-x{position:absolute;top:12px;right:12px;border:none;background:none;font-size:20px;cursor:pointer;color:var(--tinta);padding:8px;border-radius:9999px}
 .pm-pop-pe{text-align:center;color:var(--cinza)}
-.pm-pop .btn{background:#25D366!important;border:none!important;color:#fff!important;border-radius:9999px}
+.pm-pop .btn{background:#15803D!important;border:none!important;color:#fff!important;border-radius:9999px}
+
+/* === BLOCO 12: TOQUE E LEGIBILIDADE (16/12, auditoria do checklist) === */
+.pm button,.pm a,.pm summary,.pm-pop button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pm-pop{--cinza:#6E6276}
+.pm-depos img{width:100%;height:auto;display:block}
+.pm-hero-vid video,.pm-clipe,.pm-res video,.pm-retrato{height:auto}

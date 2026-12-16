@@ -60,16 +60,16 @@ window.TRIAGEM = {
   // o depoimento ao que a pessoa respondeu/à indicação. "destaque": aparece na abertura.
   // "img": print real do WhatsApp recortado (triagem-modelos/depoimentos/V83/), como nos da Larissa.
   depoimentos: [
-    { nome: "Tici", servico: "Massagem modeladora", destaque: true, img: "tici.jpg",
+    { nome: "Tici", servico: "Massagem modeladora", destaque: true, img: "tici.jpg", wh: [738, 742],
       chaves: ["celulite", "flacidez", "gordura", "medida", "modela", "deusa", "esculpe"],
       texto: "Queria deixar registrado o excelente resultado que tive com as massagens modeladoras que fiz com a Alê. Resultado visível em algumas semanas. Além de profissional, é uma pessoa maravilhosa, que passa confiança e tranquilidade nos atendimentos. Super recomendo." },
-    { nome: "Andrea", servico: "Massagem abdominal", img: "andrea.jpg",
+    { nome: "Andrea", servico: "Massagem abdominal", img: "andrea.jpg", wh: [738, 562],
       chaves: ["inchaço", "inchaco", "retenção", "abdom", "drenagem", "esculpe", "detox"],
       texto: "Venho aqui, com muita satisfação, agradecer e parabenizar a Alexandra: as sessões de massagem abdominal tiveram, sim, resultados satisfatórios. Parabéns pelo profissionalismo e dedicação." },
-    { nome: "Rosangela", servico: "Massagem", img: "rosangela.jpg?v=2",
+    { nome: "Rosangela", servico: "Massagem", img: "rosangela.jpg?v=2", wh: [738, 605],
       chaves: ["dor", "perna", "tensão", "tensao", "terapêutica", "terapeutica", "drenagem"],
       texto: "O que posso falar da Alexandra: uma ótima profissional. Eu estive num período de muitas dores nas pernas e a massagem dela foi uma maravilha. Hoje não sinto nada de dor nas pernas. Vale muito a pena fazer massagem com ela, trabalha muito bem." },
-    { nome: "Adronilda", servico: "Massagem terapêutica", img: "adronilda.jpg",
+    { nome: "Adronilda", servico: "Massagem terapêutica", img: "adronilda.jpg", wh: [738, 709],
       chaves: ["dor", "tensão", "tensao", "miofascial", "terapêutica", "terapeutica", "desportiva"],
       texto: "Muito obrigada pelos teus atendimentos. Minha fase aguda já se foi. Tu tens mãos e instrumentos maravilhosos. Super recomendo teu trabalho." },
   ],
