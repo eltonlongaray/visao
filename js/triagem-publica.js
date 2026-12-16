@@ -27,7 +27,7 @@ let M, SERV = [], CHAVE, st, TESTE = false, PROMO = null;
   const s = document.createElement('script');
   const MOD = new URLSearchParams(location.search).get('modelo');
   const VAR = MOD === 'completa' ? '-completa' : MOD === 'nova' ? '-nova' : '';   // -completa = original guardada · -nova = versão em teste
-  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=55`;
+  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=56`;
   s.onload = iniciar;
   s.onerror = () => { app.innerHTML = '<p class="lead">Triagem não encontrada.</p>'; };
   document.head.appendChild(s);
@@ -179,7 +179,7 @@ function ofertas() {
   const alvoD = D && focoN ? Object.entries(D.por || {}).find(([k]) => focoN.includes(norm(k)))?.[1] : null;
   if (alvoD) itens = [...itens.filter(x => x.nome === alvoD), ...itens.filter(x => x.nome !== alvoD)];
   // (10/12) DÚVIDA no WhatsApp: quem quer perguntar antes de marcar não fica sem caminho
-  const Q = O.duvida, P = O.premium, esconde = !!(P && !st.contato?.contato);   // (16/12) PREMIUM: preço só depois de nome + WhatsApp
+  const Q = O.duvida, P = O.premium, esconde = !!(P && !_precoLiberado);   // (16/12) PREMIUM: preço sempre escondido; aparece só depois de tocar em Ver preço (e dar nome + WhatsApp)
   app.innerHTML = `<section class="tela${P ? ' premium' : ''}">
     ${P ? premiumTopo(P) : `${O.eyebrow ? `<p class="eyebrow">${esc(O.eyebrow)}</p>` : ''}
     <h1>${esc(O.titulo)}</h1>
@@ -193,7 +193,7 @@ function ofertas() {
         ${x.nome === alvoD ? `<span class="of-selo">${esc(D.selo || 'Comece por aqui')}</span>` : ''}
         <b class="of-nome">${esc(x.rot)}</b><small class="of-sub">${esc(x.sub || '')}</small>
         ${x.desc ? `<p class="of-desc">${esc(x.desc)}</p>` : ''}
-        <div class="of-pe">${esconde ? `<button class="of-vv" type="button" data-vv="${x.i}">Ver valor</button>` : `<span class="pr">${x.s.sessoes > 1 || x.s.pacoteDe ? precoTotal(x.s) : precoCurto(x.s)}</span>`}
+        <div class="of-pe">${esconde ? `<button class="of-vv" type="button" data-vv="${x.i}">Ver preço</button>` : `<span class="pr">${x.s.sessoes > 1 || x.s.pacoteDe ? precoTotal(x.s) : precoCurto(x.s)}</span>`}
           <button class="btn of-agendar" type="button" data-ag="${x.i}">Agendar →</button></div>
         ${Q?.link ? `<button class="of-wpp" type="button" data-wpp="${x.i}">${esc(Q.link)}</button>` : ''}</div>`).join('')}</div>`; }).join('')
       + (O.comoFunciona ? `<h3 class="of-grupo">Como funciona</h3><ol class="of-passos">${O.comoFunciona.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol>` : '')
@@ -229,11 +229,14 @@ function ofertas() {
   });
   app.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => {
     const x = itens.find(y => y.i === Number(b.dataset.vv));
-    popupContato(P, x, 'vv', () => {
-      ofertas();   // redesenha com os preços à mostra
+    const mostrar = () => {
+      _precoLiberado = true; ofertas();   // redesenha com os preços à mostra
       const card = app.querySelector(`[data-ag="${x.i}"]`)?.closest('.of-card');
       if (card) { card.scrollIntoView({ block: 'center' }); card.classList.add('pm-acende'); }
-    });
+    };
+    // já deixou nome e WhatsApp antes (neste celular): mostra direto
+    if (st.contato?.contato) { passo('Pediu o preço: ' + x.rot, false); funil(9, 'Tocou em Ver valor'); return mostrar(); }
+    popupContato(P, x, 'vv', mostrar);
   });
   if (P) ligarPremium();
   app.querySelectorAll('[data-wpp]').forEach(b => b.onclick = () => {
@@ -265,6 +268,7 @@ function ofertas() {
   progresso();
 }
 // === BLOCO 4B: PÁGINA PREMIUM (16/12, Élton) ===
+let _precoLiberado = false;   // só nesta visita: recarregou, o preço some de novo
 // Vídeo dela no topo, quem é, como é o atendimento (trechos sem som), resultados (vídeo) e os serviços
 // com "Agendar" e "Ver valor": os dois pedem nome + WhatsApp num pop-up (vira lead no Falcon e conversão no Google).
 function premiumTopo(P) {

@@ -122,9 +122,9 @@ window.TRIAGEM = {
       servicosTit: "Qual desses cuidados te interessa?",
       popup: {
         titulo: "Antes, me conta quem é tu 💜",
-        textoValor: "Te mostro o valor agora e guardo teu contato pra te ajudar a escolher, se precisar.",
+        textoValor: "Te mostro o preço agora e guardo teu contato pra te ajudar a escolher, se precisar.",
         textoAgendar: "Pra eu te reconhecer quando tu chegar.",
-        botaoValor: "Ver o valor →", botaoAgendar: "Escolher meu horário →",
+        botaoValor: "Ver o preço →", botaoAgendar: "Escolher meu horário →",
         rodape: "Teu número fica só comigo.",
       },
     },
