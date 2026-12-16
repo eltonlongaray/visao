@@ -98,6 +98,59 @@ window.TRIAGEM = {
     ],
     // (28/11) landing direta: toca em "Agendar" e vai pra agenda; a triagem completa vem DEPOIS de agendar
     direto: true,
+    // (16/12) PÁGINA PREMIUM: vídeo dela, quem é, atendimento, resultados; preço só depois de nome + WhatsApp (pop-up)
+    premium: {
+      eyebrow: "Espaço Viver · Floresta, Porto Alegre",
+      titulo: "Celulite, inchaço e medidas|com um cuidado de verdade",   // | = quebra de linha
+      lead: "Massagens com óleos essenciais e cremes naturais, num atendimento individual feito por uma terapeuta habilitada no Método Esculpe Detox.",
+      video: "/midia/V83/apresentacao.mp4?v=2", capa: "/midia/V83/apresentacao-capa.jpg",
+      cta: "Ver os cuidados",
+      retrato: "/midia/V83/retrato.jpg",
+      sobre: { nome: "Alexandra (Alê)", cargo: "Terapeuta e especialista em estética natural",
+        itens: ["Habilitada no Método Esculpe Detox", "Blends de óleos naturais próprios", "Atendimento individual, com avaliação e acompanhamento"] },
+      atendTit: "Como é o atendimento",
+      atendSub: "Movimentos firmes e cuidadosos, com cremes e óleos naturais.",
+      clipes: [
+        { src: "/midia/V83/atend-1.mp4", capa: "/midia/V83/atend-1-capa.jpg", alt: "Massagem modeladora no abdômen" },
+        { src: "/midia/V83/atend-2.mp4", capa: "/midia/V83/atend-2-capa.jpg", alt: "Modelagem" },
+        { src: "/midia/V83/atend-3.mp4", capa: "/midia/V83/atend-3-capa.jpg", alt: "Drenagem" },
+      ],
+      espaco: [],   // fotos do espaço: chegam amanhã
+      resultados: { tit: "Resultados", sub: "Clientes reais, com acompanhamento.", video: "/midia/V83/resultados.mp4", capa: "/midia/V83/resultados-capa.jpg" },
+      servicosTit: "Qual desses cuidados te interessa?",
+      // (16/12) textos da página com cara de landing
+      landing: {
+        navBotao: "Agendar",
+        selos: ["Tu só paga depois do atendimento", "Atendimento individual", "Óleos e cremes naturais"],
+        frase: "Cada corpo tem o seu tempo. Com constância e um toque cuidadoso, o resultado aparece.",
+        sobreTit: "Oi, eu sou a Alê",
+        sobreTexto: "Sou terapeuta e especialista em estética natural e convencional. Trabalho com massagens, limpeza de pele e tratamentos para redução de medidas, sempre buscando resultado com segurança e muito carinho.",
+        trataTit: "O que eu cuido",
+        trata: [
+          ["Celulite e flacidez", "Blends de óleos naturais que eu mesma preparo, aplicados com massagem modeladora."],
+          ["Inchaço e retenção", "Drenagem com movimentos suaves pra aliviar o corpo e as pernas pesadas."],
+          ["Medidas", "Tratamentos de 5 sessões, com medidas e acompanhamento da tua evolução."],
+          ["Um momento só teu", "Pequenos momentos de autocuidado podem transformar o teu dia a dia."],
+        ],
+        perguntas: [
+          ["Quando eu pago?", "Só no dia, depois do atendimento. Pra agendar tu não paga nada."],
+          ["Onde fica o Espaço Viver?", "Na R. Ramiro Barcelos, 1982, sala 202, no bairro Floresta, em Porto Alegre."],
+          ["Quanto tempo dura a sessão?", "A maioria dura 45 minutos. A Deusa Grega dura 1h15."],
+          ["Sessão única ou tratamento?", "A sessão única é pra começar e sentir o resultado. Nos tratamentos de 5 sessões eu acompanho tua evolução e o resultado fica mais visível."],
+          ["Nunca fiz massagem. Posso começar?", "Pode. Se quiser, me chama no WhatsApp antes e eu te explico como é a sessão."],
+          ["Os produtos são naturais?", "Sim. Uso óleos essenciais, cremes naturais e blends que eu mesma preparo."],
+        ],
+        finalTit: "Teu cuidado começa|com um horário",
+        finalTexto: "Escolhe o cuidado, marca o dia e paga só depois do atendimento.",
+      },
+      popup: {
+        titulo: "Quero te conhecer melhor 💜",
+        textoValor: "Te mostro o preço agora e guardo teu contato pra te ajudar a escolher, se precisar.",
+        textoAgendar: "Pra eu te reconhecer quando tu chegar.",
+        botaoValor: "Ver o preço", botaoAgendar: "Escolher meu horário",
+        rodape: "Teu número fica só comigo.",
+      },
+    },
     grupos: { sessao: { tit: "Sessão única", sub: "Pra começar e sentir o resultado" },
               tratamento: { tit: "Tratamentos de 5 sessões", sub: "Veja resultado já na primeira sessão" } },
     lead: "Massagens com óleos essenciais e cremes naturais, no Espaço Viver, em Porto Alegre.",
