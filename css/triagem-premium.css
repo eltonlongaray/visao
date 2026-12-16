@@ -148,20 +148,21 @@ body.pm-landing .wrap{max-width:none;padding:0}
 .pm-hero-vid video,.pm-clipe,.pm-res video,.pm-retrato{height:auto}
 
 /* === BLOCO 13: PROFUNDIDADE (16/12) — elementos a 1–2 cm da parede; levitação só no vídeo e no botão final === */
-.pm{--sombra-1:0 2px 4px rgba(78,59,90,.12),0 14px 32px -10px rgba(78,59,90,.38);--sombra-2:0 4px 8px rgba(78,59,90,.14),0 24px 48px -14px rgba(78,59,90,.48)}
+.pm{--sombra-1:-4px 5px 0 rgba(78,59,90,.10),-8px 10px 14px -4px rgba(78,59,90,.30);--sombra-2:-6px 8px 0 rgba(78,59,90,.12),-12px 16px 20px -6px rgba(78,59,90,.36)}
 .pm .of-card,.pm-faq details,.pm-depos .depo-print,.pm-depos .depo,.pm-bloco,.pm-retrato{box-shadow:var(--sombra-1)}
 .pm .of-card{transition:transform .5s var(--curva),box-shadow .5s var(--curva)}
 @media (hover:hover){.pm .of-card:hover{transform:translateY(-4px);box-shadow:var(--sombra-2)}}
 /* botões: sombra embaixo; ao tocar, afunda e a sombra encolhe */
-.pm-btn,.pm .of-agendar,.pm .of-vv{box-shadow:0 3px 6px rgba(22,101,52,.28),0 14px 26px -8px rgba(22,101,52,.6);transition:transform .3s var(--curva),box-shadow .3s var(--curva),background-color .3s var(--curva)}
-.pm-btn:active,.pm .of-agendar:active,.pm .of-vv:active{transform:translateY(2px) scale(.98);box-shadow:0 1px 2px rgba(22,101,52,.25)}
+.pm-btn,.pm .of-agendar,.pm .of-vv{box-shadow:-3px 4px 0 rgba(20,83,45,.45),-6px 8px 12px -3px rgba(20,83,45,.40);transition:transform .3s var(--curva),box-shadow .3s var(--curva),background-color .3s var(--curva)}
+.pm-btn:active,.pm .of-agendar:active,.pm .of-vv:active{transform:translate(-2px,3px) scale(.98);box-shadow:-1px 1px 0 rgba(20,83,45,.45)}
 .pm-btn-2{box-shadow:var(--sombra-1)}
 .pm-final .pm-btn-2{box-shadow:none}
 /* levitação lenta: vídeo do topo e o botão do final (usa translate, não briga com a animação de entrada) */
 .pm-hero-vid{box-shadow:var(--sombra-2)}
-.pm-final .pm-final-bts>.pm-btn:first-child{box-shadow:0 14px 28px -10px rgba(0,0,0,.55);animation:pm-flutua-bt 5s var(--curva) infinite alternate}
+.pm-final .pm-final-bts>.pm-btn:first-child{box-shadow:-4px 5px 0 rgba(0,0,0,.35),-8px 10px 14px -4px rgba(0,0,0,.45);animation:pm-flutua-bt 5s var(--curva) infinite alternate}
 @keyframes pm-flutua-bt{from{translate:0 0}to{translate:0 -4px}}
 @media (prefers-reduced-motion:reduce){.pm-final .pm-final-bts>.pm-btn:first-child{animation:none}}
 /* títulos grandes com sombra (16/12) */
-.pm-h1,.pm-h2{text-shadow:0 2px 3px rgba(78,59,90,.18),0 8px 18px rgba(78,59,90,.22)}
-.pm-final .pm-h2{text-shadow:0 2px 3px rgba(0,0,0,.35),0 8px 18px rgba(0,0,0,.4)}
+.pm-h1,.pm-h2{text-shadow:-2px 2px 0 rgba(78,59,90,.16),-4px 5px 6px rgba(78,59,90,.22)}
+.pm-final .pm-h2{text-shadow:-2px 2px 0 rgba(0,0,0,.35),-4px 5px 6px rgba(0,0,0,.4)}
+.pm .of-card,.pm-faq details,.pm-depos .depo-print,.pm-depos .depo{border-color:#D6CADF}
