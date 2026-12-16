@@ -105,7 +105,7 @@ window.TRIAGEM = {
       eyebrow: "Espaço Viver · Porto Alegre",
       titulo: "Celulite, inchaço e medidas: um cuidado de verdade 💜",
       lead: "Massagens com óleos essenciais e cremes naturais, feitas por uma terapeuta habilitada no Método Esculpe Detox.",
-      video: "/midia/V83/apresentacao.mp4", capa: "/midia/V83/apresentacao-capa.jpg",
+      video: "/midia/V83/apresentacao.mp4?v=2", capa: "/midia/V83/apresentacao-capa.jpg",
       cta: "Ver os cuidados",
       retrato: "/midia/V83/retrato.jpg",
       sobre: { nome: "Alexandra (Alê)", cargo: "Terapeuta e especialista em estética natural",
