@@ -166,3 +166,5 @@ body.pm-landing .wrap{max-width:none;padding:0}
 .pm-h1,.pm-h2{text-shadow:-2px 2px 0 rgba(78,59,90,.16),-4px 5px 6px rgba(78,59,90,.22)}
 .pm-final .pm-h2{text-shadow:-2px 2px 0 rgba(0,0,0,.35),-4px 5px 6px rgba(0,0,0,.4)}
 .pm .of-card,.pm-faq details,.pm-depos .depo-print,.pm-depos .depo{border-color:#D6CADF}
+/* barra fixa do topo (Espaço Viver) com a mesma sombra da luz de cima à direita */
+.pm-nav{border-color:#D6CADF;box-shadow:var(--sombra-1)}
