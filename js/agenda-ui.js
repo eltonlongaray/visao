@@ -1232,7 +1232,7 @@ function pintarDiaEditor() {
   if (!box) return;
   const fx = _faixasDoDia(_diaSel);
   const todos = _horasDoDia(_diaSel);
-  const times = todos.filter(h => !_dentroDeFaixa(h, fx));   // avulsos (fora dos períodos)
+  const times = todos;   // (16/12) mostra TODOS os horários que a cliente pode marcar (o período agora se ajusta lá em cima)
   const g = { manha: [], tarde: [], noite: [] };
   times.forEach(h => g[_turno(h)].push(h));
   // Numa semana específica (offset>0) sabemos a data real → marca o que já está ocupado.
@@ -1249,18 +1249,11 @@ function pintarDiaEditor() {
   const nome = _semanaOffset === 0 ? diaFull : `${diaFull} ${_pad2(_dataDoDia(_diaSel).getDate())}/${_pad2(_dataDoDia(_diaSel).getMonth() + 1)}`;
   box.innerHTML = `
     <div class="ag-dia-nome">${nome}</div>
-    <div class="ag-turno">
-      <div class="ag-turno-lbl">🕒 Período de atendimento</div>
-      ${fx.length ? `<div class="ag-chips">${fx.map(([a, b], i) => `<span class="ag-chip ag-faixa">${a} às ${b}<button data-rmfx="${i}" type="button" aria-label="remover período">✕</button></span>`).join('')}</div>
-        <p class="ag-faixa-dica">A cliente vê horários de ${PASSO_FAIXA} em ${PASSO_FAIXA} min dentro do período. O que já foi agendado (com a duração do serviço) e os teus compromissos ficam bloqueados sozinhos.</p>` : ''}
-      <button class="btn-secondary ag-add-faixa" id="ag-add-faixa" type="button">+ ${fx.length ? 'Outro período' : 'Atendo das … às …'}</button>
-      ${fx.length ? '<button class="ag-linkbtn" id="ag-faixa-todos" type="button">📋 Usar este período em todos os dias que eu atendo</button>' : ''}
-    </div>
     ${times.length
-      ? `${fx.length ? '<div class="ag-turno-lbl" style="margin-top:12px">Horários avulsos</div>' : ''}` + bloco('Manhã', '🌅', g.manha) + bloco('Tarde', '☀️', g.tarde) + bloco('Noite', '🌙', g.noite)
-      : (fx.length ? '' : '<div class="ag-vazio-dia">Nenhum horário neste dia ainda.</div>')}
+      ? bloco('Manhã', '🌅', g.manha) + bloco('Tarde', '☀️', g.tarde) + bloco('Noite', '🌙', g.noite)
+      : '<div class="ag-vazio-dia">Nenhum horário neste dia. Ajuste o Horário de atendimento lá em cima.</div>'}
     <div class="ag-add">
-      <button class="btn-secondary" id="ag-add-btn" type="button">+ Adicionar horário${fx.length ? ' avulso' : ''}</button>
+      <button class="btn-secondary" id="ag-add-btn" type="button">+ Adicionar horário</button>
     </div>
     <div class="ag-dia-acoes">
       ${todos.length ? '<button class="ag-linkbtn danger" id="ag-limpar" type="button">Limpar dia</button>' : ''}
@@ -1271,7 +1264,8 @@ function pintarDiaEditor() {
 }
 
 function wireEditor(box) {
-  box.querySelector('#ag-add-faixa').onclick = async () => {
+  const addFx = box.querySelector('#ag-add-faixa');
+  if (addFx) addFx.onclick = async () => {
     const nome = DOWS.find(d => d.k === _diaSel)?.full || '';
     const a = await openTimePicker('09:00', { title: `${nome}: começo a atender às` });
     if (!a) return;
