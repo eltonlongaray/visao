@@ -146,3 +146,20 @@ body.pm-landing .wrap{max-width:none;padding:0}
 .pm-pop{--cinza:#6E6276}
 .pm-depos img{width:100%;height:auto;display:block}
 .pm-hero-vid video,.pm-clipe,.pm-res video,.pm-retrato{height:auto}
+
+/* === BLOCO 13: PROFUNDIDADE (16/12) — elementos a 1–2 cm da parede; levitação só no vídeo e no botão final === */
+.pm{--sombra-1:0 1px 2px rgba(78,59,90,.06),0 8px 24px -8px rgba(78,59,90,.18);--sombra-2:0 2px 4px rgba(78,59,90,.08),0 18px 40px -12px rgba(78,59,90,.28)}
+.pm .of-card,.pm-faq details,.pm-depos .depo-print,.pm-depos .depo,.pm-bloco,.pm-retrato{box-shadow:var(--sombra-1)}
+.pm .of-card{transition:transform .5s var(--curva),box-shadow .5s var(--curva)}
+@media (hover:hover){.pm .of-card:hover{transform:translateY(-4px);box-shadow:var(--sombra-2)}}
+/* botões: sombra embaixo; ao tocar, afunda e a sombra encolhe */
+.pm-btn,.pm .of-agendar,.pm .of-vv{box-shadow:0 2px 4px rgba(22,101,52,.18),0 10px 20px -8px rgba(22,101,52,.45);transition:transform .3s var(--curva),box-shadow .3s var(--curva),background-color .3s var(--curva)}
+.pm-btn:active,.pm .of-agendar:active,.pm .of-vv:active{transform:translateY(2px) scale(.98);box-shadow:0 1px 2px rgba(22,101,52,.25)}
+.pm-btn-2{box-shadow:var(--sombra-1)}
+.pm-final .pm-btn-2{box-shadow:none}
+/* levitação lenta: vídeo do topo e o botão do final (usa translate, não briga com a animação de entrada) */
+.pm-hero-vid{box-shadow:var(--sombra-2);animation:pm-flutua 6s var(--curva) infinite alternate}
+.pm-final .pm-final-bts>.pm-btn:first-child{box-shadow:0 14px 28px -10px rgba(0,0,0,.55);animation:pm-flutua-bt 5s var(--curva) infinite alternate}
+@keyframes pm-flutua{from{translate:0 0;box-shadow:var(--sombra-2)}to{translate:0 -6px;box-shadow:0 2px 4px rgba(78,59,90,.06),0 28px 48px -16px rgba(78,59,90,.22)}}
+@keyframes pm-flutua-bt{from{translate:0 0}to{translate:0 -4px}}
+@media (prefers-reduced-motion:reduce){.pm-hero-vid,.pm-final .pm-final-bts>.pm-btn:first-child{animation:none}}
