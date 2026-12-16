@@ -723,7 +723,11 @@ function desenhar() {
       <div class="ag-diassem" id="ag-diassem">
         ${DOWS.map(d => `<button class="ag-diasem" data-diasem="${d.k}" type="button">${d.lbl}</button>`).join('')}
       </div>
-      <button class="ag-chipbtn" id="ag-segsex" type="button" role="switch" aria-checked="false">📅 Atendo de Seg a Sex <span class="ag-switch" aria-hidden="true"></span></button>
+      <div class="ag-horario">
+        <button class="ag-horario-head" id="ag-horario-tog" type="button" aria-expanded="false" aria-controls="ag-horario-lista">
+          <span class="ag-horario-tit">🕒 Horário de atendimento</span><span class="ag-horario-res" id="ag-horario-res"></span><span class="ag-horario-seta" aria-hidden="true">▾</span></button>
+        <div class="ag-horario-lista" id="ag-horario-lista" hidden></div>
+      </div>
       <div class="ag-sub-tit">Horários livres pro cliente marcar</div>
       <div class="ag-serv-sub">Use as setas pra abrir semanas futuras.</div>
       <div class="ag-sem-nav">
@@ -838,6 +842,49 @@ function pintarDiasSemana() {
   const segsex = ['1', '2', '3', '4', '5'].every(on) && !on('6') && !on('0');
   const sw = document.querySelector('#agenda-ov #ag-segsex');
   if (sw) { sw.classList.toggle('on', segsex); sw.setAttribute('aria-checked', segsex ? 'true' : 'false'); }
+  pintarHorario();
+}
+// (16/12, Élton) HORÁRIO DE ATENDIMENTO retrátil no topo (estilo MenuWhats): fechado mostra o resumo,
+// aberto lista cada dia ligado com o período; tocar no dia muda o período dele (no PADRÃO).
+const _ORDEM = [1, 2, 3, 4, 5, 6, 0];
+function _txtDia(base, k) {
+  const fx = base.faixas?.[String(k)] || [], hs = base[String(k)] || [];
+  if (!hs.length) return '';
+  if (fx.length) { const av = hs.filter(h => !_dentroDeFaixa(h, fx)); return fx.map(([a, b]) => `${a} às ${b}`).join(' e ') + (av.length ? ` + ${av.length} avulso${av.length > 1 ? 's' : ''}` : ''); }
+  return hs.length <= 3 ? hs.join(', ') : `${hs[0]} a ${hs[hs.length - 1]} (${hs.length} horários)`;
+}
+function pintarHorario() {
+  const lista = document.querySelector('#agenda-ov #ag-horario-lista'), res = document.querySelector('#agenda-ov #ag-horario-res');
+  if (!lista || !res) return;
+  const base = _cfg.disponibilidade || {};
+  const on = _ORDEM.filter(k => (base[String(k)] || []).length);
+  const lbl = k => DOWS.find(d => d.k === k);
+  const txts = [...new Set(on.map(k => _txtDia(base, k)))];
+  const seguidos = on.length > 1 && on.every((k, i) => !i || _ORDEM.indexOf(k) === _ORDEM.indexOf(on[i - 1]) + 1);
+  res.textContent = !on.length ? 'nenhum dia ligado'
+    : `${on.length === 1 ? lbl(on[0]).lbl : seguidos ? `${lbl(on[0]).lbl} a ${lbl(on[on.length - 1]).lbl}` : `${on.length} dias`}${txts.length === 1 ? ' · ' + txts[0] : ''}`;
+  lista.innerHTML = _ORDEM.map(k => { const d = lbl(k), t = _txtDia(base, k);
+    return t ? `<button class="ag-horario-dia" type="button" data-hdia="${k}"><b>${d.full}</b><span>${_esc(t)}</span><i aria-hidden="true">✎</i></button>`
+      : `<div class="ag-horario-dia fechado"><b>${d.full}</b><span>Fechado</span></div>`; }).join('')
+    + (on.length > 1 ? `<button class="ag-linkbtn" id="ag-horario-igual" type="button">📋 Mesmo horário de ${lbl(on[0]).full} em todos os dias</button>` : '')
+    + `<div class="ag-serv-sub" style="margin-top:6px">Toque num dia pra mudar o horário. Pra ligar ou desligar um dia, use os botões acima.</div>`;
+  const comPadrao = fn => { const o = _semanaOffset, d = _diaSel; _semanaOffset = 0; try { fn(); } finally { _semanaOffset = o; _diaSel = d; } };
+  lista.querySelectorAll('[data-hdia]').forEach(b => b.onclick = async () => {
+    const k = Number(b.dataset.hdia), d = lbl(k), atual = (base.faixas?.[String(k)] || [])[0] || [(base[String(k)] || [])[0] || '09:00', (base[String(k)] || []).slice(-1)[0] || '18:00'];
+    const a = await openTimePicker(atual[0], { title: `${d.full}: começo a atender às` }); if (!a) return;
+    const f = await openTimePicker(atual[1], { title: `${d.full}: último horário às` }); if (!f) return;
+    if (_mDe(f) <= _mDe(a)) { showToast('O último horário tem que ser depois do primeiro', 'info'); return; }
+    comPadrao(() => { _diaSel = k; const disp = (_cfg.disponibilidade ||= {}); delete disp[String(k)]; _tiraFaixa(disp, String(k)); _gravarFaixas(disp, String(k), [[a, f]]); });
+    pintarDiasSemana(); pintarTabs(); pintarDiaEditor();
+  });
+  const igual = lista.querySelector('#ag-horario-igual');
+  if (igual) igual.onclick = () => {
+    const k0 = String(on[0]), disp = (_cfg.disponibilidade ||= {});
+    const fx = (disp.faixas?.[k0] || []).map(x => x.slice()), hs = (disp[k0] || []).slice();
+    comPadrao(() => { for (const k of on.slice(1).map(String)) { _diaSel = Number(k); delete disp[k]; _tiraFaixa(disp, k); if (fx.length) _gravarFaixas(disp, k, fx.map(x => x.slice())); else disp[k] = hs.slice(); } });
+    pintarDiasSemana(); pintarTabs(); pintarDiaEditor();
+    showToast(`Horário de ${lbl(on[0]).full} copiado pros outros dias. Toque em Salvar.`, 'success');
+  };
 }
 // Horários de Seg–Sex guardados ao desligar a chave, pra religar com os mesmos.
 let _segsexRef = null;
@@ -914,6 +961,11 @@ function wireFixos(corpo) {
     }
     pintarDiasSemana(); pintarTabs(); pintarDiaEditor();
   }));
+  corpo.querySelector('#ag-horario-tog')?.addEventListener('click', (e) => {
+    const lista = corpo.querySelector('#ag-horario-lista'), abre = lista.hidden;
+    lista.hidden = !abre; e.currentTarget.setAttribute('aria-expanded', String(abre));
+    e.currentTarget.classList.toggle('aberto', abre);
+  });
   corpo.querySelector('#ag-segsex')?.addEventListener('click', (e) => {
     const base = (_cfg.disponibilidade ||= {});
     if (e.currentTarget.classList.contains('on')) {             // desliga: tira Seg–Sex
@@ -1257,7 +1309,7 @@ function wireEditor(box) {
     if (arr.includes(h)) { showToast('Esse horário já está no dia', 'info'); return; }
     arr.push(h); arr.sort();
     disp[dia] = arr;
-    pintarTabs(); pintarDiaEditor();
+    pintarTabs(); pintarDiaEditor(); pintarHorario();
   };
   box.querySelectorAll('[data-rm]').forEach(b => {
     b.onclick = () => {
@@ -1265,11 +1317,11 @@ function wireEditor(box) {
       const disp = _dispWrite();
       disp[dia] = (disp[dia] || []).filter(h => h !== b.dataset.rm);
       if (!disp[dia].length) delete disp[dia];
-      pintarTabs(); pintarDiaEditor();
+      pintarTabs(); pintarDiaEditor(); pintarHorario();
     };
   });
   const lim = box.querySelector('#ag-limpar');
-  if (lim) lim.onclick = () => { const disp = _dispWrite(); delete disp[String(_diaSel)]; _tiraFaixa(disp, String(_diaSel)); pintarTabs(); pintarDiaEditor(); };
+  if (lim) lim.onclick = () => { const disp = _dispWrite(); delete disp[String(_diaSel)]; _tiraFaixa(disp, String(_diaSel)); pintarTabs(); pintarDiaEditor(); pintarDiasSemana(); };
   // Copiar os horários da semana ANTERIOR (exceção dela, ou o padrão) pra esta semana
   const cop = box.querySelector('#ag-copiar-sem');
   if (cop) cop.onclick = () => {

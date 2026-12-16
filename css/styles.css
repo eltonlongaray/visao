@@ -10505,3 +10505,18 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .ag-add-faixa { width: 100%; margin-top: 8px; }
 .ag-chip.ag-faixa { font-size: 15px; }
 #ag-faixa-todos { display: block; margin-top: 10px; }
+
+/* (16/12) Agenda: "Horário de atendimento" retrátil no topo (estilo MenuWhats) */
+.ag-horario { margin: 12px 0 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); overflow: hidden; }
+.ag-horario-head { width: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ag-horario-tit { font-weight: 800; font-size: 15px; }
+.ag-horario-res { flex: 1; min-width: 0; font-size: 13px; color: var(--text-muted, #9aa); text-align: right; }
+.ag-horario-seta { transition: transform .25s; }
+.ag-horario-head.aberto .ag-horario-seta { transform: rotate(180deg); }
+.ag-horario-lista { padding: 0 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ag-horario-dia { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ag-horario-dia b { width: 72px; flex: none; font-size: 14px; }
+.ag-horario-dia span { flex: 1; font-size: 14px; font-weight: 600; }
+.ag-horario-dia i { font-style: normal; opacity: .6; }
+.ag-horario-dia.fechado { cursor: default; opacity: .5; }
+.ag-horario-lista[hidden] { display: none; }
