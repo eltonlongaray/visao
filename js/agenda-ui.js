@@ -724,9 +724,9 @@ function desenhar() {
         ${DOWS.map(d => `<button class="ag-diasem" data-diasem="${d.k}" type="button">${d.lbl}</button>`).join('')}
       </div>
       <div class="ag-horario">
-        <button class="ag-horario-head" id="ag-horario-tog" type="button" aria-expanded="false" aria-controls="ag-horario-lista">
-          <span class="ag-horario-tit">🕒 Horário de atendimento</span><span class="ag-horario-res" id="ag-horario-res"></span><span class="ag-horario-seta" aria-hidden="true">▾</span></button>
-        <div class="ag-horario-lista" id="ag-horario-lista" hidden></div>
+        <div class="ag-horario-head"><span class="ag-horario-tit">🕒 Horário de atendimento</span></div>
+        <div class="ag-horario-cols" aria-hidden="true"><span></span><span>Abre</span><span>Fecha</span></div>
+        <div class="ag-horario-lista" id="ag-horario-lista"></div>
       </div>
       <div class="ag-sub-tit">Horários livres pro cliente marcar</div>
       <div class="ag-serv-sub">Use as setas pra abrir semanas futuras.</div>
@@ -854,27 +854,31 @@ function _txtDia(base, k) {
   return hs.length <= 3 ? hs.join(', ') : `${hs[0]} a ${hs[hs.length - 1]} (${hs.length} horários)`;
 }
 function pintarHorario() {
-  const lista = document.querySelector('#agenda-ov #ag-horario-lista'), res = document.querySelector('#agenda-ov #ag-horario-res');
-  if (!lista || !res) return;
+  const lista = document.querySelector('#agenda-ov #ag-horario-lista');
+  if (!lista) return;
   const base = _cfg.disponibilidade || {};
   const on = _ORDEM.filter(k => (base[String(k)] || []).length);
   const lbl = k => DOWS.find(d => d.k === k);
-  const txts = [...new Set(on.map(k => _txtDia(base, k)))];
-  const seguidos = on.length > 1 && on.every((k, i) => !i || _ORDEM.indexOf(k) === _ORDEM.indexOf(on[i - 1]) + 1);
-  res.textContent = !on.length ? 'nenhum dia ligado'
-    : `${on.length === 1 ? lbl(on[0]).lbl : seguidos ? `${lbl(on[0]).lbl} a ${lbl(on[on.length - 1]).lbl}` : `${on.length} dias`}${txts.length === 1 ? ' · ' + txts[0] : ''}`;
-  lista.innerHTML = _ORDEM.map(k => { const d = lbl(k), t = _txtDia(base, k);
-    return t ? `<button class="ag-horario-dia" type="button" data-hdia="${k}"><b>${d.full}</b><span>${_esc(t)}</span><i aria-hidden="true">✎</i></button>`
-      : `<div class="ag-horario-dia fechado"><b>${d.full}</b><span>Fechado</span></div>`; }).join('')
+  // abre/fecha do dia: o período (se tiver) ou o 1º e o último horário da lista
+  const abreFecha = k => { const fx = base.faixas?.[String(k)] || [], hs = base[String(k)] || [];
+    return fx.length ? [fx[0][0], fx[fx.length - 1][1]] : [hs[0], hs[hs.length - 1]]; };
+  lista.innerHTML = _ORDEM.map(k => { const d = lbl(k);
+    if (!(base[String(k)] || []).length) return `<div class="ag-horario-dia fechado"><b>${d.full}</b><span class="ag-horario-fechado">Fechado</span></div>`;
+    const [a, f] = abreFecha(k);
+    return `<div class="ag-horario-dia"><b>${d.full}</b>
+      <button class="ag-horario-campo" type="button" data-hdia="${k}" data-hlado="0" aria-label="${d.full}: abre às ${a}">${a}</button>
+      <button class="ag-horario-campo" type="button" data-hdia="${k}" data-hlado="1" aria-label="${d.full}: último horário às ${f}">${f}</button></div>`; }).join('')
     + (on.length > 1 ? `<button class="ag-linkbtn" id="ag-horario-igual" type="button">📋 Mesmo horário de ${lbl(on[0]).full} em todos os dias</button>` : '')
-    + `<div class="ag-serv-sub" style="margin-top:6px">Toque num dia pra mudar o horário. Pra ligar ou desligar um dia, use os botões acima.</div>`;
+    + `<div class="ag-serv-sub" style="margin-top:6px">"Fecha" é o último horário que a cliente pode marcar. Pra ligar ou desligar um dia, use os botões acima.</div>`;
   const comPadrao = fn => { const o = _semanaOffset, d = _diaSel; _semanaOffset = 0; try { fn(); } finally { _semanaOffset = o; _diaSel = d; } };
   lista.querySelectorAll('[data-hdia]').forEach(b => b.onclick = async () => {
-    const k = Number(b.dataset.hdia), d = lbl(k), atual = (base.faixas?.[String(k)] || [])[0] || [(base[String(k)] || [])[0] || '09:00', (base[String(k)] || []).slice(-1)[0] || '18:00'];
-    const a = await openTimePicker(atual[0], { title: `${d.full}: começo a atender às` }); if (!a) return;
-    const f = await openTimePicker(atual[1], { title: `${d.full}: último horário às` }); if (!f) return;
-    if (_mDe(f) <= _mDe(a)) { showToast('O último horário tem que ser depois do primeiro', 'info'); return; }
-    comPadrao(() => { _diaSel = k; const disp = (_cfg.disponibilidade ||= {}); delete disp[String(k)]; _tiraFaixa(disp, String(k)); _gravarFaixas(disp, String(k), [[a, f]]); });
+    const k = Number(b.dataset.hdia), lado = Number(b.dataset.hlado), d = lbl(k);
+    const par = abreFecha(k);
+    const h = await openTimePicker(par[lado], { title: `${d.full}: ${lado ? 'último horário às' : 'abre às'}` }); if (!h) return;
+    par[lado] = h;
+    if (!lado && _mDe(par[1]) <= _mDe(par[0])) par[1] = _hDe(Math.min(_mDe(par[0]) + 3 * 60, 23 * 60 + 30));   // abriu depois do fecha: empurra o fecha
+    if (_mDe(par[1]) <= _mDe(par[0])) { showToast('O horário que fecha tem que ser depois do que abre', 'info'); return; }
+    comPadrao(() => { _diaSel = k; const disp = (_cfg.disponibilidade ||= {}); delete disp[String(k)]; _tiraFaixa(disp, String(k)); _gravarFaixas(disp, String(k), [par]); });
     pintarDiasSemana(); pintarTabs(); pintarDiaEditor();
   });
   const igual = lista.querySelector('#ag-horario-igual');
@@ -961,11 +965,6 @@ function wireFixos(corpo) {
     }
     pintarDiasSemana(); pintarTabs(); pintarDiaEditor();
   }));
-  corpo.querySelector('#ag-horario-tog')?.addEventListener('click', (e) => {
-    const lista = corpo.querySelector('#ag-horario-lista'), abre = lista.hidden;
-    lista.hidden = !abre; e.currentTarget.setAttribute('aria-expanded', String(abre));
-    e.currentTarget.classList.toggle('aberto', abre);
-  });
   corpo.querySelector('#ag-segsex')?.addEventListener('click', (e) => {
     const base = (_cfg.disponibilidade ||= {});
     if (e.currentTarget.classList.contains('on')) {             // desliga: tira Seg–Sex
