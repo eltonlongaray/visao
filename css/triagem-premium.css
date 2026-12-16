@@ -148,7 +148,7 @@ body.pm-landing .wrap{max-width:none;padding:0}
 .pm-hero-vid video,.pm-clipe,.pm-res video,.pm-retrato{height:auto}
 
 /* === BLOCO 13: PROFUNDIDADE (16/12) — elementos a 1–2 cm da parede; levitação só no vídeo e no botão final === */
-.pm{--sombra-1:-4px 5px 0 rgba(78,59,90,.10),-8px 10px 14px -4px rgba(78,59,90,.30);--sombra-2:-6px 8px 0 rgba(78,59,90,.12),-12px 16px 20px -6px rgba(78,59,90,.36)}
+.pm{--sombra-1:-4px 5px 3px rgba(78,59,90,.26),-8px 10px 14px -4px rgba(78,59,90,.34);--sombra-2:-6px 8px 4px rgba(78,59,90,.28),-12px 16px 20px -6px rgba(78,59,90,.38)}
 .pm .of-card,.pm-faq details,.pm-depos .depo-print,.pm-depos .depo,.pm-bloco,.pm-retrato{box-shadow:var(--sombra-1)}
 .pm .of-card{transition:transform .5s var(--curva),box-shadow .5s var(--curva)}
 @media (hover:hover){.pm .of-card:hover{transform:translateY(-4px);box-shadow:var(--sombra-2)}}
