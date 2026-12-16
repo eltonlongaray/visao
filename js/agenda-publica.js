@@ -32,6 +32,30 @@ const _horariosDoDia = (cfg, d) => {
   if (hs) return (wk != null && !dia.length) ? [] : (hs[String(d.getDay())] || []).slice().sort();
   return dia.slice().sort();
 };
+// (16/12) Período de atendimento (disponibilidade.faixas, ex.: 15:00–20:00): a grade de horários
+// é montada pelo TEMPO DO SERVIÇO escolhido + intervalo, desviando dos atendimentos já marcados.
+// Ex.: 60 min + 10 → 15:00, 16:10, 17:20, 18:30, 19:40. "Fecha" = último início possível.
+const _faixasDe = (cfg, d) => {
+  if (cfg.__servHorarios) return null;
+  const wk = cfg.semanas && cfg.semanas[_segISO(d)];
+  const base = wk != null ? wk : (cfg.disponibilidade || {});
+  const fx = base.faixas && base.faixas[String(d.getDay())];
+  return Array.isArray(fx) && fx.length && (base[String(d.getDay())] || []).length ? fx : null;
+};
+function _gradeFaixa(fx, ocup, dur, int) {
+  const toM = h => { const [a, b] = String(h).split(':').map(Number); return a * 60 + (b || 0); };
+  const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const out = [];
+  for (const [a, b] of fx) {
+    let t = toM(a); const fim = toM(b);
+    for (let i = 0; t <= fim && i < 200; i++) {
+      const bate = (ocup || []).find(iv => t < iv.fim + int && iv.ini < t + dur + int);
+      if (bate) { t = Math.ceil((bate.fim + int) / 5) * 5; continue; }
+      out.push(hm(t)); t += dur + int;
+    }
+  }
+  return [...new Set(out)].sort();
+}
 
 // Histórico do cliente NO APARELHO dele (localStorage por slug). Sem conta, sem servidor.
 const _histKey = slug => `falcon_ag_${slug}`;
@@ -125,6 +149,7 @@ export async function renderAgendaPublica(app, slug) {
     return extra.length ? [...new Set([...times, ...extra])].sort() : times;
   }
   let ocupados = new Map();
+  let _durGrade = 0;   // duração do serviço escolhido (0 = padrão da agenda), pra grade do período
   try { ocupados = await getSlotsOcupados(cfg.slug, iso(hoje), iso(ate)); } catch {}
 
   // monta os dias com TODOS os horários (livres + ocupados, pra mostrar "ocupado")
@@ -138,7 +163,8 @@ export async function renderAgendaPublica(app, slug) {
   dias.length = 0;
   for (let i = 0; i <= JANELA; i++) {
     const d = new Date(hoje); d.setDate(d.getDate() + i);
-    const times = _comEncaixes(_horariosDoDia(cfg, d), iso(d));
+    const fx = _faixasDe(cfg, d);
+    const times = fx ? _gradeFaixa(fx, ocupados.get?.(iso(d)) || [], _durGrade || DUR, INT) : _comEncaixes(_horariosDoDia(cfg, d), iso(d));
     if (!times.length) continue;
     const horarios = times.map(h => {
       const [hh, mm] = h.split(':').map(Number);
@@ -394,7 +420,7 @@ export async function renderAgendaPublica(app, slug) {
   // ── render principal ──
   function desenhar() {
     // (25/11) ocupado = o serviço ESCOLHIDO cabe sem encavalar (limpeza de 75 min às 13:30 não pode com alguém às 14:30)
-    try { _montarDias(); const dur = _durSel(); for (const dd of dias) for (const sl of dd.horarios) sl.ocupado = estaOcupado(ocupados, dd.iso, sl.hora, dur, INT);
+    try { _durGrade = _durSel(); _montarDias(); const dur = _durSel(); for (const dd of dias) for (const sl of dd.horarios) sl.ocupado = estaOcupado(ocupados, dd.iso, sl.hora, dur, INT);
       if (selHora && dias.find(x => x.iso === selDia)?.horarios.find(x => x.hora === selHora)?.ocupado) selHora = null; } catch {}
     if (!dias.length) {
       app.innerHTML = _tela(`

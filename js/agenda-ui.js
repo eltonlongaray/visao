@@ -535,7 +535,10 @@ const _mDe = h => { const [a, b] = String(h).split(':').map(Number); return a * 
 const _hDe = m => `${_pad2(Math.floor(m / 60))}:${_pad2(m % 60)}`;
 const _faixasDoDia = k => (_dispRead()?.faixas?.[String(k)] || []).map(f => f.slice());
 const _dentroDeFaixa = (h, fx) => fx.some(([a, b]) => _mDe(h) >= _mDe(a) && _mDe(h) <= _mDe(b));
-function _inicios(fx) { const out = []; for (const [a, b] of fx) for (let m = _mDe(a); m <= _mDe(b); m += PASSO_FAIXA) out.push(_hDe(m)); return out; }
+// (16/12) os horários do período andam no tempo do atendimento + intervalo (60 + 10 → 15:00, 16:10, 17:20…);
+// na página da cliente a grade se refaz pelo serviço que ela escolher (agenda-publica.js → _gradeFaixa)
+const _passoFaixa = () => Math.max(PASSO_FAIXA, (Number(_cfg?.duracao_min) || 60) + (Number(_cfg?.intervalo_min) || 0));
+function _inicios(fx) { const out = [], p = _passoFaixa(); for (const [a, b] of fx) for (let m = _mDe(a); m <= _mDe(b); m += p) out.push(_hDe(m)); return out; }
 // Regrava o dia: inícios de todos os períodos + os horários avulsos que ficam fora deles
 function _gravarFaixas(disp, dia, fx) {
   const avulsos = (disp[dia] || []).filter(h => !_dentroDeFaixa(h, _faixasDoDia(_diaSel)) && !_dentroDeFaixa(h, fx));
