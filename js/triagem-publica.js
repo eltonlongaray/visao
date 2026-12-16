@@ -27,7 +27,7 @@ let M, SERV = [], CHAVE, st, TESTE = false, PROMO = null;
   const s = document.createElement('script');
   const MOD = new URLSearchParams(location.search).get('modelo');
   const VAR = MOD === 'completa' ? '-completa' : MOD === 'nova' ? '-nova' : '';   // -completa = original guardada · -nova = versão em teste
-  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=54`;
+  s.src = `/triagem-modelos/${SLUG}${VAR}.js?v=55`;
   s.onload = iniciar;
   s.onerror = () => { app.innerHTML = '<p class="lead">Triagem não encontrada.</p>'; };
   document.head.appendChild(s);
@@ -179,12 +179,13 @@ function ofertas() {
   const alvoD = D && focoN ? Object.entries(D.por || {}).find(([k]) => focoN.includes(norm(k)))?.[1] : null;
   if (alvoD) itens = [...itens.filter(x => x.nome === alvoD), ...itens.filter(x => x.nome !== alvoD)];
   // (10/12) DÚVIDA no WhatsApp: quem quer perguntar antes de marcar não fica sem caminho
-  const Q = O.duvida;
-  app.innerHTML = `<section class="tela">
-    ${O.eyebrow ? `<p class="eyebrow">${esc(O.eyebrow)}</p>` : ''}
+  const Q = O.duvida, P = O.premium, esconde = !!(P && !st.contato?.contato);   // (16/12) PREMIUM: preço só depois de nome + WhatsApp
+  app.innerHTML = `<section class="tela${P ? ' premium' : ''}">
+    ${P ? premiumTopo(P) : `${O.eyebrow ? `<p class="eyebrow">${esc(O.eyebrow)}</p>` : ''}
     <h1>${esc(O.titulo)}</h1>
     ${O.lead ? `<p class="lead of-lead">${esc(O.lead)}</p>` : ''}
-    ${O.texto ? `<p class="ajuda-destaque">💳 ${esc(O.texto)}</p>` : ''}
+    ${O.texto ? `<p class="ajuda-destaque">💳 ${esc(O.texto)}</p>` : ''}`}
+    ${P?.servicosTit ? `<h2 class="pm-tit" id="pm-servicos">${esc(P.servicosTit)}</h2>${P.servicosSub || O.texto ? `<p class="pm-sub">${esc(P.servicosSub || '💳 ' + O.texto)}</p>` : ''}` : ''}
     ${O.direto ? Object.entries(O.grupos || { '': '' }).map(([g, gr]) => {
       const gi = itens.filter(x => !g || x.grupo === g); if (!gi.length) return '';
       const tit = typeof gr === 'string' ? gr : gr?.tit, sub = typeof gr === 'string' ? '' : gr?.sub;
@@ -192,14 +193,14 @@ function ofertas() {
         ${x.nome === alvoD ? `<span class="of-selo">${esc(D.selo || 'Comece por aqui')}</span>` : ''}
         <b class="of-nome">${esc(x.rot)}</b><small class="of-sub">${esc(x.sub || '')}</small>
         ${x.desc ? `<p class="of-desc">${esc(x.desc)}</p>` : ''}
-        <div class="of-pe"><span class="pr">${x.s.sessoes > 1 || x.s.pacoteDe ? precoTotal(x.s) : precoCurto(x.s)}</span>
+        <div class="of-pe">${esconde ? `<button class="of-vv" type="button" data-vv="${x.i}">Ver valor</button>` : `<span class="pr">${x.s.sessoes > 1 || x.s.pacoteDe ? precoTotal(x.s) : precoCurto(x.s)}</span>`}
           <button class="btn of-agendar" type="button" data-ag="${x.i}">Agendar →</button></div>
         ${Q?.link ? `<button class="of-wpp" type="button" data-wpp="${x.i}">${esc(Q.link)}</button>` : ''}</div>`).join('')}</div>`; }).join('')
       + (O.comoFunciona ? `<h3 class="of-grupo">Como funciona</h3><ol class="of-passos">${O.comoFunciona.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol>` : '')
       + (Q?.titulo ? `<div class="of-duvida"><b>${esc(Q.titulo)}</b><span>${esc(Q.texto || '')}</span>
           <button class="btn of-wpp-btn" type="button" data-wpp="geral">${esc(Q.botao || 'Falar no WhatsApp')}</button></div>` : '')
       + ((M.depoimentos || []).length ? `<h3 class="of-grupo">${esc(O.depoTitulo || 'Depoimentos')}</h3><div class="of-depos">${M.depoimentos.map(d => depoHtml(d)).join('')}</div>` : '')
-      + `<button class="btn full of-topo" type="button" onclick="document.querySelector('.of-grupo')?.scrollIntoView({behavior:'smooth'})">Escolher meu cuidado ↑</button>`
+      + `<button class="btn full of-topo" type="button" onclick="document.querySelector('${P ? '#pm-servicos' : '.of-grupo'}')?.scrollIntoView({behavior:'smooth'})">Escolher meu cuidado ↑</button>`
     : `<div class="ops escolha-ofertas" role="radiogroup">${itens.map(x => `<button type="button" class="op trat oferta" role="radio" aria-checked="${st.oferta === x.s.id}" data-of="${x.i}">
       <span class="marca-op"></span><span class="trat-tx"><span class="trat-nm"><b>${esc(x.rot)}</b></span>
       <small class="of-sub">${esc(x.sub || '')}</small>${x.desc ? `<small class="of-desc">${esc(x.desc)}</small>` : ''}<small class="pr">${x.s.sessoes > 1 || x.s.pacoteDe ? precoTotal(x.s) : precoCurto(x.s)}</small></span></button>`).join('')}</div>
@@ -215,12 +216,26 @@ function ofertas() {
     app.querySelectorAll(alvoD ? '.of-destaque .of-agendar' : '.of-agendar').forEach(b => io.observe(b));
   }
   // landing direta: "Agendar" vai pra agenda com o serviço (nome e WhatsApp a agenda pede)
-  app.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => {
-    const x = itens.find(y => y.i === Number(b.dataset.ag)); st.oferta = x.s.id; st.ofertaNome = x.rot + (x.sub ? ` (${x.sub})` : ''); salvar();
+  const agendar = (x, b) => {
+    st.oferta = x.s.id; st.ofertaNome = x.rot + (x.sub ? ` (${x.sub})` : ''); salvar();
     passo('Escolheu na página: ' + st.ofertaNome, false); funil(5, 'Escolheu: ' + st.ofertaNome.slice(0, 60));
-    b.disabled = true; b.textContent = 'Abrindo…';
+    if (b) { b.disabled = true; b.textContent = 'Abrindo…'; }
     irParaAgenda({ servico: x.s.nome, porque: '' }, [x.s]);
+  };
+  app.querySelectorAll('[data-ag]').forEach(b => b.onclick = () => {
+    const x = itens.find(y => y.i === Number(b.dataset.ag));
+    if (P && !st.contato?.contato) return popupContato(P, x, 'ag', () => agendar(x, null));
+    agendar(x, b);
   });
+  app.querySelectorAll('[data-vv]').forEach(b => b.onclick = () => {
+    const x = itens.find(y => y.i === Number(b.dataset.vv));
+    popupContato(P, x, 'vv', () => {
+      ofertas();   // redesenha com os preços à mostra
+      const card = app.querySelector(`[data-ag="${x.i}"]`)?.closest('.of-card');
+      if (card) { card.scrollIntoView({ block: 'center' }); card.classList.add('pm-acende'); }
+    });
+  });
+  if (P) ligarPremium();
   app.querySelectorAll('[data-wpp]').forEach(b => b.onclick = () => {
     const x = b.dataset.wpp === 'geral' ? null : itens.find(y => y.i === Number(b.dataset.wpp));
     const nomeX = x ? x.rot + (x.sub ? ` (${x.sub})` : '') : '';
@@ -249,6 +264,77 @@ function ofertas() {
   };
   progresso();
 }
+// === BLOCO 4B: PÁGINA PREMIUM (16/12, Élton) ===
+// Vídeo dela no topo, quem é, como é o atendimento (trechos sem som), resultados (vídeo) e os serviços
+// com "Agendar" e "Ver valor": os dois pedem nome + WhatsApp num pop-up (vira lead no Falcon e conversão no Google).
+function premiumTopo(P) {
+  const clipes = (P.clipes || []).map(c => `<video class="pm-clipe" src="${esc(c.src)}" poster="${esc(c.capa || '')}" muted loop playsinline preload="none" aria-label="${esc(c.alt || 'Atendimento')}"></video>`).join('');
+  return `${P.eyebrow ? `<p class="eyebrow">${esc(P.eyebrow)}</p>` : ''}
+    <h1 class="pm-h1">${esc(P.titulo)}</h1>
+    ${P.lead ? `<p class="lead pm-lead">${esc(P.lead)}</p>` : ''}
+    ${P.video ? `<div class="pm-video"><video src="${esc(P.video)}" poster="${esc(P.capa || '')}" controls playsinline preload="metadata"></video></div>` : ''}
+    <button class="btn full pm-cta" type="button" onclick="document.querySelector('#pm-servicos')?.scrollIntoView({behavior:'smooth'})">${esc(P.cta || 'Ver os cuidados ↓')}</button>
+    ${P.sobre ? `<div class="pm-sobre">${P.retrato ? `<img src="${esc(P.retrato)}" alt="${esc(P.sobre.nome || '')}" loading="lazy">` : ''}
+      <div><b>${esc(P.sobre.nome || '')}</b><small>${esc(P.sobre.cargo || '')}</small>${(P.sobre.itens || []).map(t => `<span>✓ ${esc(t)}</span>`).join('')}</div></div>` : ''}
+    ${clipes ? `<h2 class="pm-tit">${esc(P.atendTit || 'Como é o atendimento')}</h2>${P.atendSub ? `<p class="pm-sub">${esc(P.atendSub)}</p>` : ''}<div class="pm-clipes">${clipes}</div>` : ''}
+    ${(P.espaco || []).length ? `<h2 class="pm-tit">${esc(P.espacoTit || 'O espaço')}</h2><div class="pm-fotos">${P.espaco.map(f => `<img src="${esc(f)}" alt="Espaço" loading="lazy">`).join('')}</div>` : ''}
+    ${P.resultados ? `<h2 class="pm-tit">${esc(P.resultados.tit || 'Resultados')}</h2>${P.resultados.sub ? `<p class="pm-sub">${esc(P.resultados.sub)}</p>` : ''}
+      <div class="pm-video pm-res"><video src="${esc(P.resultados.video)}" poster="${esc(P.resultados.capa || '')}" muted playsinline preload="none" controls></video></div>` : ''}`;
+}
+function ligarPremium() {
+  // trechos do atendimento: tocam sozinhos (sem som) só quando aparecem na tela
+  const vs = app.querySelectorAll('.pm-clipe, .pm-res video');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(es => es.forEach(e => { const v = e.target;
+      if (e.isIntersecting) { v.play?.().catch(() => {}); } else v.pause?.(); }), { threshold: .5 });
+    vs.forEach(v => io.observe(v));
+  }
+  const ap = app.querySelector('.pm-video:not(.pm-res) video');
+  if (ap) ap.addEventListener('play', () => funil(8, 'Deu play no vídeo da apresentação'), { once: true });
+}
+function popupContato(P, x, acao, depois) {
+  const T = P.popup || {}, c = st.contato || {};
+  const ov = document.createElement('div'); ov.className = 'pm-pop';
+  ov.innerHTML = `<div class="pm-pop-caixa" role="dialog" aria-modal="true">
+    <button class="pm-pop-x" type="button" aria-label="Fechar">✕</button>
+    <h3>${esc(T.titulo || 'Antes, me conta quem é tu 💜')}</h3>
+    <p>${esc(acao === 'vv' ? (T.textoValor || T.texto || '') : (T.textoAgendar || T.texto || ''))}</p>
+    ${x ? `<p class="pm-pop-serv">✨ ${esc(x.rot + (x.sub ? ` (${x.sub})` : ''))}</p>` : ''}
+    <label class="campo">Teu nome<input id="pp-nome" autocomplete="name" placeholder="Como tu gosta de ser chamada" value="${esc(c.nome || '')}"></label>
+    <label class="campo">Teu WhatsApp<input id="pp-zap" inputmode="tel" autocomplete="tel" placeholder="(51) 9 9999-9999" value="${esc(c.contato || '')}"></label>
+    <p class="erro" id="pp-erro"></p>
+    <button class="btn full" id="pp-ok" type="button">${esc(acao === 'vv' ? (T.botaoValor || 'Ver o valor →') : (T.botaoAgendar || 'Escolher meu horário →'))}</button>
+    ${T.rodape ? `<small class="pm-pop-pe">${esc(T.rodape)}</small>` : ''}</div>`;
+  document.body.appendChild(ov); document.body.style.overflow = 'hidden';
+  const fechar = () => { ov.remove(); document.body.style.overflow = ''; };
+  ov.querySelector('.pm-pop-x').onclick = fechar;
+  ov.addEventListener('click', e => { if (e.target === ov) fechar(); });
+  funil(acao === 'vv' ? 9 : 10, acao === 'vv' ? 'Tocou em Ver valor' : 'Tocou em Agendar');
+  const zap = ov.querySelector('#pp-zap'); zap.oninput = e => { e.target.value = mascara(e.target.value); };
+  setTimeout(() => ov.querySelector('#pp-nome').focus(), 60);
+  ov.querySelector('#pp-ok').onclick = async () => {
+    const nome = ov.querySelector('#pp-nome').value.trim(), z = zap.value.trim(), erro = ov.querySelector('#pp-erro');
+    if (nome.length < 2) { erro.textContent = 'Escreve teu nome.'; return; }
+    if (z.replace(/\D/g, '').length < 10) { erro.textContent = 'Escreve teu WhatsApp com DDD.'; return; }
+    const b = ov.querySelector('#pp-ok'); b.disabled = true; b.textContent = 'Só um instante…';
+    st.contato = { nome, contato: z };
+    if (x) { st.interesses = [...new Set([...(st.interesses || []), x.rot + (x.sub ? ` (${x.sub})` : '')])]; }
+    salvar();
+    passo(acao === 'vv' ? 'Pediu o valor: ' + (x?.rot || '') : 'Quer agendar: ' + (x?.rot || ''), false);
+    if (!TESTE) {
+      try {
+        const { data, error } = await supabase.rpc('triagem_enviar', { p_slug: SLUG, p_nome: nome, p_contato: z, p_respostas: pacote() });
+        if (!error && data?.codigo) st.codigo = data.codigo;
+      } catch (e) {}
+      if (st.codigo && st.convEnviada !== st.codigo) {
+        try { if (window.gtag && M.conversao) { window.gtag('event', 'conversion', { send_to: M.conversao }); st.convEnviada = st.codigo; } } catch (e) {}
+      }
+    }
+    salvar(); passo('Mandou nome e WhatsApp'); funil(51, 'Mandou nome e WhatsApp');
+    fechar(); depois();
+  };
+}
+
 // (04/12) ATÉ ONDE LEU E QUANTO TEMPO FICOU (página única). Vai pro funil: 31–39 = partes vistas, 41–44 = tempo.
 // Tempo só conta com a aba na frente. 1x por visita (funil() já não repete).
 let _leituraLigada = false;

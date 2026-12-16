@@ -1,5 +1,6 @@
-// (28/11) VERSÃO EM TESTE da triagem da Alê (vitrine de ofertas + perguntas enxutas): /triagem/V83?modelo=nova&teste=1
-// Quando aprovar: copiar este conteúdo pro V83.js (e o original segue guardado no V83-completa.js).
+// (16/12) VERSÃO EM TESTE: página PREMIUM da Alê — /triagem/V83?modelo=nova&teste=1
+// Quando aprovar: copiar pro V83.js.
+// (28/11) NO AR: página de vendas (Sessão única x Tratamentos → agenda). Triagem completa guardada: ?modelo=completa
 // ═══════════════════════════════════════════════════════════════
 // MODELO DE TRIAGEM — Alê (Espaço Viver) · agenda V83
 // Abre em /triagem/V83. Pra outra profissional: copie este arquivo como
@@ -20,7 +21,7 @@ window.TRIAGEM = {
   // Preço de Black: o da agenda vale até o prazo; depois sobe pro "depois"
   precos: {
     prazo: "31/12", ate: "2026-12-31",
-    nome: "Black December",
+    nome: "Black December",   // (02/12) promoção do mês: mesmos preços da Black, vale pra quem agenda até 31/12
     semDepois: true,   // (25/11) só "Preço da Black: R$ X" — o preço de depois confundia ("só posso agendar até 30/11?")
     // preço de Black (até o prazo) — se não tiver aqui, vale o preço da agenda
     black: { "Esculpe Detox": 597, "Deusa Grega": 197 },
@@ -78,14 +79,18 @@ window.TRIAGEM = {
   // "Me ajuda a escolher" leva pra triagem ENXUTA (perguntasRapidas). A completa: ?modelo=completa
   ofertas: {
     eyebrow: "Black December · até 31/12",
-    depoisDaPromo: { eyebrow: "", texto: "Tu só paga depois do atendimento." },
-    titulo: "Celulite, estrias e medidas 💜",
+    titulo: "Drenagem, celulite e medidas 💜",   // (06/12) drenagem é a busca que mais traz clique no Google
     texto: "Preço de Black December pra quem agenda até 31/12. Tu só paga depois do atendimento.",
+    depoisDaPromo: { eyebrow: "", texto: "Tu só paga depois do atendimento." },   // (06/12) de 01/01 em diante some o Black December
     itens: [
+      { grupo: "sessao", nome: "Drenagem linfática", rot: "Drenagem linfática", sub: "45 min",
+        desc: "Massagem leve, com movimentos suaves, pra aliviar o inchaço e a retenção de líquido. Boa pra quem sente as pernas pesadas ou o corpo inchado." },
       { grupo: "sessao", nome: "Sessão para celulite", rot: "Sessão para celulite", sub: "45 min",
         desc: "45 min focados na celulite, com blends de óleos essenciais e cremes naturais. Bom pra começar e sentir o resultado." },
       { grupo: "sessao", nome: "Deusa Grega", rot: "Deusa Grega", sub: "1h15 · celulite e estrias",
         desc: "Massagem com óleos e cremes naturais pra celulite e estrias: modela, reduz medida e deixa a pele lisinha." },
+      { grupo: "tratamento", nome: "Pacote Drenagem linfática", rot: "Drenagem linfática", sub: "5 sessões",
+        desc: "5 sessões de 45 min pra cuidar do inchaço e da retenção com continuidade, em vez de uma vez só." },
       { grupo: "tratamento", nome: "Esculpe Detox", rot: "Esculpe Detox", sub: "5 sessões (avaliação + 4)",
         desc: "5 sessões de 45 min, com avaliação inicial (já com massagem), acompanhamento e avaliação final: desincha, elimina toxinas e modela. Ótimo quando a celulite vem junto com inchaço e gordura localizada." },
       { grupo: "tratamento", nome: "Pacote Deusa Grega", rot: "Deusa Grega", sub: "5 sessões",
@@ -95,15 +100,56 @@ window.TRIAGEM = {
     ],
     // (28/11) landing direta: toca em "Agendar" e vai pra agenda; a triagem completa vem DEPOIS de agendar
     direto: true,
+    // (16/12) PÁGINA PREMIUM: vídeo dela, quem é, atendimento, resultados; preço só depois de nome + WhatsApp (pop-up)
+    premium: {
+      eyebrow: "Espaço Viver · Porto Alegre",
+      titulo: "Celulite, inchaço e medidas: um cuidado de verdade 💜",
+      lead: "Massagens com óleos essenciais e cremes naturais, feitas por uma terapeuta habilitada no Método Esculpe Detox.",
+      video: "/midia/V83/apresentacao.mp4", capa: "/midia/V83/apresentacao-capa.jpg",
+      cta: "Ver os cuidados ↓",
+      retrato: "/midia/V83/retrato.jpg",
+      sobre: { nome: "Alexandra (Alê)", cargo: "Terapeuta e especialista em estética natural",
+        itens: ["Habilitada no Método Esculpe Detox", "Blends de óleos naturais próprios", "Atendimento individual, com avaliação e acompanhamento"] },
+      atendTit: "Como é o atendimento",
+      atendSub: "Movimentos firmes e cuidadosos, com cremes e óleos naturais.",
+      clipes: [
+        { src: "/midia/V83/atend-1.mp4", capa: "/midia/V83/atend-1-capa.jpg", alt: "Massagem modeladora no abdômen" },
+        { src: "/midia/V83/atend-2.mp4", capa: "/midia/V83/atend-2-capa.jpg", alt: "Modelagem" },
+        { src: "/midia/V83/atend-3.mp4", capa: "/midia/V83/atend-3-capa.jpg", alt: "Drenagem" },
+      ],
+      espaco: [],   // fotos do espaço: chegam amanhã
+      resultados: { tit: "Resultados", sub: "Clientes reais, com acompanhamento.", video: "/midia/V83/resultados.mp4", capa: "/midia/V83/resultados-capa.jpg" },
+      servicosTit: "Qual desses cuidados te interessa?",
+      popup: {
+        titulo: "Antes, me conta quem é tu 💜",
+        textoValor: "Te mostro o valor agora e guardo teu contato pra te ajudar a escolher, se precisar.",
+        textoAgendar: "Pra eu te reconhecer quando tu chegar.",
+        botaoValor: "Ver o valor →", botaoAgendar: "Escolher meu horário →",
+        rodape: "Teu número fica só comigo.",
+      },
+    },
     grupos: { sessao: { tit: "Sessão única", sub: "Pra começar e sentir o resultado" },
               tratamento: { tit: "Tratamentos de 5 sessões", sub: "Veja resultado já na primeira sessão" } },
     lead: "Massagens com óleos essenciais e cremes naturais, no Espaço Viver, em Porto Alegre.",
     comoFunciona: [
       ["Escolhe teu cuidado", "Sessão única ou tratamento, e o dia e horário que ficam melhor pra ti."],
+      ["Confirma no meu WhatsApp", "Ao agendar, tu vai direto pro meu WhatsApp pra confirmar o horário e tirar qualquer dúvida."],
       ["Vem pro Espaço Viver", "R. Ramiro Barcelos, 1982, sala 202, em Porto Alegre."],
       ["Paga só depois", "Tu paga no dia, depois do atendimento. Nada agora."],
     ],
     depoTitulo: "O que minhas clientes dizem 💜",
+    // (10/12) quem quer perguntar antes de marcar (ex.: nunca fez massagem) — textos aprovados pelo Elton
+    duvida: {
+      // (10/12) sem link em cada card — o Elton preferiu só o botão do bloco "Nunca fez massagem?"
+      msg: "Oi, Alê! Tenho interesse em {item} e queria tirar uma dúvida antes de agendar.",
+      titulo: "Nunca fez massagem ou ficou com dúvida?",
+      texto: "Me chama no WhatsApp antes de agendar. Eu te explico como é a sessão e te ajudo a escolher.",
+      botao: "💬 Falar com a Alê no WhatsApp",
+      msgGeral: "Oi, Alê! Vi tua página e queria tirar uma dúvida antes de agendar.",
+    },
+    // (10/12) destaque pela busca (?utm_term={keyword} no anúncio): pedaço da busca → card que sobe com o selo
+    destaque: { selo: "✨ Comece por aqui",
+      por: { drenag: "Drenagem linfática", celulit: "Sessão para celulite", modelad: "Deusa Grega", estria: "Deusa Grega", inchac: "Drenagem linfática", detox: "Esculpe Detox" } },
   },
   triagemDepois: "/triagem/V83?modelo=completa&depois=1",
   perguntasRapidas: ["incomodo", "regiao", "dor_onde", "dor_tipo", "objetivo", "saude"],
@@ -189,7 +235,7 @@ window.TRIAGEM = {
       q: "E a tua pele, tem algo que te incomoda?", ajuda: "Assim eu já cuido disso também. Pode marcar mais de uma.",
       exclusivas: ["Nada disso"],
       ops: [
-        { v: "Manchas ou melasma", icone: "🌗", ocultarSe: ["Manchas"] }, { v: "Acne e espinhas", icone: "🌸", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] }, { v: "Cravos e poros abertos", icone: "🔍", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] },
+        { v: "Manchas ou melasma", icone: "🌗", ocultarSe: ["Manchas"] }, { v: "Espinhas", icone: "🌸", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] }, { v: "Cravos e poros abertos", icone: "🔍", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] },
         { v: "Oleosidade", icone: "💧", ocultarSe: ["Acne, cravos, pele oleosa e/ou porosa"] }, { v: "Ressecamento", icone: "🏜️" }, { v: "Olheiras", icone: "👁️" },
         { v: "Flacidez no rosto", icone: "✨" }, { v: "Queda de cabelo", icone: "💇", ocultarSe: ["Queda de cabelo"] }, { v: "Nada disso" }
       ] },
@@ -210,7 +256,7 @@ window.TRIAGEM = {
       exclusivas: ["Não tenho interesse no momento"],
       // O que combina com o que ela marcou no começo sobe pro topo com selo
       combina: {
-        "Espinhas, cravos e pele oleosa": ["Acne, cravos, pele oleosa e/ou porosa", "Acne e espinhas", "Cravos e poros abertos", "Oleosidade"],
+        "Espinhas, cravos e pele oleosa": ["Acne, cravos, pele oleosa e/ou porosa", "Espinhas", "Cravos e poros abertos", "Oleosidade"],
         "Manchas na axila e virilha": ["Manchas"],
         "Olheiras e bolsas nos olhos": ["Olheiras"],
         "Pele seca": ["Ressecamento"],
@@ -306,7 +352,7 @@ window.TRIAGEM = {
     const principal = inc[0];
     const pele = r.pele || [];
     const acne = principal !== "Acne, cravos, pele oleosa e/ou porosa" &&
-      (inc.includes("Acne, cravos, pele oleosa e/ou porosa") || pele.includes("Acne e espinhas") || pele.includes("Cravos e poros abertos"));
+      (inc.includes("Acne, cravos, pele oleosa e/ou porosa") || pele.includes("Espinhas") || pele.includes("Cravos e poros abertos"));
     // Extra que a cliente pode somar (ex.: espinhas → tratamento de acne)
     const extras = acne ? [{ servico: "Limpeza de pele", titulo: "Tratamento de acne", porque: "Tu contou que tem espinhas: dá pra cuidar disso também." }] : [];
     // O que ela marcou em "casa" também vira sugestão de serviço pra somar no atendimento
@@ -369,7 +415,7 @@ window.TRIAGEM = {
   // === BLOCO 5: BLEND PERSONALIZADO (junta tudo que a pessoa marcou num blend só dela) ===
   blendPersonalizadoDesligado(r) {
     const focos = {
-      "Manchas ou melasma": ["rosto", "clareamento das manchas"], "Acne e espinhas": ["rosto", "controle da acne"],
+      "Manchas ou melasma": ["rosto", "clareamento das manchas"], "Espinhas": ["rosto", "controle da acne"],
       "Cravos e poros abertos": ["rosto", "limpeza dos poros"], "Oleosidade": ["rosto", "controle da oleosidade"],
       "Ressecamento": ["rosto", "hidratação profunda"], "Olheiras": ["rosto", "suavizar as olheiras"],
       "Flacidez no rosto": ["rosto", "firmeza da pele"], "Queda de cabelo": ["cabelo", "fortalecer os fios"],

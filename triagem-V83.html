@@ -157,11 +157,41 @@ body.landing .wrap,body.landing .topo{max-width:64rem}
 .tot{margin-top:.6rem;padding-top:.6rem;border-top:1.5px solid var(--linha);font-size:.95rem}
 .int .op{padding:.7rem .9rem;font-size:.95rem}
 .int .op .marca-op{margin-left:0;margin-right:.2rem;order:-1;border-radius:6px}
+
+/* (16/12) PÁGINA PREMIUM */
+.premium .pm-h1{font-size:1.75rem;line-height:1.2;margin:.2rem 0 .5rem}
+.pm-lead{margin-bottom:1rem}
+.pm-video{border-radius:16px;overflow:hidden;background:#000;margin:0 auto 1rem;max-width:420px;box-shadow:0 8px 24px #4e3b5a22}
+.pm-video video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;background:#000}
+.pm-cta{margin:.2rem 0 1.6rem}
+.pm-sobre{display:flex;gap:1rem;align-items:center;background:#fff;border-left:4px solid var(--cor);border-radius:14px;padding:1rem;margin:0 0 1.8rem}
+.pm-sobre img{width:96px;height:108px;object-fit:cover;border-radius:12px;flex:none}
+.pm-sobre div{display:flex;flex-direction:column;gap:.2rem}
+.pm-sobre b{font-size:1.1rem;color:var(--tinta)}
+.pm-sobre small{color:var(--cinza,#6b5f70);margin-bottom:.3rem}
+.pm-sobre span{font-size:.92rem;color:var(--tinta)}
+.pm-tit{font-size:1.3rem;margin:1.6rem 0 .3rem;color:var(--tinta)}
+.pm-sub{margin:0 0 .9rem;color:var(--cinza,#6b5f70);font-size:.98rem}
+.pm-clipes{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.pm-clipe{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:12px;background:#e9e2ef}
+.pm-fotos{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem}
+.pm-fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.pm-res{max-width:300px}
+.of-vv{background:#fff;color:var(--cor);border:2px solid var(--cor);border-radius:999px;padding:.55rem 1rem;font:inherit;font-weight:700;cursor:pointer}
+.pm-acende{outline:3px solid var(--cor);outline-offset:2px}
+.pm-pop{position:fixed;inset:0;z-index:50;background:#2b203566;display:flex;align-items:flex-end;justify-content:center}
+.pm-pop-caixa{position:relative;background:#fff;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:1.4rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:.5rem}
+@media(min-width:600px){.pm-pop{align-items:center}.pm-pop-caixa{border-radius:20px}}
+.pm-pop-caixa h3{margin:0;font-size:1.25rem;color:var(--tinta)}
+.pm-pop-caixa p{margin:0;color:var(--cinza,#6b5f70)}
+.pm-pop-serv{font-weight:700;color:var(--cor)!important}
+.pm-pop-x{position:absolute;top:.6rem;right:.6rem;border:none;background:none;font-size:1.3rem;cursor:pointer;color:var(--tinta);padding:.4rem}
+.pm-pop-pe{text-align:center;color:var(--cinza,#6b5f70)}
 </style>
 </head>
 <body>
 <header class="topo"><div class="marca" id="marca"></div><div class="barra"><i id="barra"></i></div></header>
 <main class="wrap" id="app" aria-live="polite"><p class="lead">Carregando…</p></main>
-<script type="module" src="js/triagem-publica.js?v=70"></script>
+<script type="module" src="js/triagem-publica.js?v=71"></script>
 </body>
 </html>
