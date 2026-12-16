@@ -153,18 +153,15 @@ body.pm-landing .wrap{max-width:none;padding:0}
 .pm .of-card{transition:transform .5s var(--curva),box-shadow .5s var(--curva)}
 @media (hover:hover){.pm .of-card:hover{transform:translateY(-4px);box-shadow:var(--sombra-2)}}
 /* botões: sombra embaixo; ao tocar, afunda e a sombra encolhe */
-.pm-btn,.pm .of-agendar,.pm .of-vv{box-shadow:-3px 4px 0 rgba(20,83,45,.45),-6px 8px 12px -3px rgba(20,83,45,.40);transition:transform .3s var(--curva),box-shadow .3s var(--curva),background-color .3s var(--curva)}
-.pm-btn:active,.pm .of-agendar:active,.pm .of-vv:active{transform:translate(-2px,3px) scale(.98);box-shadow:-1px 1px 0 rgba(20,83,45,.45)}
+.pm-btn,.pm .of-agendar,.pm .of-vv{box-shadow:-3px 4px 3px rgba(20,83,45,.38),-6px 8px 12px -3px rgba(20,83,45,.36);transition:transform .3s var(--curva),box-shadow .3s var(--curva),background-color .3s var(--curva)}
+.pm-btn:active,.pm .of-agendar:active,.pm .of-vv:active{transform:translate(-2px,3px) scale(.98);box-shadow:-1px 1px 2px rgba(20,83,45,.38)}
 .pm-btn-2{box-shadow:var(--sombra-1)}
 .pm-final .pm-btn-2{box-shadow:none}
 /* levitação lenta: vídeo do topo e o botão do final (usa translate, não briga com a animação de entrada) */
 .pm-hero-vid{box-shadow:var(--sombra-2)}
-.pm-final .pm-final-bts>.pm-btn:first-child{box-shadow:-4px 5px 0 rgba(0,0,0,.35),-8px 10px 14px -4px rgba(0,0,0,.45);animation:pm-flutua-bt 5s var(--curva) infinite alternate}
+.pm-final .pm-final-bts>.pm-btn:first-child{box-shadow:-4px 5px 3px rgba(0,0,0,.3),-8px 10px 14px -4px rgba(0,0,0,.42);animation:pm-flutua-bt 5s var(--curva) infinite alternate}
 @keyframes pm-flutua-bt{from{translate:0 0}to{translate:0 -4px}}
 @media (prefers-reduced-motion:reduce){.pm-final .pm-final-bts>.pm-btn:first-child{animation:none}}
-/* títulos grandes com sombra (16/12) */
-.pm-h1,.pm-h2{text-shadow:-2px 2px 0 rgba(78,59,90,.16),-4px 5px 6px rgba(78,59,90,.22)}
-.pm-final .pm-h2{text-shadow:-2px 2px 0 rgba(0,0,0,.35),-4px 5px 6px rgba(0,0,0,.4)}
 .pm .of-card,.pm-faq details,.pm-depos .depo-print,.pm-depos .depo{border-color:#D6CADF}
 /* barra fixa do topo (Espaço Viver) com a mesma sombra da luz de cima à direita */
 .pm-nav{border-color:#D6CADF;box-shadow:var(--sombra-1)}
