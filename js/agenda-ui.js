@@ -526,6 +526,25 @@ function _dispWrite() {
 }
 const _temExcecao = () => _semanaOffset > 0 && _cfg.semanas?.[_segundaISO(_semanaOffset)] != null;
 const _horasDoDia = k => (_dispRead()?.[String(k)] || []).slice().sort();
+// (16/12, Élton) PERÍODO DE ATENDIMENTO: "das 15:00 às 20:00" em vez de horário por horário.
+// Fica em disp.faixas = { dow: [["15:00","20:00"]] } e vira a lista de inícios a cada 30 min
+// (15:00, 15:30 … 20:00) em disp[dow] — a agenda pública e o servidor seguem lendo a lista de sempre,
+// e o que já foi agendado (com a duração do serviço) e os compromissos dela bloqueiam sozinhos.
+const PASSO_FAIXA = 30;
+const _mDe = h => { const [a, b] = String(h).split(':').map(Number); return a * 60 + (b || 0); };
+const _hDe = m => `${_pad2(Math.floor(m / 60))}:${_pad2(m % 60)}`;
+const _faixasDoDia = k => (_dispRead()?.faixas?.[String(k)] || []).map(f => f.slice());
+const _dentroDeFaixa = (h, fx) => fx.some(([a, b]) => _mDe(h) >= _mDe(a) && _mDe(h) <= _mDe(b));
+function _inicios(fx) { const out = []; for (const [a, b] of fx) for (let m = _mDe(a); m <= _mDe(b); m += PASSO_FAIXA) out.push(_hDe(m)); return out; }
+// Regrava o dia: inícios de todos os períodos + os horários avulsos que ficam fora deles
+function _gravarFaixas(disp, dia, fx) {
+  const avulsos = (disp[dia] || []).filter(h => !_dentroDeFaixa(h, _faixasDoDia(_diaSel)) && !_dentroDeFaixa(h, fx));
+  if (fx.length) { (disp.faixas ||= {})[dia] = fx; } else if (disp.faixas) { delete disp.faixas[dia]; if (!Object.keys(disp.faixas).length) delete disp.faixas; }
+  const tudo = [...new Set([..._inicios(fx), ...avulsos])].sort();
+  if (tudo.length) disp[dia] = tudo; else delete disp[dia];
+}
+// copia/limpa o período junto quando liga/desliga um dia
+const _tiraFaixa = (base, k) => { if (base.faixas) { delete base.faixas[k]; if (!Object.keys(base.faixas).length) delete base.faixas; } };
 // Rótulo da semana: "Toda semana (padrão)" no offset 0, senão "01–07 set".
 const _MESES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 function _labelSemana() {
@@ -825,7 +844,7 @@ let _segsexRef = null;
 // Horários "de referência" pra ligar um dia novo (primeiro dia do padrão que tem horário).
 function _refTimes() {
   const base = _cfg.disponibilidade || {};
-  for (const d of DOWS) { const arr = base[String(d.k)]; if (arr && arr.length) return arr.slice(); }
+  for (const d of DOWS) { const arr = base[String(d.k)]; if (Array.isArray(arr) && arr.length) return arr.slice(); }
   return null;
 }
 
@@ -885,11 +904,13 @@ function wireFixos(corpo) {
   corpo.querySelectorAll('.ag-diasem').forEach(b => b.addEventListener('click', () => {
     const k = String(b.dataset.diasem);
     const base = (_cfg.disponibilidade ||= {});
-    if ((base[k] || []).length > 0) { delete base[k]; }        // desliga
+    if ((base[k] || []).length > 0) { delete base[k]; _tiraFaixa(base, k); }        // desliga
     else {
       const ref = _refTimes();
       if (!ref) { showToast('Adicione horários em um dia primeiro', 'info'); return; }
       base[k] = ref.slice();                                    // liga com os horários de referência
+      const refK = DOWS.find(d => (base[String(d.k)] || []).length && String(d.k) !== k)?.k;
+      if (refK != null && base.faixas?.[String(refK)]) (base.faixas ||= {})[k] = base.faixas[String(refK)].map(f => f.slice());
     }
     pintarDiasSemana(); pintarTabs(); pintarDiaEditor();
   }));
@@ -1158,7 +1179,9 @@ function pintarTabs() {
 function pintarDiaEditor() {
   const box = document.querySelector('#ag-dia-editor');
   if (!box) return;
-  const times = _horasDoDia(_diaSel);
+  const fx = _faixasDoDia(_diaSel);
+  const todos = _horasDoDia(_diaSel);
+  const times = todos.filter(h => !_dentroDeFaixa(h, fx));   // avulsos (fora dos períodos)
   const g = { manha: [], tarde: [], noite: [] };
   times.forEach(h => g[_turno(h)].push(h));
   // Numa semana específica (offset>0) sabemos a data real → marca o que já está ocupado.
@@ -1175,14 +1198,21 @@ function pintarDiaEditor() {
   const nome = _semanaOffset === 0 ? diaFull : `${diaFull} ${_pad2(_dataDoDia(_diaSel).getDate())}/${_pad2(_dataDoDia(_diaSel).getMonth() + 1)}`;
   box.innerHTML = `
     <div class="ag-dia-nome">${nome}</div>
+    <div class="ag-turno">
+      <div class="ag-turno-lbl">🕒 Período de atendimento</div>
+      ${fx.length ? `<div class="ag-chips">${fx.map(([a, b], i) => `<span class="ag-chip ag-faixa">${a} às ${b}<button data-rmfx="${i}" type="button" aria-label="remover período">✕</button></span>`).join('')}</div>
+        <p class="ag-faixa-dica">A cliente vê horários de ${PASSO_FAIXA} em ${PASSO_FAIXA} min dentro do período. O que já foi agendado (com a duração do serviço) e os teus compromissos ficam bloqueados sozinhos.</p>` : ''}
+      <button class="btn-secondary ag-add-faixa" id="ag-add-faixa" type="button">+ ${fx.length ? 'Outro período' : 'Atendo das … às …'}</button>
+      ${fx.length ? '<button class="ag-linkbtn" id="ag-faixa-todos" type="button">📋 Usar este período em todos os dias que eu atendo</button>' : ''}
+    </div>
     ${times.length
-      ? bloco('Manhã', '🌅', g.manha) + bloco('Tarde', '☀️', g.tarde) + bloco('Noite', '🌙', g.noite)
-      : '<div class="ag-vazio-dia">Nenhum horário neste dia ainda.</div>'}
+      ? `${fx.length ? '<div class="ag-turno-lbl" style="margin-top:12px">Horários avulsos</div>' : ''}` + bloco('Manhã', '🌅', g.manha) + bloco('Tarde', '☀️', g.tarde) + bloco('Noite', '🌙', g.noite)
+      : (fx.length ? '' : '<div class="ag-vazio-dia">Nenhum horário neste dia ainda.</div>')}
     <div class="ag-add">
-      <button class="btn-secondary" id="ag-add-btn" type="button">+ Adicionar horário</button>
+      <button class="btn-secondary" id="ag-add-btn" type="button">+ Adicionar horário${fx.length ? ' avulso' : ''}</button>
     </div>
     <div class="ag-dia-acoes">
-      ${times.length ? '<button class="ag-linkbtn danger" id="ag-limpar" type="button">Limpar dia</button>' : ''}
+      ${todos.length ? '<button class="ag-linkbtn danger" id="ag-limpar" type="button">Limpar dia</button>' : ''}
       ${_semanaOffset > 0 ? '<button class="ag-linkbtn" id="ag-copiar-sem" type="button">📋 Copiar da semana anterior</button>' : ''}
       ${_temExcecao() ? '<button class="ag-linkbtn" id="ag-voltar-padrao" type="button">↩️ Voltar ao padrão nesta semana</button>' : ''}
     </div>`;
@@ -1190,6 +1220,33 @@ function pintarDiaEditor() {
 }
 
 function wireEditor(box) {
+  box.querySelector('#ag-add-faixa').onclick = async () => {
+    const nome = DOWS.find(d => d.k === _diaSel)?.full || '';
+    const a = await openTimePicker('09:00', { title: `${nome}: começo a atender às` });
+    if (!a) return;
+    const b = await openTimePicker(_hDe(Math.min(_mDe(a) + 5 * 60, 23 * 60)), { title: `${nome}: último horário às` });
+    if (!b) return;
+    if (_mDe(b) <= _mDe(a)) { showToast('O último horário tem que ser depois do primeiro', 'info'); return; }
+    const fx = [..._faixasDoDia(_diaSel), [a, b]].sort((x, y) => _mDe(x[0]) - _mDe(y[0]));
+    // junta períodos que se encostam
+    const junto = []; for (const f of fx) { const u = junto[junto.length - 1]; if (u && _mDe(f[0]) <= _mDe(u[1]) + PASSO_FAIXA) { if (_mDe(f[1]) > _mDe(u[1])) u[1] = f[1]; } else junto.push(f.slice()); }
+    _gravarFaixas(_dispWrite(), String(_diaSel), junto);
+    pintarTabs(); pintarDiaEditor(); pintarDiasSemana();
+  };
+  const todos = box.querySelector('#ag-faixa-todos');
+  if (todos) todos.onclick = () => {
+    const fx = _faixasDoDia(_diaSel), disp = _dispWrite(), sel = _diaSel;
+    const dias = DOWS.map(d => String(d.k)).filter(k => (disp[k] || []).length);
+    for (const k of dias) { _diaSel = Number(k); _gravarFaixas(disp, k, fx.map(f => f.slice())); }
+    _diaSel = sel;
+    pintarTabs(); pintarDiaEditor(); pintarDiasSemana();
+    showToast(`Período aplicado em ${dias.length} dia${dias.length === 1 ? '' : 's'}. Toque em Salvar.`, 'success');
+  };
+  box.querySelectorAll('[data-rmfx]').forEach(b => b.onclick = () => {
+    const fx = _faixasDoDia(_diaSel); fx.splice(Number(b.dataset.rmfx), 1);
+    _gravarFaixas(_dispWrite(), String(_diaSel), fx);
+    pintarTabs(); pintarDiaEditor(); pintarDiasSemana();
+  });
   box.querySelector('#ag-add-btn').onclick = async () => {
     const nome = DOWS.find(d => d.k === _diaSel)?.full || '';
     const h = await openTimePicker('09:00', { title: `Novo horário — ${nome}` });
@@ -1212,7 +1269,7 @@ function wireEditor(box) {
     };
   });
   const lim = box.querySelector('#ag-limpar');
-  if (lim) lim.onclick = () => { const disp = _dispWrite(); delete disp[String(_diaSel)]; pintarTabs(); pintarDiaEditor(); };
+  if (lim) lim.onclick = () => { const disp = _dispWrite(); delete disp[String(_diaSel)]; _tiraFaixa(disp, String(_diaSel)); pintarTabs(); pintarDiaEditor(); };
   // Copiar os horários da semana ANTERIOR (exceção dela, ou o padrão) pra esta semana
   const cop = box.querySelector('#ag-copiar-sem');
   if (cop) cop.onclick = () => {
@@ -1486,9 +1543,12 @@ async function salvar() {
   // limpa dias vazios do PADRÃO
   const disp = {};
   for (const k of Object.keys(_cfg.disponibilidade)) {
+    if (k === 'faixas') continue;
     const arr = (_cfg.disponibilidade[k] || []).slice().sort();
     if (arr.length) disp[k] = arr;
   }
+  const _fxLimpo = (fx, dias) => { const o = {}; for (const k of Object.keys(fx || {})) if (dias[k] && (fx[k] || []).length) o[k] = fx[k]; return Object.keys(o).length ? o : null; };
+  { const f = _fxLimpo(_cfg.disponibilidade.faixas, disp); if (f) disp.faixas = f; }
   // exceções por SEMANA: descarta semanas passadas; mantém a semana mesmo vazia
   // (semana vazia = fechada de propósito, NÃO pode cair no padrão).
   const currentMon = _segundaISO(0);
@@ -1498,12 +1558,14 @@ async function salvar() {
     const src = _cfg.semanas[wk] || {};
     const clean = {};
     for (const k of Object.keys(src)) {
+      if (k === 'faixas') continue;
       const arr = (src[k] || []).slice().sort();
       if (arr.length) clean[k] = arr;
     }
+    { const f = _fxLimpo(src.faixas, clean); if (f) clean.faixas = f; }
     semanas[wk] = clean;
   }
-  if (ativo && Object.keys(disp).length === 0) {
+  if (ativo && Object.keys(disp).filter(k => k !== 'faixas').length === 0) {
     showToast('Adicione horários em ao menos um dia pra ativar', 'info'); return;
   }
   const btn = corpo.querySelector('#ag-salvar'); btn.disabled = true; btn.textContent = 'Salvando…';

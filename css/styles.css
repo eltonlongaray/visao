@@ -10499,3 +10499,9 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-res-bts { display: flex; gap: 8px; margin-top: 10px; }
 #cf-ov .cf-res-bts button { flex: 1; }
 #cf-ov .cf-res-dentro { margin-top: 10px; font-size: 14px; line-height: 1.4; }
+
+/* (16/12) Agenda: período de atendimento ("das 15:00 às 20:00") */
+.ag-faixa-dica { font-size: 13px; line-height: 1.45; color: var(--text-muted, #9aa); margin: 8px 0 10px; }
+.ag-add-faixa { width: 100%; margin-top: 8px; }
+.ag-chip.ag-faixa { font-size: 15px; }
+#ag-faixa-todos { display: block; margin-top: 10px; }
