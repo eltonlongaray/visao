@@ -10541,3 +10541,8 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-graf-pct > .cf-meta:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 /* (17/12, Élton) Contorno simples igual ao "Horário de atendimento" da Agenda (sem faixa âmbar) */
 #cf-ov .cf-graf-pct { border: 1px solid var(--border); border-left: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+/* (17/12) Lucro da semana no card da Uber e nos cards de negócio */
+#cf-ov .cf-uber-lucro { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px; font-weight: 600; }
+#cf-ov .cf-uber-lucro span { color: var(--text); }
+#cf-ov .cf-uber-lucro b.mp-v-mais { color: #34d399; }
+#cf-ov .cf-uber-lucro b.mp-v-menos { color: #f87171; }

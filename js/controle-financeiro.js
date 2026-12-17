@@ -616,14 +616,9 @@ function _resultadoHtml(r, titulo, curto = false) {
 function _abaNegocios() {
   if (!_negocios.length) return '<div class="ag-vazio">Você ainda não cadastrou nenhum negócio. Cadastre em 💼 Negócios, na Caixa de Ferramentas: daí os ganhos e custos dele aparecem aqui.</div>';
   const n = _negocios.find(x => x.id === _negSel) || _negocios[0], so1 = _negocios.length === 1;
-  const ok = _j.itens.filter(i => i.status === 'approved');
-  const doNeg = id => !id ? so1 : id === n.id;
-  const ganhos = ok.filter(i => _modal(i) === 'ganho' && _fonte(i) === n.nome);
   // (11/12) Gasto do negócio pago com dinheiro teu (aporte) também é custo do negócio
-  const custos = ok.filter(i => _modal(i) === 'gasto' && MP.DO_NEGOCIO.includes(_cat(i)) && doNeg(_todas()[i.id]?.neg));
+  const { ganhos, custos, gn, cs, lucro, doNeg, ok } = _negResumo(n);
   const aportesPer = ok.filter(i => _cat(i) === 'negocio' && doNeg(_todas()[i.id]?.neg));
-  const soma = l => l.reduce((s, i) => s + Number(i.valor), 0);
-  const gn = soma(ganhos), cs = soma(custos), lucro = gn - cs;
   // Aporte de sempre: marcas do Mercado Pago (com a regra pela descrição) + o que foi registrado na mão
   const ms = [...Object.values(_marcas).map(m => ({ ...m, cat: m.cat || _regras[MP.chaveDesc(m.desc)] || '' })), ..._negAporte];
   const colocou = ms.filter(m => m.cat === 'negocio' && doNeg(m.neg)).reduce((s, m) => s + (Number(m.valor) || 0), 0);
@@ -748,11 +743,46 @@ function _uberHtml() {
       ${_uberEd === r.tx.id ? valorForm(r.tx.id, r.banco, r.valor) : linha(`Caiu no ${_esc(_nomeConta(r.banco))}`, r.valor, ' cf-uber-ok')}
       ${r.naMao ? linha('Pago na mão (Dinheiro)', r.naMao) : ''}
       ${r.corridas && Math.abs(r.corridas - r.valor - r.naMao) > 0.5 ? linha(r.corridas > r.valor + r.naMao ? 'Diferença' : 'Veio a mais', Math.abs(r.corridas - r.valor - r.naMao)) : ''}
+      ${_uberLucroHtml(r, linha)}
       ${_uberEd === r.tx.id ? '' : `<button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-editar="${_esc(r.tx.id)}" type="button">✏️ Editar</button>`}
       ${r.seg === segHoje ? `<div class="cf-uber-txt"><small>Próximo pagamento: ${prox}.</small></div>` : ''}
       ${_uberHistHtml()}
       </div>
     </div>`;
+}
+
+// (17/12, Élton) Gasolina e custo do trabalho lançados na semana das corridas, e o lucro dela
+function _uberLucroHtml(r, linha) {
+  const gs = _uberTxs.filter(t => t.tipo === 'gasto' && t.categoria === 'trabalho' && t.data >= r.ini && t.data <= r.fim);
+  const gas = gs.reduce((s, t) => s + (Number(t.valor) || 0), 0), rec = r.valor + r.naMao, lucro = rec - gas;
+  const soGas = gs.every(t => /gasolina|combust|posto|etanol|diesel/i.test(String(t.descricao || '')));
+  return `${linha(soGas ? '⛽ Gasolina da semana' : '⛽ Gasolina e custos da semana', gas)}
+      <div class="cf-uber-lin cf-uber-lucro"><span>${lucro >= 0 ? '✅ Lucro da semana' : '⚠️ Prejuízo da semana'}</span><b class="${lucro >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${brl(lucro)}</b></div>`;
+}
+
+// (17/12, Élton) Um card por negócio, embaixo do da Uber: o que entrou, os custos e o lucro do período
+function _negResumo(n) {
+  const so1 = _negocios.length === 1, ok = _j.itens.filter(i => i.status === 'approved');
+  const doNeg = id => !id ? so1 : id === n.id;
+  const ganhos = ok.filter(i => _modal(i) === 'ganho' && _fonte(i) === n.nome);
+  const custos = ok.filter(i => _modal(i) === 'gasto' && MP.DO_NEGOCIO.includes(_cat(i)) && doNeg(_todas()[i.id]?.neg));
+  const soma = l => l.reduce((s, i) => s + Number(i.valor), 0);
+  const gn = soma(ganhos), cs = soma(custos);
+  return { ganhos, custos, gn, cs, lucro: gn - cs, doNeg, ok };
+}
+function _negociosCardsHtml() {
+  return _negocios.map(n => {
+    const { gn, cs, lucro } = _negResumo(n); if (!gn && !cs) return '';
+    const k = 'neg:' + n.id, lin = (rot, v, cls = '') => `<div class="cf-uber-lin"><span>${rot}</span><b class="${cls}">${brl(v)}</b></div>`;
+    return `<div class="mp-res cf-uber">
+      ${_dobraTopo(k, _esc(n.nome), `<b class="cf-saldo-total">${brl(lucro)}</b>`)}
+      <div class="cf-dobra-corpo cf-uber-corpo" ${_dobraAberta(k) ? '' : 'hidden'}>
+      ${lin('Entrou', gn)}
+      ${lin('🏢 Custos', cs)}
+      <div class="cf-uber-lin cf-uber-lucro"><span>${lucro >= 0 ? '✅ Lucro' : '⚠️ Prejuízo'} ${_doPeriodo()}</span><b class="${lucro >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${brl(lucro)}</b></div>
+      ${gn ? `<div class="cf-uber-txt"><small>Margem: ${Math.round(lucro / gn * 100)}% do que entrou ficou de lucro.</small></div>` : ''}
+      </div></div>`;
+  }).join('');
 }
 
 // Histórico: as segundas anteriores, quanto caiu e quanto foi pago na mão, com a média
@@ -772,7 +802,7 @@ function _abaTransacoes() {
   const pend = itens.filter(_pendente).length;
   // (11/12, Élton) Registrar fica no botão flutuante ＋ (abre um pop-up); aqui vai o gráfico
   const vazio = `<div class="ag-vazio">Nenhuma transação ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.</div>`;
-  return `${_graficoHtml()}${_uberHtml()}${_saldosHtml()}${_limitesHtml(true)}
+  return `${_graficoHtml()}${_uberHtml()}${_negociosCardsHtml()}${_saldosHtml()}${_limitesHtml(true)}
     ${pend ? `<div class="cf-pend">❔ ${pend} ${pend === 1 ? 'movimento do Mercado Pago precisa' : 'movimentos do Mercado Pago precisam'} que você diga o que ${pend === 1 ? 'é' : 'são'}: estão marcados aqui embaixo.</div>` : ''}
     <div class="tab-switch cf-seg-filtro">${FILTROS.map(([k, t]) => `<button class="tab-btn ${_filtro === k ? 'active' : ''}" data-cf-filtro="${k}" type="button">${t}</button>`).join('')}</div>
     ${doTipo.length ? _porDia(doTipo) : vazio}
