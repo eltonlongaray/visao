@@ -607,7 +607,7 @@ function _resultadoHtml(r, titulo, curto = false) {
       ${aNeg ? _linhaRes('💼 Aporte no negócio', aNeg, 'mp-v-mais') : ''}
       ${cNeg ? _linhaRes('🏢 Contas do negócio', cNeg, 'mp-v-menos', '−') : ''}` : ''}
       ${g.abate ? `<small class="mp-nota">✔️ ${brl(g.abate)} foi pago com o cofre da conta: já contou como gasto quando você separou.</small>` : ''}
-      ${cNeg ? '<small class="mp-nota">🏢 Conta do negócio não entra no teu resultado: ela aparece na aba Negócios.</small>' : ''}
+      ${cNeg ? '<small class="mp-nota">🏢 Gasto do negócio não entra no teu resultado: ela aparece na aba Negócios.</small>' : ''}
       ${aCofre || aInvest || aNeg ? '<small class="mp-nota">Aporte e investimento não são gasto: é o que sobrou mudando de lugar, e continua sendo seu.</small>' : ''}
     </div>`;
 }
@@ -958,8 +958,9 @@ function _linha(i, cheio) {
   if (md === 'gasto') { cls = 'mp-v-menos'; sinal = '−'; oque = (MP.CATS[cat] || '❔ sem classificar') + (MP.DO_NEGOCIO.includes(cat) && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : ''); }
   else if (md === 'ganho') { cls = 'mp-v-mais'; sinal = '+'; oque = i.tipo !== 'transferencia' && _fonte(i) && !_fonte(i).startsWith('__') ? _fonte(i) : ''; }
   else {
-    // (14/12, Élton) Entrar no cofre é branco; sair do cofre é verde. Aporte e investimento verdes; nunca vermelho
-    if (i.tipo === 'cofre' ? i.direcao !== 'guardou' : (CATS_TRANSF.includes(cat) && cat !== 'ja_lancado')) cls = 'mp-v-mais';
+    // (14/12, Élton) Entrar no cofre é branco; sair do cofre é verde; nunca vermelho
+    // (17/12, Élton) Aporte no negócio, aporte no cofre e investimento saem da conta: brancos, igual a entrar no cofre
+    if (i.tipo === 'cofre' && i.direcao !== 'guardou') cls = 'mp-v-mais';
     if (CATS_TRANSF.includes(cat)) oque = (MP.CATS[cat] || '') + (cat === 'negocio' && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : '');
     else if (i.tipo === 'transferencia' && !_fonte(i)) oque = '❔ de onde veio?';
   }
