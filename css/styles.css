@@ -10522,3 +10522,4 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .ag-horario-fechado { grid-column: 2 / 4; text-align: center; font-size: 14px; font-weight: 600; color: var(--text); }
 #cf-ov .cf-graf-pct { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
 #cf-ov .cf-graf-pct small { width: 100%; font-size: 12px; }
+#cf-ov .cf-graf-pct .cf-graf-tot { font-weight: 700; color: var(--text); }

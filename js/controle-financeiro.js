@@ -852,14 +852,16 @@ function _graficoHtml() {
   // (17/12, Élton) Reserva no resultado da semana: guardar sai da conta e tirar entra (as barras seguem
   // só com ganho e gasto de verdade). Embaixo, quanto de cada reserva ficou guardado sobre o que ganhou.
   const at = fatias[2], porRes = {};
-  let guard = 0, tirou = 0;
+  let guard = 0, tirou = 0, investiu = 0, resgInv = 0;
   for (const i of _j.todos) {
     if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < at.per.ini || d > at.per.fim) continue;
+    if (!i.manual && i.tipo === 'gasto' && _cat(i) === 'investimento') { investiu += Number(i.valor) || 0; continue; }
     const mv = _movReserva(i); if (!mv) continue;
-    if (mv[1] > 0) tirou += mv[1]; else guard -= mv[1];
+    if (_ehInvest(mv[0]) && !_ehReserva(mv[0])) { if (mv[1] > 0) resgInv += mv[1]; else investiu -= mv[1]; }
+    else if (mv[1] > 0) tirou += mv[1]; else guard -= mv[1];
     porRes[mv[0]] = (porRes[mv[0]] || 0) - mv[1];
   }
-  const saldo = at.g - at.p - guard + tirou;
+  const saldo = at.g - at.p - guard + tirou - investiu + resgInv;
   const topoGraf = `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
   // (17/12, Élton) Desde que começou a registrar: quanto ganhou e quanto disso está guardado em cada reserva
   // (o que tirou diminui a porcentagem)
@@ -867,12 +869,18 @@ function _graficoHtml() {
   for (const i of _j.todos) {
     if (i.status !== 'approved') continue;
     const mv = _movReserva(i), d = dataEfetiva(i, m);
-    if (mv) { if (d <= hoje) resTot[mv[0]] = (resTot[mv[0]] || 0) - mv[1]; continue; }
+    if (mv) { if (d <= hoje) { const k = _ehInvest(mv[0]) && !_ehReserva(mv[0]) ? '__inv' : mv[0]; resTot[k] = (resTot[k] || 0) - mv[1]; } continue; }
+    if (!i.manual && i.tipo === 'gasto' && _cat(i) === 'investimento') { if (d <= hoje) resTot.__inv = (resTot.__inv || 0) + (Number(i.valor) || 0); continue; }
     if (_modal(i) === 'ganho' && !MP.DO_NEGOCIO.includes(_cat(i)) && _diaQueCai(i, m) <= hoje) gTot += Number(i.valor) || 0;
   }
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`;
-  const resLinha = (guard || tirou ? `<div class="cf-graf-res">${guard ? `🐷 Guardou na reserva <b>${brl(guard)}</b>` : ''}${guard && tirou ? ' · ' : ''}${tirou ? `🛟 Tirou da reserva <b>${brl(tirou)}</b>` : ''}</div>` : '')
-    + (gTot && Object.keys(resTot).length ? `<div class="cf-graf-res cf-graf-pct"><small>Ganhou até agora <b>${brl(gTot)}</b>. Guardado disso:</small>${Object.entries(resTot).filter(([, v]) => Math.abs(v) > 0.005).map(([n, v]) => `<span>${_esc(n)}: <b class="${v >= 0 ? 'mp-v-mais' : ''}">${pct(v)}</b> (${brl(v)})</span>`).join('')}</div>` : '');
+  const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`].filter(Boolean);
+  const resLinha = (mov.length ? `<div class="cf-graf-res">${mov.join(' · ')}</div>` : '')
+    + (gTot && Object.keys(resTot).length ? (() => {
+      const res = Object.entries(resTot).filter(([n, v]) => n !== '__inv' && Math.abs(v) > 0.005), tot = res.reduce((a, [, v]) => a + v, 0), inv = resTot.__inv || 0;
+      const lin = (n, v, cls = '') => `<span class="${cls}">${n}: <b class="${v >= 0 ? 'mp-v-mais' : ''}">${pct(v)}</b> (${brl(v)})</span>`;
+      return `<div class="cf-graf-res cf-graf-pct">${res.map(([n, v]) => lin(_esc(n), v)).join('')}${res.length > 1 ? lin('Total', tot, 'cf-graf-tot') : ''}${Math.abs(inv) > 0.005 ? lin('📈 Investimento', inv) : ''}</div>`;
+    })() : '');
   _pergRes = new Map();
   const pergHtml = '';
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
