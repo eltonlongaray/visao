@@ -616,14 +616,9 @@ function _resultadoHtml(r, titulo, curto = false) {
 function _abaNegocios() {
   if (!_negocios.length) return '<div class="ag-vazio">Você ainda não cadastrou nenhum negócio. Cadastre em 💼 Negócios, na Caixa de Ferramentas: daí os ganhos e custos dele aparecem aqui.</div>';
   const n = _negocios.find(x => x.id === _negSel) || _negocios[0], so1 = _negocios.length === 1;
-  const ok = _j.itens.filter(i => i.status === 'approved');
-  const doNeg = id => !id ? so1 : id === n.id;
-  const ganhos = ok.filter(i => _modal(i) === 'ganho' && _fonte(i) === n.nome);
   // (11/12) Gasto do negócio pago com dinheiro teu (aporte) também é custo do negócio
-  const custos = ok.filter(i => _modal(i) === 'gasto' && MP.DO_NEGOCIO.includes(_cat(i)) && doNeg(_todas()[i.id]?.neg));
+  const { ganhos, custos, gn, cs, lucro, doNeg, ok } = _negResumo(n);
   const aportesPer = ok.filter(i => _cat(i) === 'negocio' && doNeg(_todas()[i.id]?.neg));
-  const soma = l => l.reduce((s, i) => s + Number(i.valor), 0);
-  const gn = soma(ganhos), cs = soma(custos), lucro = gn - cs;
   // Aporte de sempre: marcas do Mercado Pago (com a regra pela descrição) + o que foi registrado na mão
   const ms = [...Object.values(_marcas).map(m => ({ ...m, cat: m.cat || _regras[MP.chaveDesc(m.desc)] || '' })), ..._negAporte];
   const colocou = ms.filter(m => m.cat === 'negocio' && doNeg(m.neg)).reduce((s, m) => s + (Number(m.valor) || 0), 0);
@@ -748,11 +743,46 @@ function _uberHtml() {
       ${_uberEd === r.tx.id ? valorForm(r.tx.id, r.banco, r.valor) : linha(`Caiu no ${_esc(_nomeConta(r.banco))}`, r.valor, ' cf-uber-ok')}
       ${r.naMao ? linha('Pago na mão (Dinheiro)', r.naMao) : ''}
       ${r.corridas && Math.abs(r.corridas - r.valor - r.naMao) > 0.5 ? linha(r.corridas > r.valor + r.naMao ? 'Diferença' : 'Veio a mais', Math.abs(r.corridas - r.valor - r.naMao)) : ''}
+      ${_uberLucroHtml(r, linha)}
       ${_uberEd === r.tx.id ? '' : `<button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-editar="${_esc(r.tx.id)}" type="button">✏️ Editar</button>`}
       ${r.seg === segHoje ? `<div class="cf-uber-txt"><small>Próximo pagamento: ${prox}.</small></div>` : ''}
       ${_uberHistHtml()}
       </div>
     </div>`;
+}
+
+// (17/12, Élton) Gasolina e custo do trabalho lançados na semana das corridas, e o lucro dela
+function _uberLucroHtml(r, linha) {
+  const gs = _uberTxs.filter(t => t.tipo === 'gasto' && t.categoria === 'trabalho' && t.data >= r.ini && t.data <= r.fim);
+  const gas = gs.reduce((s, t) => s + (Number(t.valor) || 0), 0), rec = r.valor + r.naMao, lucro = rec - gas;
+  const soGas = gs.every(t => /gasolina|combust|posto|etanol|diesel/i.test(String(t.descricao || '')));
+  return `${linha(soGas ? '⛽ Gasolina da semana' : '⛽ Gasolina e custos da semana', gas)}
+      <div class="cf-uber-lin cf-uber-lucro"><span>${lucro >= 0 ? '✅ Lucro da semana' : '⚠️ Prejuízo da semana'}</span><b class="${lucro >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${brl(lucro)}</b></div>`;
+}
+
+// (17/12, Élton) Um card por negócio, embaixo do da Uber: o que entrou, os custos e o lucro do período
+function _negResumo(n) {
+  const so1 = _negocios.length === 1, ok = _j.itens.filter(i => i.status === 'approved');
+  const doNeg = id => !id ? so1 : id === n.id;
+  const ganhos = ok.filter(i => _modal(i) === 'ganho' && _fonte(i) === n.nome);
+  const custos = ok.filter(i => _modal(i) === 'gasto' && MP.DO_NEGOCIO.includes(_cat(i)) && doNeg(_todas()[i.id]?.neg));
+  const soma = l => l.reduce((s, i) => s + Number(i.valor), 0);
+  const gn = soma(ganhos), cs = soma(custos);
+  return { ganhos, custos, gn, cs, lucro: gn - cs, doNeg, ok };
+}
+function _negociosCardsHtml() {
+  return _negocios.map(n => {
+    const { gn, cs, lucro } = _negResumo(n); if (!gn && !cs) return '';
+    const k = 'neg:' + n.id, lin = (rot, v, cls = '') => `<div class="cf-uber-lin"><span>${rot}</span><b class="${cls}">${brl(v)}</b></div>`;
+    return `<div class="mp-res cf-uber">
+      ${_dobraTopo(k, _esc(n.nome), `<b class="cf-saldo-total">${brl(lucro)}</b>`)}
+      <div class="cf-dobra-corpo cf-uber-corpo" ${_dobraAberta(k) ? '' : 'hidden'}>
+      ${lin('Entrou', gn)}
+      ${lin('🏢 Custos', cs)}
+      <div class="cf-uber-lin cf-uber-lucro"><span>${lucro >= 0 ? '✅ Lucro' : '⚠️ Prejuízo'} ${_doPeriodo()}</span><b class="${lucro >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${brl(lucro)}</b></div>
+      ${gn ? `<div class="cf-uber-txt"><small>Margem: ${Math.round(lucro / gn * 100)}% do que entrou ficou de lucro.</small></div>` : ''}
+      </div></div>`;
+  }).join('');
 }
 
 // Histórico: as segundas anteriores, quanto caiu e quanto foi pago na mão, com a média
@@ -772,7 +802,7 @@ function _abaTransacoes() {
   const pend = itens.filter(_pendente).length;
   // (11/12, Élton) Registrar fica no botão flutuante ＋ (abre um pop-up); aqui vai o gráfico
   const vazio = `<div class="ag-vazio">Nenhuma transação ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.</div>`;
-  return `${_graficoHtml()}${_uberHtml()}${_saldosHtml()}${_limitesHtml(true)}
+  return `${_graficoHtml()}${_uberHtml()}${_negociosCardsHtml()}${_saldosHtml()}${_limitesHtml(true)}
     ${pend ? `<div class="cf-pend">❔ ${pend} ${pend === 1 ? 'movimento do Mercado Pago precisa' : 'movimentos do Mercado Pago precisam'} que você diga o que ${pend === 1 ? 'é' : 'são'}: estão marcados aqui embaixo.</div>` : ''}
     <div class="tab-switch cf-seg-filtro">${FILTROS.map(([k, t]) => `<button class="tab-btn ${_filtro === k ? 'active' : ''}" data-cf-filtro="${k}" type="button">${t}</button>`).join('')}</div>
     ${doTipo.length ? _porDia(doTipo) : vazio}
@@ -961,6 +991,8 @@ function _linha(i, cheio) {
     // (14/12, Élton) Entrar no cofre é branco; sair do cofre é verde; nunca vermelho
     // (17/12, Élton) Aporte no negócio, aporte no cofre e investimento saem da conta: brancos, igual a entrar no cofre
     if (i.tipo === 'cofre' && i.direcao !== 'guardou') cls = 'mp-v-mais';
+    const dv = i.tipo === 'cofre' && _fonte(i).startsWith(MP.DEVOLUCAO) && _negocios.find(n => MP.DEVOLUCAO + n.id === _fonte(i));
+    if (dv) oque = `Devolução de aporte · ${dv.nome}`;
     if (CATS_TRANSF.includes(cat)) oque = (MP.CATS[cat] || '') + (cat === 'negocio' && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : '');
     else if (i.tipo === 'transferencia' && !_fonte(i)) oque = '❔ de onde veio?';
   }
@@ -972,7 +1004,8 @@ function _linha(i, cheio) {
   // (12/12, Élton) Sem Editar/Apagar na lista: tocar na transação abre pra editar (o Apagar fica lá dentro)
   // (14/12, Élton) Tocar em qualquer transação abre o cardzinho pra baixo (igual ao Kanban) e tocar de novo fecha.
   // Lançada na mão: ✏️ Editar e 🗑️ Apagar. Mercado Pago: o que é, descrição e parcelas que faltam.
-  const tocar = _aba === 'transacoes' && (t || (ok && (i.tipo !== 'cofre' || _pergRes.has(i.id))));
+  // (17/12, Élton) Guardar no cofre também abre: pode ser o negócio devolvendo o que tu aportou
+  const tocar = _aba === 'transacoes' && (t || (ok && (i.tipo !== 'cofre' || _pergRes.has(i.id) || (i.direcao === 'guardou' && _negocios.length))));
   const chave = t ? 'm:' + t.id : i.id, aberto = tocar && _mexidos.has(chave);
   const mk = !t ? _todas()[i.id] || {} : {};
   const notaMp = !t && (mk.nota || mk.faltam) ? `<small class="cf-detalhe">${mk.nota ? '📝 ' + _esc(mk.nota) : ''}${mk.nota && mk.faltam ? ' · ' : ''}${mk.faltam ? `💳 faltam ${_esc(mk.faltam)} parcela${Number(mk.faltam) === 1 ? '' : 's'}` : ''}</small>` : '';
@@ -989,6 +1022,7 @@ function _linha(i, cheio) {
       ${mexer && i.tipo === 'entrada' && (cheio || _mexidos.has(i.id)) ? _marcaSelect(i, true) : ''}
       ${mexer && (cheio || _mexidos.has(i.id)) && md === 'ganho' ? _semanaSelect(i) : ''}
       ${mexer && i.tipo === 'gasto' ? _catSelect(i) : ''}
+      ${aberto && !t && i.tipo === 'cofre' && i.direcao === 'guardou' && _negocios.length ? _devCofreSelect(i) : ''}
       ${aberto && !t ? _notaMpHtml(i, mk) : ''}
       ${aberto && t ? `<div class="cf-item-acoes"><button class="btn-secondary" data-cf-editar="${_esc(t.id)}" type="button">✏️ Editar</button><button class="btn-secondary cf-item-apagar" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar</button></div>` : ''}
     </div>`;
@@ -1013,7 +1047,7 @@ function _notaMpHtml(i, mk) {
   const gasto = i.tipo === 'gasto', k = gasto && _chavePadrao(i), pd = k && _padroes[k], vc = _todas()[i.id]?.doCofre;
   const quem = `tudo que vier como “${_esc(i.descricao || 'Pagamento')}”`;
   return `<form class="cf-mp-nota" data-cf-mp-nota="${_esc(i.id)}">
-      <label class="mp-marca"><span>✏️ Nome</span><input class="rx-nome" name="nome" maxlength="60" value="${_esc(mk.nome || '')}" placeholder="${_esc(i.descricao || 'Ex.: Internet da casa')}" autocomplete="off"></label>
+      ${i.tipo === 'cofre' ? '' : `<label class="mp-marca"><span>✏️ Nome</span><input class="rx-nome" name="nome" maxlength="60" value="${_esc(mk.nome || '')}" placeholder="${_esc(i.descricao || 'Ex.: Internet da casa')}" autocomplete="off"></label>`}
       <label class="mp-marca"><span>📝 Descrição</span><input class="rx-nome" name="nota" maxlength="120" value="${_esc(mk.nota || '')}" placeholder="Detalhe, se quiser" autocomplete="off"></label>
       ${divida ? `<label class="mp-marca"><span>💳 Parcelas que faltam</span><input class="rx-num" name="faltam" type="number" min="0" max="600" inputmode="numeric" value="${_esc(mk.faltam || '')}" placeholder="0"></label>` : ''}
       ${pd ? `<small class="mp-regra">🧠 Memorizado: ${quem} fica ${pd.nome ? `<b>${_esc(pd.nome)}</b> · ` : ''}${_esc(MP.CATS[pd.cat] || '')}. <button class="cf-saldo-bt mp-esq-bt" data-mp-esquecer="${_esc(i.id)}" type="button">Esquecer</button></small>` : ''}
@@ -1073,6 +1107,21 @@ function _marcaSelect(i, soRenda = false) {
       ${soRenda ? '' : `<option value="${MP.SO_TRANSF}"${m === MP.SO_TRANSF ? ' selected' : ''}>🔁 Só transferência entre contas minhas</option>
       ${_negocios.map(n => `<option value="${MP.DEVOLUCAO}${_esc(n.id)}"${m === MP.DEVOLUCAO + n.id ? ' selected' : ''}>↩️ Devolução de aporte · ${_esc(n.nome)}</option>`).join('')}`}
     </select></label>`;
+}
+// (17/12, Élton) Dinheiro guardado no cofre que é o negócio te devolvendo o aporte (ex.: lucro de uma venda)
+const _devPend = new Set();   // escolheu "Devolução de aporte" e falta dizer de qual negócio
+function _devCofreSelect(i) {
+  const m = _marcas[i.id]?.fonte || '', dev = m.startsWith(MP.DEVOLUCAO) || _devPend.has(i.id);
+  return `<label class="mp-marca"><span>De onde veio esse dinheiro?</span>
+    <select class="rx-sel" data-cf-devtipo="${_esc(i.id)}" aria-label="De onde veio esse dinheiro">
+      <option value=""${!dev ? ' selected' : ''}>👤 Do meu dinheiro</option>
+      <option value="dev"${dev ? ' selected' : ''}>Devolução de aporte</option>
+    </select></label>
+    ${dev ? `<label class="mp-marca"><span>De qual negócio veio o aporte?</span>
+    <select class="rx-sel" data-mp-marca="${_esc(i.id)}" aria-label="De qual negócio veio o aporte">
+      <option value=""${!m.startsWith(MP.DEVOLUCAO) ? ' selected' : ''}>Escolher…</option>
+      ${_negocios.map(n => `<option value="${MP.DEVOLUCAO}${_esc(n.id)}"${m === MP.DEVOLUCAO + n.id ? ' selected' : ''}>${_esc(n.nome)}</option>`).join('')}
+    </select></label>` : ''}`;
 }
 // Ganho que caiu na segunda mas é da semana passada (ex.: Uber)
 function _semanaSelect(i) {
@@ -1634,6 +1683,15 @@ function _digitou(e) {
 }
 
 async function _mudou(e) {
+  // (17/12, Élton) Cofre: "Devolução de aporte" abre o campo de qual negócio; "Do meu dinheiro" tira a marca
+  const dt = e.target.closest('[data-cf-devtipo]');
+  if (dt) {
+    const id = dt.dataset.cfDevtipo; _mexidos.add(id);
+    if (dt.value === 'dev') { _devPend.add(id); _pintarLista(); return; }
+    _devPend.delete(id);
+    if (_marcas[id]?.fonte) { _marcas = await MP.salvarMarca(id, { fonte: '', valor: '', data: '' }); showToast('Marcação tirada.', 'success'); }
+    _pintarLista(); return;
+  }
   // Movimentos do Mercado Pago
   const sel = e.target.closest('[data-mp-marca], [data-mp-cat], [data-mp-neg], [data-mp-ref], [data-mp-de]'); if (!sel) return;
   const v = sel.value;
