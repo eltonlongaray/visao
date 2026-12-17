@@ -167,3 +167,7 @@ body.pm-landing .wrap{max-width:none;padding:0}
 .pm-nav{border-color:#D6CADF;box-shadow:var(--sombra-1)}
 /* computador: barra do topo na mesma largura do conteúdo (16/12) */
 @media(min-width:840px){.pm-nav{max-width:1032px}}
+
+/* (17/12) sem botão de tela cheia nos vídeos (Chrome/Edge/Safari) */
+.pm video::-webkit-media-controls-fullscreen-button{display:none!important}
+.pm video::-webkit-media-controls-overflow-button{display:none!important}
