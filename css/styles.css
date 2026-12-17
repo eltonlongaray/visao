@@ -10531,3 +10531,4 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-pct-lin small { color: var(--muted); font-size: 12px; margin-left: 4px; }
 #cf-ov .cf-pct-lin b.mp-v-mais { color: #34d399; }
 #cf-ov .cf-pct-lin.cf-graf-tot { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; color: var(--text); font-weight: 700; }
+#cf-ov .cf-pct-lin b.mp-v-menos { color: #f87171; }
