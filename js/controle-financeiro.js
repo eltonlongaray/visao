@@ -607,7 +607,7 @@ function _resultadoHtml(r, titulo, curto = false) {
       ${aNeg ? _linhaRes('💼 Aporte no negócio', aNeg, 'mp-v-mais') : ''}
       ${cNeg ? _linhaRes('🏢 Contas do negócio', cNeg, 'mp-v-menos', '−') : ''}` : ''}
       ${g.abate ? `<small class="mp-nota">✔️ ${brl(g.abate)} foi pago com o cofre da conta: já contou como gasto quando você separou.</small>` : ''}
-      ${cNeg ? '<small class="mp-nota">🏢 Conta do negócio não entra no teu resultado: ela aparece na aba Negócios.</small>' : ''}
+      ${cNeg ? '<small class="mp-nota">🏢 Gasto do negócio não entra no teu resultado: ela aparece na aba Negócios.</small>' : ''}
       ${aCofre || aInvest || aNeg ? '<small class="mp-nota">Aporte e investimento não são gasto: é o que sobrou mudando de lugar, e continua sendo seu.</small>' : ''}
     </div>`;
 }
