@@ -10532,3 +10532,10 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-pct-lin b.mp-v-mais { color: #34d399; }
 #cf-ov .cf-pct-lin.cf-graf-tot { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; color: var(--text); font-weight: 700; }
 #cf-ov .cf-pct-lin b.mp-v-menos { color: #f87171; }
+#cf-ov .cf-meta { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 8px; }
+#cf-ov .cf-meta .cf-pct-lin { color: var(--text); font-weight: 700; }
+#cf-ov .cf-meta-barra { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 4px 0 6px; }
+#cf-ov .cf-meta-barra i { display: block; height: 100%; background: #f59e0b; border-radius: 99px; }
+#cf-ov .cf-meta small { color: var(--muted); font-size: 12.5px; }
+#cf-ov .cf-meta small b { color: var(--text); }
+#cf-ov .cf-graf-pct > .cf-meta:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
