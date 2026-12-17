@@ -10520,3 +10520,5 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .ag-horario-campo:active { transform: scale(.98); }
 .ag-horario-dia.fechado b, .ag-horario-fechado { opacity: .5; }
 .ag-horario-fechado { grid-column: 2 / 4; text-align: center; font-size: 14px; font-weight: 600; color: var(--text); }
+#cf-ov .cf-graf-pct { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
+#cf-ov .cf-graf-pct small { width: 100%; font-size: 12px; }
