@@ -305,7 +305,7 @@ function premiumPagina(P, O, Q, cartoes) {
       <button class="pm-btn" type="button" onclick="${irServ}">${esc(P.cta || 'Ver os cuidados')}</button>
       ${(L.selos || []).length ? `<ul class="pm-selos">${L.selos.map(t => `<li>${_ico.check}${esc(t)}</li>`).join('')}</ul>` : ''}
     </div>
-    ${P.video ? `<div class="pm-hero-vid pm-rev"><video width="432" height="768" src="${esc(P.video)}" poster="${esc(P.capa || '')}" controls playsinline preload="metadata"></video></div>` : ''}
+    ${P.video ? `<div class="pm-hero-vid pm-rev"><video width="432" height="768" src="${esc(P.video)}" poster="${esc(P.capa || '')}" controls controlslist="nofullscreen nodownload noremoteplayback" disablepictureinpicture playsinline preload="metadata"></video></div>` : ''}
   </header>
 
   ${frase ? `<section class="pm-frase" aria-label="${esc(L.frase)}"><p>${frase}</p></section>` : ''}
@@ -325,7 +325,7 @@ function premiumPagina(P, O, Q, cartoes) {
   ${(P.espaco || []).length ? `<section class="pm-sec pm-rev"><h2 class="pm-h2">${esc(P.espacoTit || 'O espaço')}</h2><div class="pm-fotos">${P.espaco.map(f => `<img src="${esc(f)}" alt="Espaço Viver" loading="lazy">`).join('')}</div></section>` : ''}
 
   ${P.resultados ? `<section class="pm-sec pm-res pm-rev"><div><h2 class="pm-h2">${esc(P.resultados.tit || 'Resultados')}</h2>${P.resultados.sub ? `<p class="pm-p">${esc(P.resultados.sub)}</p>` : ''}</div>
-    <video width="540" height="960" src="${esc(P.resultados.video)}" poster="${esc(P.resultados.capa || '')}" muted playsinline preload="none" controls></video></section>` : ''}
+    <video width="540" height="960" src="${esc(P.resultados.video)}" poster="${esc(P.resultados.capa || '')}" muted playsinline preload="none" controls controlslist="nofullscreen nodownload noremoteplayback" disablepictureinpicture></video></section>` : ''}
 
   <section class="pm-sec pm-servicos" id="pm-servicos">
     <h2 class="pm-h2">${esc(P.servicosTit || 'Escolha teu cuidado')}</h2>
