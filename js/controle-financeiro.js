@@ -868,7 +868,8 @@ function _graficoHtml() {
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
   const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`].filter(Boolean);
   const resLinha = (mov.length ? `<div class="cf-graf-res cf-graf-mov">${mov.map(x => `<span>${x}</span>`).join('')}</div>` : '')
-    + (_j.todos.length ? (() => {
+    // (17/12, Élton) Na semana só as linhas de cima; o quadradinho (reservas, total e meta) só no Mês
+    + (_j.todos.length && _p.tipo === 'mes' ? (() => {
       // (17/12, Élton) Meta: guardar 20% do que ganha por mês (reserva + investimento)
       const mIni = at.per.ini.slice(0, 8) + '01', mFim = diaISO(new Date(+at.per.ini.slice(0, 4), +at.per.ini.slice(5, 7), 0));
       let gm = 0, nm = 0; const rm = {};
