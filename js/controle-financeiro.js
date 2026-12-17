@@ -850,17 +850,17 @@ function _graficoHtml() {
   }
   for (const f of fatias) f.p += f.sep - Math.min(f.usado, f.p);
   // Reserva: corre em ordem (o período antes do gráfico só aquece o valor guardado pra usar)
-  const perg = [];
+  const perg = [], dia = {};
   const pre = andar(_p, -3), pra = {}, soma = () => Object.values(pra).reduce((a, b) => a + b, 0);
-  const mexer = per => { for (const i of _j.todos) { if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < per.ini || d > per.fim) continue;
-    const mv = _movReserva(i); if (!mv) continue;
-    // (15/12, Élton) Guardou na MESMA reserva de onde tinha tirado: pergunta se é o dinheiro do resgate voltando
-    // ou ganho novo. Sem resposta, conta como ganho novo (não mexe) e a pergunta fica na tela.
-    if (mv[1] < 0 && (pra[mv[0]] || 0) > 0.5) {
-      const r = _marcas[i.id]?.res;
-      if (r !== 'resgate') { if (!r) perg.push({ id: i.id, nome: mv[0], v: -mv[1], tirado: pra[mv[0]] }); continue; }
-    }
-    pra[mv[0]] = Math.max(0, (pra[mv[0]] || 0) + mv[1]); } };
+  const mexer = per => { const l = [];
+    for (const i of _j.todos) { if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < per.ini || d > per.fim) continue; const mv = _movReserva(i); if (mv) l.push([d, mv]); }
+    l.sort((a, b) => a[0].localeCompare(b[0]) || b[1][1] - a[1][1]);
+    for (const [d, mv] of l) {
+    // (17/12, Élton) Tira da reserva pra pagar algo quando falta na conta. Guardar depois é dinheiro novo
+    // (não desconta e não pergunta); só desfaz o que foi tirado da MESMA reserva no MESMO dia.
+    const k = mv[0] + '|' + d;
+    if (mv[1] > 0) { pra[mv[0]] = (pra[mv[0]] || 0) + mv[1]; dia[k] = (dia[k] || 0) + mv[1]; }
+    else { const u = Math.min(dia[k] || 0, -mv[1]); dia[k] = (dia[k] || 0) - u; pra[mv[0]] = Math.max(0, (pra[mv[0]] || 0) - u); } } };
   mexer(pre);
   for (const f of fatias) {
     mexer(f.per);
