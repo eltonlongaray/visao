@@ -10523,3 +10523,11 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-graf-pct { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
 #cf-ov .cf-graf-pct small { width: 100%; font-size: 12px; }
 #cf-ov .cf-graf-pct .cf-graf-tot { font-weight: 700; color: var(--text); }
+/* (17/12, Élton) Reservas num quadradinho, alinhado à esquerda */
+#cf-ov .cf-graf-mov { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+#cf-ov .cf-graf-pct { display: block; margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(245,158,11,.4); border-left: 4px solid #f59e0b; border-radius: 12px; background: var(--bg, #0b0f1a); text-align: left; }
+#cf-ov .cf-pct-tit { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+#cf-ov .cf-pct-lin { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; color: var(--muted); }
+#cf-ov .cf-pct-lin small { color: var(--muted); font-size: 12px; margin-left: 4px; }
+#cf-ov .cf-pct-lin b.mp-v-mais { color: #34d399; }
+#cf-ov .cf-pct-lin.cf-graf-tot { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; color: var(--text); font-weight: 700; }
