@@ -991,6 +991,8 @@ function _linha(i, cheio) {
     // (14/12, Élton) Entrar no cofre é branco; sair do cofre é verde; nunca vermelho
     // (17/12, Élton) Aporte no negócio, aporte no cofre e investimento saem da conta: brancos, igual a entrar no cofre
     if (i.tipo === 'cofre' && i.direcao !== 'guardou') cls = 'mp-v-mais';
+    const dv = i.tipo === 'cofre' && _fonte(i).startsWith(MP.DEVOLUCAO) && _negocios.find(n => MP.DEVOLUCAO + n.id === _fonte(i));
+    if (dv) oque = `↩️ Devolução de aporte · ${dv.nome}`;
     if (CATS_TRANSF.includes(cat)) oque = (MP.CATS[cat] || '') + (cat === 'negocio' && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : '');
     else if (i.tipo === 'transferencia' && !_fonte(i)) oque = '❔ de onde veio?';
   }
@@ -1002,7 +1004,8 @@ function _linha(i, cheio) {
   // (12/12, Élton) Sem Editar/Apagar na lista: tocar na transação abre pra editar (o Apagar fica lá dentro)
   // (14/12, Élton) Tocar em qualquer transação abre o cardzinho pra baixo (igual ao Kanban) e tocar de novo fecha.
   // Lançada na mão: ✏️ Editar e 🗑️ Apagar. Mercado Pago: o que é, descrição e parcelas que faltam.
-  const tocar = _aba === 'transacoes' && (t || (ok && (i.tipo !== 'cofre' || _pergRes.has(i.id))));
+  // (17/12, Élton) Guardar no cofre também abre: pode ser o negócio devolvendo o que tu aportou
+  const tocar = _aba === 'transacoes' && (t || (ok && (i.tipo !== 'cofre' || _pergRes.has(i.id) || (i.direcao === 'guardou' && _negocios.length))));
   const chave = t ? 'm:' + t.id : i.id, aberto = tocar && _mexidos.has(chave);
   const mk = !t ? _todas()[i.id] || {} : {};
   const notaMp = !t && (mk.nota || mk.faltam) ? `<small class="cf-detalhe">${mk.nota ? '📝 ' + _esc(mk.nota) : ''}${mk.nota && mk.faltam ? ' · ' : ''}${mk.faltam ? `💳 faltam ${_esc(mk.faltam)} parcela${Number(mk.faltam) === 1 ? '' : 's'}` : ''}</small>` : '';
@@ -1019,6 +1022,7 @@ function _linha(i, cheio) {
       ${mexer && i.tipo === 'entrada' && (cheio || _mexidos.has(i.id)) ? _marcaSelect(i, true) : ''}
       ${mexer && (cheio || _mexidos.has(i.id)) && md === 'ganho' ? _semanaSelect(i) : ''}
       ${mexer && i.tipo === 'gasto' ? _catSelect(i) : ''}
+      ${aberto && !t && i.tipo === 'cofre' && i.direcao === 'guardou' && _negocios.length ? _devCofreSelect(i) : ''}
       ${aberto && !t ? _notaMpHtml(i, mk) : ''}
       ${aberto && t ? `<div class="cf-item-acoes"><button class="btn-secondary" data-cf-editar="${_esc(t.id)}" type="button">✏️ Editar</button><button class="btn-secondary cf-item-apagar" data-cf-apagar="${_esc(t.id)}" type="button">🗑️ Apagar</button></div>` : ''}
     </div>`;
@@ -1102,6 +1106,15 @@ function _marcaSelect(i, soRenda = false) {
       ${m && !m.startsWith('__') && !_rendas.includes(m) ? `<option value="${_esc(m)}" selected>${_esc(m)}</option>` : ''}
       ${soRenda ? '' : `<option value="${MP.SO_TRANSF}"${m === MP.SO_TRANSF ? ' selected' : ''}>🔁 Só transferência entre contas minhas</option>
       ${_negocios.map(n => `<option value="${MP.DEVOLUCAO}${_esc(n.id)}"${m === MP.DEVOLUCAO + n.id ? ' selected' : ''}>↩️ Devolução de aporte · ${_esc(n.nome)}</option>`).join('')}`}
+    </select></label>`;
+}
+// (17/12, Élton) Dinheiro guardado no cofre que é o negócio te devolvendo o aporte (ex.: lucro de uma venda)
+function _devCofreSelect(i) {
+  const m = _marcas[i.id]?.fonte || '';
+  return `<label class="mp-marca"><span>De onde veio esse dinheiro?</span>
+    <select class="rx-sel" data-mp-marca="${_esc(i.id)}" aria-label="De onde veio esse dinheiro">
+      <option value=""${!m ? ' selected' : ''}>👤 Do meu dinheiro</option>
+      ${_negocios.map(n => `<option value="${MP.DEVOLUCAO}${_esc(n.id)}"${m === MP.DEVOLUCAO + n.id ? ' selected' : ''}>↩️ Devolução de aporte · ${_esc(n.nome)}</option>`).join('')}
     </select></label>`;
 }
 // Ganho que caiu na segunda mas é da semana passada (ex.: Uber)
