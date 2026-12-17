@@ -889,7 +889,7 @@ function _graficoHtml() {
       const temLin = gTot && (res.length || Math.abs(inv) > 0.005);
       if (!temLin && !metaHtml) return '';
       if (!temLin) return `<div class="cf-graf-pct">${metaHtml}</div>`;
-      return `<div class="cf-graf-pct"><div class="cf-pct-tit">🐷 Guardado do que tu ganhou em ${MESES[+mIni.slice(5, 7) - 1]} <span style="white-space:nowrap">(${brl(gTot)})</span></div>${res.map(([n, v]) => lin(_esc(n), v)).join('')}${res.length > 1 ? lin('Total', tot, 'cf-graf-tot') : ''}${Math.abs(inv) > 0.005 ? lin('📈 Investimento', inv) : ''}${metaHtml}</div>`;
+      return `<div class="cf-graf-pct"><div class="cf-pct-tit">🐷 Guardado do que tu ganhou em ${MESES[+mIni.slice(5, 7) - 1]} <span style="white-space:nowrap">(${brl(gTot)})</span></div>${res.map(([n, v]) => lin(_esc(n), v)).join('')}${Math.abs(inv) > 0.005 ? lin('📈 Investimento', inv) : ''}${res.length + (Math.abs(inv) > 0.005 ? 1 : 0) > 1 ? lin('Total', tot + inv, 'cf-graf-tot') : ''}${metaHtml}</div>`;
     })() : '');
   _pergRes = new Map();
   const pergHtml = '';
