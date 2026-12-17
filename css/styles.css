@@ -10539,3 +10539,5 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-meta small { color: var(--muted); font-size: 12.5px; }
 #cf-ov .cf-meta small b { color: var(--text); }
 #cf-ov .cf-graf-pct > .cf-meta:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+/* (17/12, Élton) Contorno simples igual ao "Horário de atendimento" da Agenda (sem faixa âmbar) */
+#cf-ov .cf-graf-pct { border: 1px solid var(--border); border-left: 1px solid var(--border); border-radius: 14px; background: var(--card); }
