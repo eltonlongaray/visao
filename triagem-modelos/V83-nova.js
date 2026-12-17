@@ -105,9 +105,9 @@ window.TRIAGEM = {
       eyebrow: "Espaço Viver · Floresta, Porto Alegre",
       titulo: "Celulite, inchaço e medidas|com um cuidado de verdade",   // | = quebra de linha
       lead: "Massagens com óleos essenciais e cremes naturais, num atendimento individual feito por uma terapeuta habilitada no Método Esculpe Detox.",
-      video: "/midia/V83/apresentacao.mp4?v=2", capa: "/midia/V83/apresentacao-capa.jpg",
+      video: "/midia/V83/apresentacao.mp4?v=3", capa: "/midia/V83/apresentacao-capa.jpg?v=3",
       cta: "Ver os cuidados",
-      retrato: "/midia/V83/retrato.jpg",
+      retrato: "/midia/V83/retrato.jpg?v=3",
       sobre: { nome: "Alexandra (Alê)", cargo: "Terapeuta e especialista em estética natural",
         itens: ["Habilitada no Método Esculpe Detox", "Blends de óleos naturais próprios", "Atendimento individual, com avaliação e acompanhamento"] },
       atendTit: "Como é o atendimento",
