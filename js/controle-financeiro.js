@@ -869,25 +869,27 @@ function _graficoHtml() {
   const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`].filter(Boolean);
   const resLinha = (mov.length ? `<div class="cf-graf-res cf-graf-mov">${mov.map(x => `<span>${x}</span>`).join('')}</div>` : '')
     + (_j.todos.length ? (() => {
-      const res = Object.entries(resTot).filter(([n, v]) => n !== '__inv' && Math.abs(v) > 0.005), tot = res.reduce((a, [, v]) => a + v, 0), inv = resTot.__inv || 0;
-      const lin = (n, v, cls = '') => `<div class="cf-pct-lin ${cls}"><span>${n}</span><span><b class="${v >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${pct(v)}</b> <small>${brl(v)}</small></span></div>`;
       // (17/12, Élton) Meta: guardar 20% do que ganha por mês (reserva + investimento)
       const mIni = at.per.ini.slice(0, 8) + '01', mFim = diaISO(new Date(+at.per.ini.slice(0, 4), +at.per.ini.slice(5, 7), 0));
-      let gm = 0, nm = 0;
+      let gm = 0, nm = 0; const rm = {};
       for (const i of _j.todos) {
         if (i.status !== 'approved') continue; const d = dataEfetiva(i, m);
-        if (!i.manual && i.tipo === 'gasto' && _cat(i) === 'investimento') { if (d >= mIni && d <= mFim) nm += Number(i.valor) || 0; continue; }
-        const mv = _movReserva(i); if (mv) { if (d >= mIni && d <= mFim) nm -= mv[1]; continue; }
+        if (!i.manual && i.tipo === 'gasto' && _cat(i) === 'investimento') { if (d >= mIni && d <= mFim) { nm += Number(i.valor) || 0; rm.__inv = (rm.__inv || 0) + (Number(i.valor) || 0); } continue; }
+        const mv = _movReserva(i); if (mv) { if (d >= mIni && d <= mFim) { nm -= mv[1]; const kr = _ehInvest(mv[0]) && !_ehReserva(mv[0]) ? '__inv' : mv[0]; rm[kr] = (rm[kr] || 0) - mv[1]; } continue; }
         if (_modal(i) === 'ganho' && !MP.DO_NEGOCIO.includes(_cat(i))) { const dc = _diaQueCai(i, m); if (dc >= mIni && dc <= mFim) gm += Number(i.valor) || 0; }
       }
       const META = 0.2, pm = gm ? nm / gm : 0, falta = Math.max(0, gm * META - nm);
       const metaHtml = gm ? `<div class="cf-meta"><div class="cf-pct-lin"><span>🎯 Meta do mês: guardar 20%</span><span><b class="${pm >= META ? 'mp-v-mais' : pm < 0 ? 'mp-v-menos' : ''}">${pct2(pm)}</b></span></div>
           <div class="cf-meta-barra"><i style="width:${Math.max(0, Math.min(100, pm / META * 100))}%"></i></div>
           <small>${pm >= META ? `✅ Bateu a meta de ${MESES[+mIni.slice(5, 7) - 1]}! Guardou ${brl(nm)} de ${brl(gm)}.` : `Faltam <b>${brl(falta)}</b> pra guardar 20% de ${brl(gm)} (ganhos de ${MESES[+mIni.slice(5, 7) - 1]} até agora).`}</small></div>` : '';
+      // (17/12, Élton) Só o mês, pra não confundir com a semana
+      const gTot = gm, resTot = rm, pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`;
+      const res = Object.entries(resTot).filter(([n, v]) => n !== '__inv' && Math.abs(v) > 0.005), tot = res.reduce((a, [, v]) => a + v, 0), inv = resTot.__inv || 0;
+      const lin = (n, v, cls = '') => `<div class="cf-pct-lin ${cls}"><span>${n}</span><span><b class="${v >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${pct(v)}</b> <small>${brl(v)}</small></span></div>`;
       const temLin = gTot && (res.length || Math.abs(inv) > 0.005);
       if (!temLin && !metaHtml) return '';
       if (!temLin) return `<div class="cf-graf-pct">${metaHtml}</div>`;
-      return `<div class="cf-graf-pct"><div class="cf-pct-tit">🐷 Guardado do que tu ganhou ${_p.tipo === 'semana' ? 'na semana' : 'no mês'} <span style="white-space:nowrap">(${brl(gTot)})</span></div>${res.map(([n, v]) => lin(_esc(n), v)).join('')}${res.length > 1 ? lin('Total', tot, 'cf-graf-tot') : ''}${Math.abs(inv) > 0.005 ? lin('📈 Investimento', inv) : ''}${metaHtml}</div>`;
+      return `<div class="cf-graf-pct"><div class="cf-pct-tit">🐷 Guardado do que tu ganhou em ${MESES[+mIni.slice(5, 7) - 1]} <span style="white-space:nowrap">(${brl(gTot)})</span></div>${res.map(([n, v]) => lin(_esc(n), v)).join('')}${res.length > 1 ? lin('Total', tot, 'cf-graf-tot') : ''}${Math.abs(inv) > 0.005 ? lin('📈 Investimento', inv) : ''}${metaHtml}</div>`;
     })() : '');
   _pergRes = new Map();
   const pergHtml = '';
