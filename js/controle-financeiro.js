@@ -992,7 +992,7 @@ function _linha(i, cheio) {
     // (17/12, Élton) Aporte no negócio, aporte no cofre e investimento saem da conta: brancos, igual a entrar no cofre
     if (i.tipo === 'cofre' && i.direcao !== 'guardou') cls = 'mp-v-mais';
     const dv = i.tipo === 'cofre' && _fonte(i).startsWith(MP.DEVOLUCAO) && _negocios.find(n => MP.DEVOLUCAO + n.id === _fonte(i));
-    if (dv) oque = `↩️ Devolução de aporte · ${dv.nome}`;
+    if (dv) oque = `Devolução de aporte · ${dv.nome}`;
     if (CATS_TRANSF.includes(cat)) oque = (MP.CATS[cat] || '') + (cat === 'negocio' && _todas()[i.id]?.neg ? ` · ${_negNome(_todas()[i.id].neg)}` : '');
     else if (i.tipo === 'transferencia' && !_fonte(i)) oque = '❔ de onde veio?';
   }
@@ -1047,7 +1047,7 @@ function _notaMpHtml(i, mk) {
   const gasto = i.tipo === 'gasto', k = gasto && _chavePadrao(i), pd = k && _padroes[k], vc = _todas()[i.id]?.doCofre;
   const quem = `tudo que vier como “${_esc(i.descricao || 'Pagamento')}”`;
   return `<form class="cf-mp-nota" data-cf-mp-nota="${_esc(i.id)}">
-      <label class="mp-marca"><span>✏️ Nome</span><input class="rx-nome" name="nome" maxlength="60" value="${_esc(mk.nome || '')}" placeholder="${_esc(i.descricao || 'Ex.: Internet da casa')}" autocomplete="off"></label>
+      ${i.tipo === 'cofre' ? '' : `<label class="mp-marca"><span>✏️ Nome</span><input class="rx-nome" name="nome" maxlength="60" value="${_esc(mk.nome || '')}" placeholder="${_esc(i.descricao || 'Ex.: Internet da casa')}" autocomplete="off"></label>`}
       <label class="mp-marca"><span>📝 Descrição</span><input class="rx-nome" name="nota" maxlength="120" value="${_esc(mk.nota || '')}" placeholder="Detalhe, se quiser" autocomplete="off"></label>
       ${divida ? `<label class="mp-marca"><span>💳 Parcelas que faltam</span><input class="rx-num" name="faltam" type="number" min="0" max="600" inputmode="numeric" value="${_esc(mk.faltam || '')}" placeholder="0"></label>` : ''}
       ${pd ? `<small class="mp-regra">🧠 Memorizado: ${quem} fica ${pd.nome ? `<b>${_esc(pd.nome)}</b> · ` : ''}${_esc(MP.CATS[pd.cat] || '')}. <button class="cf-saldo-bt mp-esq-bt" data-mp-esquecer="${_esc(i.id)}" type="button">Esquecer</button></small>` : ''}
@@ -1109,13 +1109,19 @@ function _marcaSelect(i, soRenda = false) {
     </select></label>`;
 }
 // (17/12, Élton) Dinheiro guardado no cofre que é o negócio te devolvendo o aporte (ex.: lucro de uma venda)
+const _devPend = new Set();   // escolheu "Devolução de aporte" e falta dizer de qual negócio
 function _devCofreSelect(i) {
-  const m = _marcas[i.id]?.fonte || '';
+  const m = _marcas[i.id]?.fonte || '', dev = m.startsWith(MP.DEVOLUCAO) || _devPend.has(i.id);
   return `<label class="mp-marca"><span>De onde veio esse dinheiro?</span>
-    <select class="rx-sel" data-mp-marca="${_esc(i.id)}" aria-label="De onde veio esse dinheiro">
-      <option value=""${!m ? ' selected' : ''}>👤 Do meu dinheiro</option>
-      ${_negocios.map(n => `<option value="${MP.DEVOLUCAO}${_esc(n.id)}"${m === MP.DEVOLUCAO + n.id ? ' selected' : ''}>↩️ Devolução de aporte · ${_esc(n.nome)}</option>`).join('')}
-    </select></label>`;
+    <select class="rx-sel" data-cf-devtipo="${_esc(i.id)}" aria-label="De onde veio esse dinheiro">
+      <option value=""${!dev ? ' selected' : ''}>👤 Do meu dinheiro</option>
+      <option value="dev"${dev ? ' selected' : ''}>Devolução de aporte</option>
+    </select></label>
+    ${dev ? `<label class="mp-marca"><span>De qual negócio veio o aporte?</span>
+    <select class="rx-sel" data-mp-marca="${_esc(i.id)}" aria-label="De qual negócio veio o aporte">
+      <option value=""${!m.startsWith(MP.DEVOLUCAO) ? ' selected' : ''}>Escolher…</option>
+      ${_negocios.map(n => `<option value="${MP.DEVOLUCAO}${_esc(n.id)}"${m === MP.DEVOLUCAO + n.id ? ' selected' : ''}>${_esc(n.nome)}</option>`).join('')}
+    </select></label>` : ''}`;
 }
 // Ganho que caiu na segunda mas é da semana passada (ex.: Uber)
 function _semanaSelect(i) {
@@ -1677,6 +1683,15 @@ function _digitou(e) {
 }
 
 async function _mudou(e) {
+  // (17/12, Élton) Cofre: "Devolução de aporte" abre o campo de qual negócio; "Do meu dinheiro" tira a marca
+  const dt = e.target.closest('[data-cf-devtipo]');
+  if (dt) {
+    const id = dt.dataset.cfDevtipo; _mexidos.add(id);
+    if (dt.value === 'dev') { _devPend.add(id); _pintarLista(); return; }
+    _devPend.delete(id);
+    if (_marcas[id]?.fonte) { _marcas = await MP.salvarMarca(id, { fonte: '', valor: '', data: '' }); showToast('Marcação tirada.', 'success'); }
+    _pintarLista(); return;
+  }
   // Movimentos do Mercado Pago
   const sel = e.target.closest('[data-mp-marca], [data-mp-cat], [data-mp-neg], [data-mp-ref], [data-mp-de]'); if (!sel) return;
   const v = sel.value;
