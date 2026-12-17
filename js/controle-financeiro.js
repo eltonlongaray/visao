@@ -871,7 +871,7 @@ function _graficoHtml() {
     + (gTot && Object.keys(resTot).length ? (() => {
       const res = Object.entries(resTot).filter(([n, v]) => n !== '__inv' && Math.abs(v) > 0.005), tot = res.reduce((a, [, v]) => a + v, 0), inv = resTot.__inv || 0;
       const lin = (n, v, cls = '') => `<div class="cf-pct-lin ${cls}"><span>${n}</span><span><b class="${v >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${pct(v)}</b> <small>${brl(v)}</small></span></div>`;
-      return `<div class="cf-graf-pct"><div class="cf-pct-tit">🐷 Guardado do que tu ganhou ${_p.tipo === 'semana' ? 'na semana' : 'no mês'} (${brl(gTot)})</div>${res.map(([n, v]) => lin(_esc(n), v)).join('')}${res.length > 1 ? lin('Total', tot, 'cf-graf-tot') : ''}${Math.abs(inv) > 0.005 ? lin('📈 Investimento', inv) : ''}</div>`;
+      return `<div class="cf-graf-pct"><div class="cf-pct-tit">🐷 Guardado do que tu ganhou ${_p.tipo === 'semana' ? 'na semana' : 'no mês'} <span style="white-space:nowrap">(${brl(gTot)})</span></div>${res.map(([n, v]) => lin(_esc(n), v)).join('')}${res.length > 1 ? lin('Total', tot, 'cf-graf-tot') : ''}${Math.abs(inv) > 0.005 ? lin('📈 Investimento', inv) : ''}</div>`;
     })() : '');
   _pergRes = new Map();
   const pergHtml = '';
