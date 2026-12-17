@@ -849,31 +849,51 @@ function _graficoHtml() {
     else { f.p += v; const c = i.manual?.conta || ''; if (c.startsWith('cofre:') && MP.ehCofreDeConta(c.slice(6))) f.usado += v; }
   }
   for (const f of fatias) f.p += f.sep - Math.min(f.usado, f.p);
-  // Reserva: corre em ordem (o período antes do gráfico só aquece o valor guardado pra usar)
-  const perg = [];
-  const pre = andar(_p, -3), pra = {}, soma = () => Object.values(pra).reduce((a, b) => a + b, 0);
-  const mexer = per => { for (const i of _j.todos) { if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < per.ini || d > per.fim) continue;
+  // (17/12, Élton) Reserva no resultado da semana: guardar sai da conta e tirar entra (as barras seguem
+  // só com ganho e gasto de verdade). Embaixo, quanto de cada reserva ficou guardado sobre o que ganhou.
+  const at = fatias[2], porRes = {};
+  let guard = 0, tirou = 0, investiu = 0, resgInv = 0;
+  for (const i of _j.todos) {
+    if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < at.per.ini || d > at.per.fim) continue;
+    if (!i.manual && i.tipo === 'gasto' && _cat(i) === 'investimento') { investiu += Number(i.valor) || 0; porRes.__inv = (porRes.__inv || 0) + (Number(i.valor) || 0); continue; }
     const mv = _movReserva(i); if (!mv) continue;
-    // (15/12, Élton) Guardou na MESMA reserva de onde tinha tirado: pergunta se é o dinheiro do resgate voltando
-    // ou ganho novo. Sem resposta, conta como ganho novo (não mexe) e a pergunta fica na tela.
-    if (mv[1] < 0 && (pra[mv[0]] || 0) > 0.5) {
-      const r = _marcas[i.id]?.res;
-      if (r !== 'resgate') { if (!r) perg.push({ id: i.id, nome: mv[0], v: -mv[1], tirado: pra[mv[0]] }); continue; }
-    }
-    pra[mv[0]] = Math.max(0, (pra[mv[0]] || 0) + mv[1]); } };
-  mexer(pre);
-  for (const f of fatias) {
-    mexer(f.per);
-    let falta = f.coberto = Math.min(soma(), Math.max(0, f.p - f.g));
-    for (const k in pra) { const u = Math.min(pra[k], falta); pra[k] -= u; falta -= u; }
-    f.resta = soma();
+    if (_ehInvest(mv[0]) && !_ehReserva(mv[0])) { if (mv[1] > 0) resgInv += mv[1]; else investiu -= mv[1]; }
+    else if (mv[1] > 0) tirou += mv[1]; else guard -= mv[1];
+    const kr = _ehInvest(mv[0]) && !_ehReserva(mv[0]) ? '__inv' : mv[0]; porRes[kr] = (porRes[kr] || 0) - mv[1];
   }
-  const at = fatias[2], saldo = at.g - at.p + at.coberto;
-  const topoGraf = at.coberto && saldo >= 0 ? `<small>Reserva</small><b>🛟 ${brl(at.coberto)}</b>` : `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
-  const resLinha = at.coberto ? `<div class="cf-graf-res">🛟 <b>${brl(at.coberto)}</b> cobertos com a reserva${at.resta ? ` · restam <b>${brl(at.resta)}</b> pra usar` : ''}</div>`
-    : at.resta ? `<div class="cf-graf-res">🛟 <b>${brl(at.resta)}</b> da reserva separados pra usar</div>` : '';
-  _pergRes = new Map(perg.map(q => [q.id, q]));
-  const pergHtml = [..._pergRes.values()].map(q => _pergResHtml(q)).join('');
+  const saldo = at.g - at.p - guard + tirou - investiu + resgInv;
+  const topoGraf = `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
+  // (17/12, Élton) Quanto do que ganhou no período ficou em cada reserva (tirar mais do que guardou dá negativo)
+  const gTot = at.g, resTot = porRes;
+  const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
+  const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`].filter(Boolean);
+  const resLinha = (mov.length ? `<div class="cf-graf-res cf-graf-mov">${mov.map(x => `<span>${x}</span>`).join('')}</div>` : '')
+    // (17/12, Élton) Na semana só as linhas de cima; o quadradinho (reservas, total e meta) só no Mês
+    + (_j.todos.length && _p.tipo === 'mes' ? (() => {
+      // (17/12, Élton) Meta: guardar 20% do que ganha por mês (reserva + investimento)
+      const mIni = at.per.ini.slice(0, 8) + '01', mFim = diaISO(new Date(+at.per.ini.slice(0, 4), +at.per.ini.slice(5, 7), 0));
+      let gm = 0, nm = 0; const rm = {};
+      for (const i of _j.todos) {
+        if (i.status !== 'approved') continue; const d = dataEfetiva(i, m);
+        if (!i.manual && i.tipo === 'gasto' && _cat(i) === 'investimento') { if (d >= mIni && d <= mFim) { nm += Number(i.valor) || 0; rm.__inv = (rm.__inv || 0) + (Number(i.valor) || 0); } continue; }
+        const mv = _movReserva(i); if (mv) { if (d >= mIni && d <= mFim) { nm -= mv[1]; const kr = _ehInvest(mv[0]) && !_ehReserva(mv[0]) ? '__inv' : mv[0]; rm[kr] = (rm[kr] || 0) - mv[1]; } continue; }
+        if (_modal(i) === 'ganho' && !MP.DO_NEGOCIO.includes(_cat(i))) { const dc = _diaQueCai(i, m); if (dc >= mIni && dc <= mFim) gm += Number(i.valor) || 0; }
+      }
+      const META = 0.2, pm = gm ? nm / gm : 0, falta = Math.max(0, gm * META - nm);
+      const metaHtml = gm ? `<div class="cf-meta"><div class="cf-pct-lin"><span>🎯 Meta do mês: guardar 20%</span><span><b class="${pm >= META ? 'mp-v-mais' : pm < 0 ? 'mp-v-menos' : ''}">${pct2(pm)}</b></span></div>
+          <div class="cf-meta-barra"><i style="width:${Math.max(0, Math.min(100, pm / META * 100))}%"></i></div>
+          <small>${pm >= META ? `✅ Bateu a meta de ${MESES[+mIni.slice(5, 7) - 1]}! Guardou ${brl(nm)} de ${brl(gm)}.` : `Faltam <b>${brl(falta)}</b> pra guardar 20% de ${brl(gm)} (ganhos de ${MESES[+mIni.slice(5, 7) - 1]} até agora).`}</small></div>` : '';
+      // (17/12, Élton) Só o mês, pra não confundir com a semana
+      const gTot = gm, resTot = rm, pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`;
+      const res = Object.entries(resTot).filter(([n, v]) => n !== '__inv' && Math.abs(v) > 0.005), tot = res.reduce((a, [, v]) => a + v, 0), inv = resTot.__inv || 0;
+      const lin = (n, v, cls = '') => `<div class="cf-pct-lin ${cls}"><span>${n}</span><span><b class="${v >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${pct(v)}</b> <small>${brl(v)}</small></span></div>`;
+      const temLin = gTot && (res.length || Math.abs(inv) > 0.005);
+      if (!temLin && !metaHtml) return '';
+      if (!temLin) return `<div class="cf-graf-pct">${metaHtml}</div>`;
+      return `<div class="cf-graf-pct"><div class="cf-pct-tit">🐷 Guardado do que tu ganhou em ${MESES[+mIni.slice(5, 7) - 1]} <span style="white-space:nowrap">(${brl(gTot)})</span></div>${res.map(([n, v]) => lin(_esc(n), v)).join('')}${Math.abs(inv) > 0.005 ? lin('📈 Investimento', inv) : ''}${res.length + (Math.abs(inv) > 0.005 ? 1 : 0) > 1 ? lin('Total', tot + inv, 'cf-graf-tot') : ''}${metaHtml}</div>`;
+    })() : '');
+  _pergRes = new Map();
+  const pergHtml = '';
   const max = Math.max(...fatias.map(f => Math.max(f.g, f.p)), 1), alt = v => v ? Math.max(3, Math.round(v / max * 100)) : 0;
   return `<div class="mp-res cf-graf">
       ${_dobraTopo('graf', 'Ganhos e gastos', `<span class="cf-graf-sobra">${topoGraf}</span>`)}

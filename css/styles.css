@@ -10520,3 +10520,24 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .ag-horario-campo:active { transform: scale(.98); }
 .ag-horario-dia.fechado b, .ag-horario-fechado { opacity: .5; }
 .ag-horario-fechado { grid-column: 2 / 4; text-align: center; font-size: 14px; font-weight: 600; color: var(--text); }
+#cf-ov .cf-graf-pct { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
+#cf-ov .cf-graf-pct small { width: 100%; font-size: 12px; }
+#cf-ov .cf-graf-pct .cf-graf-tot { font-weight: 700; color: var(--text); }
+/* (17/12, Élton) Reservas num quadradinho, alinhado à esquerda */
+#cf-ov .cf-graf-mov { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+#cf-ov .cf-graf-pct { display: block; margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(245,158,11,.4); border-left: 4px solid #f59e0b; border-radius: 12px; background: var(--bg, #0b0f1a); text-align: left; }
+#cf-ov .cf-pct-tit { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+#cf-ov .cf-pct-lin { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; color: var(--muted); }
+#cf-ov .cf-pct-lin small { color: var(--muted); font-size: 12px; margin-left: 4px; }
+#cf-ov .cf-pct-lin b.mp-v-mais { color: #34d399; }
+#cf-ov .cf-pct-lin.cf-graf-tot { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; color: var(--text); font-weight: 700; }
+#cf-ov .cf-pct-lin b.mp-v-menos { color: #f87171; }
+#cf-ov .cf-meta { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 8px; }
+#cf-ov .cf-meta .cf-pct-lin { color: var(--text); font-weight: 700; }
+#cf-ov .cf-meta-barra { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin: 4px 0 6px; }
+#cf-ov .cf-meta-barra i { display: block; height: 100%; background: #f59e0b; border-radius: 99px; }
+#cf-ov .cf-meta small { color: var(--muted); font-size: 12.5px; }
+#cf-ov .cf-meta small b { color: var(--text); }
+#cf-ov .cf-graf-pct > .cf-meta:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+/* (17/12, Élton) Contorno simples igual ao "Horário de atendimento" da Agenda (sem faixa âmbar) */
+#cf-ov .cf-graf-pct { border: 1px solid var(--border); border-left: 1px solid var(--border); border-radius: 14px; background: var(--card); }
