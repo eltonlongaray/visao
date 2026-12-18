@@ -1317,6 +1317,7 @@ async function routeCommand(text) {
   if (REGISTER_TRIGGERS.test(tl)) {
     // "com lembrete" liga o sininho já na criação; sem falar nada, não liga.
     ditado.lembrete = /\bcom\s+(?:um\s+)?(?:lembrete|sininho|sino)\b/i.test(textoBruto);
+    ditado._texto = textoBruto;
     // Se "com lembrete" grudou na descrição, tira de lá (é comando, não detalhe).
     if (ditado.lembrete && ditado.descricao)
       ditado.descricao = ditado.descricao.replace(/\s*\bcom\s+(?:um\s+)?(?:lembrete|sininho|sino)\b/i, '').trim() || null;
@@ -2493,6 +2494,8 @@ function _showMarcacao(curName, done, date = new Date(), time = '') {
 
   const repWrap  = div.querySelector('[data-rep-wrap]');
   const bellEl   = div.querySelector('[data-bell]');
+  // (18/12, Élton) Compromisso já vem com o lembrete ligado (igual ao Ritual); "sem lembrete" desliga
+  if (!done && !ditado.lembrete && !/\bsem\s+(?:o\s+)?(?:lembrete|sininho|sino)\b/i.test(ditado._texto || '')) ditado.lembrete = true;
 
   // 🔁 Repetir: botão retrátil. Fechado = só o botão; toca e abre as opções
   // empilhadas. Sem "Não" — não escolher = não repete; clicar na escolhida desmarca.
