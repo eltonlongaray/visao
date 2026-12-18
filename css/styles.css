@@ -10546,3 +10546,10 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-uber-lucro span { color: var(--text); }
 #cf-ov .cf-uber-lucro b.mp-v-mais { color: #34d399; }
 #cf-ov .cf-uber-lucro b.mp-v-menos { color: #f87171; }
+/* (18/12, Élton) Gasto vermelho e Ganho verde: no Registrar Transação e nos filtros da aba Transações */
+#cf-pop .cf-modal .tab-btn[data-cf-modal="gasto"], #cf-ov .cf-seg-filtro .tab-btn[data-cf-filtro="gasto"] { color: #f87171; }
+#cf-pop .cf-modal .tab-btn[data-cf-modal="ganho"], #cf-ov .cf-seg-filtro .tab-btn[data-cf-filtro="ganho"] { color: #4ade80; }
+#cf-pop .cf-modal .tab-btn.active[data-cf-modal="gasto"], #cf-ov .cf-seg-filtro .tab-btn.active[data-cf-filtro="gasto"] { background: #dc2626; color: #fff; }
+#cf-pop .cf-modal .tab-btn.active[data-cf-modal="ganho"], #cf-ov .cf-seg-filtro .tab-btn.active[data-cf-filtro="ganho"] { background: #16a34a; color: #fff; }
+#cf-ov .cf-barra { user-select: none; -webkit-user-select: none; }
+#cf-ov .cf-barra::before { content: ''; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: color-mix(in srgb, var(--text) 35%, transparent); }

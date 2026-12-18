@@ -98,7 +98,7 @@ export async function abrirControle({ aba } = {}) {
   trapModalBack(() => { soltar(); window.removeEventListener('falcon:fin-mudou', mudou); _ov?.remove(); _ov = null; });
   _ov.querySelector('[data-cf-voltar]').addEventListener('click', () => history.back());
   // (11/12, Élton) Registrar fica numa barra fixa embaixo: toca e a folha sobe
-  _ov.querySelector('[data-cf-fab]').addEventListener('click', () => { if (!_reabrirRascunho()) _abrirForm('gasto'); });
+  _armarBarra(_ov.querySelector('[data-cf-fab]'));
   const sc = _ov.querySelector('#cf-scroll');
   sc.addEventListener('click', _clique);
   sc.addEventListener('change', _mudou);
@@ -882,21 +882,24 @@ function _graficoHtml() {
   // (17/12, Élton) Reserva no resultado da semana: guardar sai da conta e tirar entra (as barras seguem
   // só com ganho e gasto de verdade). Embaixo, quanto de cada reserva ficou guardado sobre o que ganhou.
   const at = fatias[2], porRes = {};
-  let guard = 0, tirou = 0, investiu = 0, resgInv = 0;
+  let guard = 0, tirou = 0, investiu = 0, resgInv = 0, aporte = 0, devolveu = 0;
   for (const i of _j.todos) {
     if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < at.per.ini || d > at.per.fim) continue;
+    // (17/12, Élton) Dinheiro teu que foi pro negócio sai da conta; o que o negócio te devolve no Pix entra
+    if (i.tipo === 'gasto' && _cat(i) === 'negocio') { aporte += Number(i.valor) || 0; continue; }
+    if (_ehDev(i)) { devolveu += Number(i.valor) || 0; continue; }
     if (!i.manual && i.tipo === 'gasto' && _cat(i) === 'investimento') { investiu += Number(i.valor) || 0; porRes.__inv = (porRes.__inv || 0) + (Number(i.valor) || 0); continue; }
     const mv = _movReserva(i); if (!mv) continue;
     if (_ehInvest(mv[0]) && !_ehReserva(mv[0])) { if (mv[1] > 0) resgInv += mv[1]; else investiu -= mv[1]; }
     else if (mv[1] > 0) tirou += mv[1]; else guard -= mv[1];
     const kr = _ehInvest(mv[0]) && !_ehReserva(mv[0]) ? '__inv' : mv[0]; porRes[kr] = (porRes[kr] || 0) - mv[1];
   }
-  const saldo = at.g - at.p - guard + tirou - investiu + resgInv;
+  const saldo = at.g - at.p - guard + tirou - investiu + resgInv - aporte + devolveu;
   const topoGraf = `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
   // (17/12, Élton) Quanto do que ganhou no período ficou em cada reserva (tirar mais do que guardou dá negativo)
   const gTot = at.g, resTot = porRes;
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
-  const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`].filter(Boolean);
+  const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`].filter(Boolean);
   const resLinha = (mov.length ? `<div class="cf-graf-res cf-graf-mov">${mov.map(x => `<span>${x}</span>`).join('')}</div>` : '')
     // (17/12, Élton) Na semana só as linhas de cima; o quadradinho (reservas, total e meta) só no Mês
     + (_j.todos.length && _p.tipo === 'mes' ? (() => {
@@ -1423,6 +1426,42 @@ function _reabrirRascunho() {
 }
 // (14/12, Élton) Editar abre ali dentro, pra baixo (igual ao cardzinho da transação), não na folha que sobe.
 // ancora = onde o formulário entra (o cardzinho aberto ou o card da Uber). Registrar continua na folha.
+// (18/12, Élton) A barra do Registrar Transação abre ARRASTANDO pra cima (não com toque). A setinha ainda abre
+// no toque, e o teclado (Enter) também, pra quem não consegue arrastar.
+function _armarBarra(bt) {
+  const abrir = () => { if (!_reabrirRascunho()) _abrirForm('gasto'); };
+  let y0 = null, dy = 0, naSeta = false;
+  bt.style.touchAction = 'none';
+  bt.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; naSeta = !!e.target.closest('.cf-setas'); bt.setPointerCapture?.(e.pointerId); });
+  bt.addEventListener('pointermove', e => {
+    if (y0 == null) return;
+    dy = Math.min(0, e.clientY - y0);
+    bt.style.transform = `translateY(${Math.max(dy, -60)}px)`;
+  });
+  const solta = () => {
+    if (y0 == null) return;
+    y0 = null; bt.style.transition = 'transform .18s'; bt.style.transform = '';
+    setTimeout(() => { bt.style.transition = ''; }, 200);
+    if (dy < -35) { bt.dataset.arrastou = '1'; setTimeout(() => { delete bt.dataset.arrastou; }, 350); abrir(); }
+  };
+  bt.addEventListener('pointerup', solta);
+  bt.addEventListener('pointercancel', solta);
+  bt.addEventListener('click', e => {
+    if (bt.dataset.arrastou) { delete bt.dataset.arrastou; return; }
+    if (e.detail === 0 || naSeta) abrir();   // (a captura do dedo faz o clique vir do botão todo)
+  });
+}
+// No topo da folha, arrastar pra baixo fecha (o toque no título já fechava)
+function _armarFecharArrastando(tit) {
+  if (!tit) return;
+  let y0 = null;
+  tit.style.touchAction = 'none';
+  tit.addEventListener('pointerdown', e => { y0 = e.clientY; tit.setPointerCapture?.(e.pointerId); });
+  tit.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 40) { tit.dataset.arrastou = '1'; setTimeout(() => { delete tit.dataset.arrastou; }, 350); _fecharForm(); } y0 = null; });
+  // o clique que vem depois do arrastar não pode fechar de novo
+  tit.addEventListener('click', e => { if (tit.dataset.arrastou) { delete tit.dataset.arrastou; e.stopPropagation(); } }, true);
+  tit.addEventListener('pointercancel', () => { y0 = null; });
+}
 function _abrirForm(tipo, t = null, pre = null, ancora = null) {
   const dentro = !!(t && ancora);
   if (_pop && (_pop.classList.contains('cf-pop-dentro') !== dentro || (dentro && _pop.parentNode !== ancora))) {
@@ -1447,6 +1486,7 @@ function _abrirForm(tipo, t = null, pre = null, ancora = null) {
   const modal = [['gasto', 'Gasto'], ['ganho', 'Ganho'], ['transf', '🔁 Transferência']];
   _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit" data-cf-cancelar><span>${t ? `Editar ${NOME[tipo][0].toUpperCase() + NOME[tipo].slice(1)}` : 'Registrar Transação'}</span><button class="cf-setas" data-cf-cancelar type="button" aria-label="Fechar">${_setas(false)}</button></div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
+  if (!dentro) _armarFecharArrastando(_pop.querySelector('.cf-pop-tit'));
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
   _repeteMp(_pop.querySelector('.cf-form'));
   if (dentro) requestAnimationFrame(() => _pop?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
