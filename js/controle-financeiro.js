@@ -1412,6 +1412,12 @@ function _irAba(aba) {
 let _pop = null, _fecharPop = null, _descartar = false;
 // (12/12, Élton) Fechar pela seta, tocar fora ou voltar do celular só ESCONDE o pop-up:
 // o que foi digitado fica guardado até tocar em Cancelar ou Salvar.
+// Quanto a folha desce pra ficar com o título exatamente onde fica a barra do Registrar
+function _ateBarra(folha) {
+  const bt = _ov?.querySelector('.cf-barra');
+  const hb = bt && !bt.hidden ? bt.offsetHeight : 0;
+  return Math.max(0, folha.offsetHeight - hb);
+}
 function _aoFecharPop() {
   _fecharPop = null;
   const p = _pop;
@@ -1424,7 +1430,8 @@ function _aoFecharPop() {
   const folha = p && !p.hidden && !p.classList.contains('cf-pop-dentro') ? p.querySelector('.cf-pop') : null;
   if (!folha) return fim();
   folha.style.animation = 'none';
-  folha.style.transition = 'transform .22s ease-in'; folha.style.transform = 'translateY(100%)';
+  // (18/12, Élton) Desce só até a altura da barra (o título dela vira a barra), não passa por baixo
+  folha.style.transition = 'transform .22s ease-in'; folha.style.transform = `translateY(${_ateBarra(folha)}px)`;
   p.style.transition = 'background-color .22s'; p.style.backgroundColor = 'transparent';
   setTimeout(() => { fim(); folha.style.transition = folha.style.transform = ''; p.style.transition = p.style.backgroundColor = ''; }, 230);
 }
@@ -1487,6 +1494,7 @@ function _armarFecharArrastando(tit) {
   tit.addEventListener('pointermove', e => {
     if (y0 == null || !folha) return;
     dy = Math.max(0, e.clientY - y0);
+    dy = Math.min(dy, _ateBarra(folha));
     if (dy > 4) { folha.style.animation = 'none'; folha.style.transition = 'none'; folha.style.transform = `translateY(${dy}px)`; }
   });
   const solta = () => {
@@ -1494,7 +1502,8 @@ function _armarFecharArrastando(tit) {
     y0 = null; const f = folha; folha = null;
     if (!f || dy <= 4) return;                      // foi só um toque: o clique fecha (descendo)
     tit.dataset.arrastou = '1'; setTimeout(() => { delete tit.dataset.arrastou; }, 350);
-    if (dy > 80) _fecharForm();
+    // soltando embaixo: já começa a descer daqui, sem esperar
+    if (dy > 80) { f.style.transition = 'transform .22s ease-in'; f.style.transform = `translateY(${_ateBarra(f)}px)`; _fecharForm(); }
     else { f.style.transition = 'transform .18s ease-out'; f.style.transform = 'translateY(0)'; setTimeout(() => { f.style.transition = f.style.transform = ''; }, 200); }
   };
   tit.addEventListener('pointerup', solta);
@@ -1534,8 +1543,13 @@ function _abrirForm(tipo, t = null, pre = null, ancora = null) {
 }
 function _fecharForm(descartar = false) {
   _descartar = descartar;
-  if (_fecharPop) _fecharPop();
+  if (_fecharPop) {
+    const p = _pop, f = _fecharPop; f();
+    // (18/12) Garantia: se o voltar do celular não avisar, fecha mesmo assim (a folha não fica parada no meio)
+    setTimeout(() => { if (_pop === p && p && !p.hidden && _fecharPop !== f) return; if (_pop === p && p && !p.hidden) { _fecharPop = null; _aoFecharPop(); } }, 400);
+  }
   else if (descartar) { _descartar = false; _pop?.remove(); _pop = null; _form = null; }
+  else if (_pop && !_pop.hidden) _aoFecharPop();
 }
 // O Pet abre o pop-up já preenchido com o que a pessoa falou: ela confere e toca em Registrar
 function _preencher(f, pre) {
