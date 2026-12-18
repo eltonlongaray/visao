@@ -1430,22 +1430,26 @@ function _reabrirRascunho() {
 // no toque, e o teclado (Enter) também, pra quem não consegue arrastar.
 function _armarBarra(bt) {
   const abrir = () => { if (!_reabrirRascunho()) _abrirForm('gasto'); };
-  let y0 = null, dy = 0, naSeta = false;
+  // (17/12, Élton) A barra não descola do rodapé: ela cresce pra cima, presa embaixo, acompanhando o dedo
+  let y0 = null, dy = 0, h0 = 0, naSeta = false;
   bt.style.touchAction = 'none';
-  bt.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; naSeta = !!e.target.closest('.cf-setas'); bt.setPointerCapture?.(e.pointerId); });
+  bt.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; h0 = bt.offsetHeight; naSeta = !!e.target.closest('.cf-setas'); bt.style.transition = ''; bt.setPointerCapture?.(e.pointerId); });
   bt.addEventListener('pointermove', e => {
     if (y0 == null) return;
     dy = Math.min(0, e.clientY - y0);
-    bt.style.transform = `translateY(${Math.max(dy, -60)}px)`;
+    bt.style.height = `${h0 + Math.min(-dy, 160)}px`;
   });
   const solta = () => {
     if (y0 == null) return;
-    y0 = null; bt.style.transition = 'transform .18s'; bt.style.transform = '';
+    y0 = null;
+    const abre = dy < -35;
+    bt.style.transition = 'height .18s ease-out'; bt.style.height = '';
     setTimeout(() => { bt.style.transition = ''; }, 200);
-    if (dy < -35) { bt.dataset.arrastou = '1'; setTimeout(() => { delete bt.dataset.arrastou; }, 350); abrir(); }
+    if (abre) { bt.dataset.arrastou = '1'; setTimeout(() => { delete bt.dataset.arrastou; }, 350); abrir(); }
   };
   bt.addEventListener('pointerup', solta);
   bt.addEventListener('pointercancel', solta);
+  bt.addEventListener('lostpointercapture', solta);
   bt.addEventListener('click', e => {
     if (bt.dataset.arrastou) { delete bt.dataset.arrastou; return; }
     if (e.detail === 0 || naSeta) abrir();   // (a captura do dedo faz o clique vir do botão todo)
