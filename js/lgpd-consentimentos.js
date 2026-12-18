@@ -15,7 +15,9 @@ import { supabase } from './config-supabase.js';
 // ═══════════════════════════════════════════════════════════════
 // BLOCO 1: VERSÕES (incrementar quando mudar o texto legal)
 // ═══════════════════════════════════════════════════════════════
-export const TERMS_VERSION    = 1;  // Termos de Uso + Política de Privacidade
+// Termos de Uso + Política de Privacidade. A política de 18/12/2026 só vale (e só
+// pede novo aceite) em 25/12: prometemos 7 dias de aviso pra mudança importante.
+export const TERMS_VERSION    = Date.now() >= Date.parse('2026-12-25T00:00:00-03:00') ? 2 : 1;
 export const PESSOAL_VERSION  = 1;  // Consentimento de dados de saúde (Pessoal)
 
 

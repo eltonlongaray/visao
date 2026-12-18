@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════
 // FALCON · Exclusão de conta (LGPD Art. 18, VI)
-// Apaga TODOS os dados do usuário no Postgres (via RLS). O registro de
-// auth em si (só email) precisa de um Edge Function admin pra sumir — TODO.
+// Quem apaga é o servidor (Edge Function "excluir-conta"): registros, arquivos,
+// contas conectadas e o próprio login. Aqui só pede e limpa o aparelho.
 // ═══════════════════════════════════════════════════════════════
 // ─── ÍNDICE ──────────────────────────────────────────────────
 // BLOCO 1 — PUBLIC API (excluir conta)
@@ -13,33 +13,30 @@ import { supabase } from './config-supabase.js';
 import * as biometric from './biometria.js';
 import { desligarAvisosDoAparelho } from './notificacoes.js';
 
-// Ordem: filhos antes de pais (por via das dúvidas; RLS + on delete cascade cobrem também)
-const USER_TABLES = ['tasks', 'days', 'week_notes', 'consents', 'activities', 'categories', 'shifts', 'profiles'];
+const FN_URL = 'https://snbxaudykjpqqgocgaoz.supabase.co/functions/v1/excluir-conta';
 
 
 // ═══════════════════════════════════════════════════════════════
 // BLOCO 1: PUBLIC API
 // ═══════════════════════════════════════════════════════════════
-// Retorna { firestore: true, auth: 'signed-out' } (mantém a chave 'firestore'
-// só pra não quebrar quem consome; hoje é Postgres).
+// Só volta sem erro se o servidor confirmou que apagou tudo.
 export async function deleteMyAccount() {
-  const user = auth.currentUser;
-  if (!user) throw new Error('Não autenticado');
-  const uid = user.uid;
+  const { data } = await supabase.auth.getSession();
+  const jwt = data?.session?.access_token;
+  if (!jwt) throw new Error('Faça login de novo pra concluir.');
+  const r = await fetch(FN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt}` },
+    body: JSON.stringify({ confirmar: 'EXCLUIR' }),
+  }).catch(() => null);   // sem internet ou servidor fora
+  const j = await r?.json().catch(() => ({})) || {};
+  if (!r?.ok || j.ok !== true) throw new Error(j.erro || 'Não deu pra excluir agora. Sua conta continua aqui: tente de novo em alguns minutos.');
 
-  // 1) Limpa a bio local pra não deixar órfã
+  // A conta já não existe: limpa o que ficou neste aparelho
   biometric.disable();
-
-  // 2) Apaga todos os dados do usuário (RLS já escopa; filtro explícito por segurança)
-  for (const table of USER_TABLES) {
-    const { error } = await supabase.from(table).delete().eq('user_id', uid);
-    if (error) console.warn('[delete]', table, error.message);
-  }
-
-  // 3) Desloga. O registro de auth (só email) é removido por Edge Function admin depois.
   await desligarAvisosDoAparelho();
-  await supabase.auth.signOut();
-  return { firestore: true, auth: 'signed-out' };
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  try { localStorage.clear(); sessionStorage.clear(); } catch {}
 }
 
 

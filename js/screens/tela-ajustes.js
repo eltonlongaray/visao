@@ -573,7 +573,7 @@ async function wire(app) {
 
   // ── Excluir conta ──
   app.querySelector('#deleteAccountBtn')?.addEventListener('click', async () => {
-    const ok1 = await confirmModal({ title: '⚠️ Excluir conta?', message: 'TODOS os seus dados (atividades, ritual, reflexões, sono, hidratação) serão APAGADOS PARA SEMPRE. Esta ação não pode ser desfeita.', confirmText: 'Continuar', cancelText: 'Cancelar', danger: true });
+    const ok1 = await confirmModal({ title: '⚠️ Excluir conta?', message: 'TUDO será APAGADO PARA SEMPRE: rotina, saúde, dinheiro, clientes, fichas, agenda, fotos, contas conectadas e o seu login. Não dá pra desfazer.', confirmText: 'Continuar', cancelText: 'Cancelar', danger: true, chainedFlow: true });   // sem chainedFlow o 2º aviso se fecha sozinho
     if (!ok1) return;
     const ok2 = await confirmModal({ title: 'Tem certeza absoluta?', message: 'Última chance. Após confirmar, sua conta e seus dados serão eliminados imediatamente.', confirmText: 'Sim, excluir tudo', cancelText: 'Voltar', danger: true });
     if (!ok2) return;
@@ -582,18 +582,13 @@ async function wire(app) {
     const btn = app.querySelector('#deleteAccountBtn');
     btn.disabled = true; btn.style.opacity = '0.6';
     try {
-      const result = await deleteMyAccount();
-      if (result.auth === 'requires-recent-login') {
-        showToast('Por segurança, faça login de novo pra concluir.', 'info');
-        try { await signOut(auth); } catch {}
-        navigate('/login'); return;
-      }
+      await deleteMyAccount();
       showToast('Conta excluída com sucesso. Até logo!', 'success');
       try { await signOut(auth); } catch {}
       navigate('/login');
     } catch (err) {
       console.error('[ajustes] delete account:', err);
-      showToast('Erro ao excluir. Tente novamente em alguns minutos.', 'error');
+      showToast(err.message || 'Erro ao excluir. Tente novamente em alguns minutos.', 'error');
       btn.disabled = false; btn.style.opacity = '1';
     }
   });
