@@ -94,6 +94,19 @@ export default {
       const r = await env.PROVAS.list({ prefix: quem.id + '/', limit: 500 });
       return json(req, { arquivos: r.objects.map(o => ({ caminho: o.key, criado: o.uploaded })) });
     }
+    // DELETE /conta → apaga TODOS os arquivos de quem está logado (excluir conta)
+    if (req.method === 'DELETE' && url.pathname === '/conta') {
+      let apagados = 0;
+      for (const balde of [env.PROVAS, env.ARQUIVOS]) {
+        for (;;) {
+          const r = await balde.list({ prefix: quem.id + '/', limit: 1000 });
+          if (!r.objects.length) break;
+          await balde.delete(r.objects.map(o => o.key));
+          apagados += r.objects.length;
+        }
+      }
+      return json(req, { ok: true, apagados });
+    }
     if (!url.pathname.startsWith('/o/') || !CAMINHO_OK.test(caminho)) return json(req, { erro: 'caminho' }, 400);
     const meu = caminho.startsWith(quem.id + '/');
 

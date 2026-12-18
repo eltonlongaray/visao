@@ -316,6 +316,21 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
+    // DELETE /conta — esquece aparelhos e lembretes de quem está logado (excluir conta).
+    // Vem do servidor, sem X-API-Key: quem prova a conta é o token do login.
+    if (req.method === 'DELETE' && url.pathname === '/conta') {
+      const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+        headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: req.headers.get('Authorization') || '' },
+      });
+      const userId = r.ok ? (await r.json())?.id : null;
+      if (!userId) return json({ error: 'unauthorized' }, 401);
+      await env.KV.delete(`sub_${userId}`);
+      const all = JSON.parse((await env.KV.get('sched_index')) || '[]');
+      const resto = all.filter(e => e && e.userId !== userId);
+      if (resto.length !== all.length) await env.KV.put('sched_index', JSON.stringify(resto));
+      return json({ ok: true });
+    }
+
     if (!authOk(req, env)) {
       return json({ error: 'unauthorized' }, 401);
     }
