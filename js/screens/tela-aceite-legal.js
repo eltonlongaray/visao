@@ -30,7 +30,7 @@ export function renderLegalConsent(app) {
         </p>
 
         <ul class="consent-gate-bullets">
-          <li><span class="cgb-ic">🔒</span> Seus dados ficam só com você</li>
+          <li><span class="cgb-ic">🔒</span> Não vendemos os seus dados</li>
           <li><span class="cgb-ic">⚖️</span> Em conformidade com a LGPD</li>
           <li><span class="cgb-ic">📥</span> Pode exportar ou apagar tudo a qualquer hora</li>
         </ul>

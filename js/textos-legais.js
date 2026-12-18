@@ -9,7 +9,7 @@
 // Arquivo único: Exporta textos completos dos Termos de Uso e Política de Privacidade
 // ─────────────────────────────────────────────────────────────
 
-export const VIGENCIA = '14 de julho de 2026';
+export const VIGENCIA = '25 de dezembro de 2026';   // Termos
 export const CONTATO_DPO = 'elton.longaray483@gmail.com';
 export const RESPONSAVEL = 'Élton de Oliveira Longaray';
 
@@ -19,13 +19,12 @@ export const RESPONSAVEL = 'Élton de Oliveira Longaray';
 // ═══════════════════════════════════════════════════════════════
 export const TERMOS_HTML = `
   <h1>Termos de Uso · Falcon</h1>
-  <p class="legal-meta">Vigência: ${VIGENCIA}</p>
+  <p class="legal-meta">Publicados em 18 de dezembro de 2026 · Valem a partir de ${VIGENCIA}</p>
 
   <h2>1. O que é o Falcon</h2>
   <p>
-    Falcon é um aplicativo pessoal de planejamento estratégico que ajuda você
-    a organizar sua rotina, acompanhar hábitos e refletir sobre seu desempenho.
-    Atualmente é um projeto pessoal, oferecido gratuitamente em fase de testes.
+    O Falcon é um aplicativo para organizar a sua rotina, a sua saúde, o seu
+    dinheiro e o seu negócio.
   </p>
 
   <h2>2. Cadastro e Conta</h2>
@@ -37,7 +36,11 @@ export const TERMOS_HTML = `
   </ul>
 
   <h2>3. Uso permitido</h2>
-  <p>O Falcon deve ser usado exclusivamente para <strong>uso pessoal e não comercial</strong>.</p>
+  <p>
+    Você pode usar o Falcon na sua vida pessoal e no seu negócio. Não é permitido
+    revender o acesso nem emprestar a sua conta. Se você guarda dados de clientes,
+    é responsável por ter autorização deles e por usar esses dados conforme a lei.
+  </p>
   <p>É proibido:</p>
   <ul>
     <li>Tentar acessar dados de outros usuários ou burlar a autenticação.</li>
@@ -45,14 +48,24 @@ export const TERMOS_HTML = `
     <li>Usar o app pra qualquer atividade ilegal.</li>
   </ul>
 
-  <h2>4. Conteúdo do usuário</h2>
+  <h2>4. Planos e pagamento</h2>
+  <p>
+    O Falcon tem planos pagos. O preço e o que está incluído aparecem antes da
+    contratação. Você pode cancelar quando quiser e continua usando até o fim do
+    período já pago. Se contratou pela internet, pode desistir em até 7 dias e
+    receber o dinheiro de volta. Se o preço mudar, avisamos com pelo menos 30 dias
+    de antecedência. Quem usa uma conta gratuita só passa a pagar se contratar um
+    plano.
+  </p>
+
+  <h2>5. Conteúdo do usuário</h2>
   <p>
     Todo conteúdo que você cadastra no app (atividades, reflexões, rotinas) é seu.
     Você nos concede apenas o necessário pra exibir esse conteúdo pra você mesmo
     e gerar os gráficos/insights do app.
   </p>
 
-  <h2>5. Disponibilidade do serviço</h2>
+  <h2>6. Disponibilidade do serviço</h2>
   <p>
     O Falcon é oferecido <strong>"como está"</strong>. Não garantimos disponibilidade
     100% do tempo nem ausência de bugs. Em caso de manutenção ou falhas, faremos
@@ -60,7 +73,7 @@ export const TERMOS_HTML = `
     de dados decorrentes de problemas técnicos ou força maior.
   </p>
 
-  <h2>6. Encerramento</h2>
+  <h2>7. Encerramento</h2>
   <p>
     Você pode encerrar sua conta a qualquer momento pela tela de Ajustes do app
     ("Excluir minha conta"). Após o encerramento, todos os seus dados são
@@ -71,21 +84,21 @@ export const TERMOS_HTML = `
     com aviso prévio quando possível.
   </p>
 
-  <h2>7. Alterações nos Termos</h2>
+  <h2>8. Alterações nos Termos</h2>
   <p>
     Podemos atualizar estes Termos a qualquer momento. Mudanças relevantes
     serão comunicadas com pelo menos <strong>7 dias de antecedência</strong>
     e exigirão novo aceite na próxima entrada do app.
   </p>
 
-  <h2>8. Lei e Foro</h2>
+  <h2>9. Lei e Foro</h2>
   <p>
     Estes Termos seguem as leis brasileiras (Marco Civil da Internet, LGPD e
     Código de Defesa do Consumidor quando aplicável). Foro eleito: comarca de
     Porto Alegre/RS.
   </p>
 
-  <h2>9. Contato</h2>
+  <h2>10. Contato</h2>
   <p>
     Para dúvidas, sugestões ou exercer seus direitos:
     <a href="mailto:${CONTATO_DPO}">${CONTATO_DPO}</a>

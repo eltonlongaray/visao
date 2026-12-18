@@ -84,7 +84,7 @@ export default {
   // ── Ajustes ──────────────────────────────────────────────────
   'ajustes.title':       '⚙️ Settings',
   'ajustes.sub':         'Your account, your data, your preferences.',
-  'ajustes.plan':        'Logged in · Free plan',
+  'ajustes.plan':        'Logged in',
   'ajustes.bio.title':   'Biometric lock',
   'ajustes.bio.sub':     'Face ID, fingerprint or device PIN',
   'ajustes.security':    '🔐 Security',

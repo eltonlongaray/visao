@@ -84,7 +84,7 @@ export default {
   // ── Ajustes ──────────────────────────────────────────────────
   'ajustes.title':       '⚙️ Ajustes',
   'ajustes.sub':         'Sua conta, seus dados e suas preferências.',
-  'ajustes.plan':        'Logado · Plano gratuito',
+  'ajustes.plan':        'Logado',
   'ajustes.bio.title':   'Bloqueio biométrico',
   'ajustes.bio.sub':     'Face ID, digital ou senha do celular',
   'ajustes.security':    '🔐 Segurança',
