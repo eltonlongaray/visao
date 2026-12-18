@@ -10553,3 +10553,5 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-pop .cf-modal .tab-btn.active[data-cf-modal="ganho"], #cf-ov .cf-seg-filtro .tab-btn.active[data-cf-filtro="ganho"] { background: #16a34a; color: #fff; }
 #cf-ov .cf-barra { user-select: none; -webkit-user-select: none; }
 #cf-ov .cf-barra::before { content: ''; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: color-mix(in srgb, var(--text) 35%, transparent); }
+/* (17/12) Arrastando, a barra cresce presa ao rodapé: o título fica em cima */
+#cf-ov .cf-barra { align-items: flex-start; }
