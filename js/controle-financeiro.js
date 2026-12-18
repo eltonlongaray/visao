@@ -98,7 +98,7 @@ export async function abrirControle({ aba } = {}) {
   trapModalBack(() => { soltar(); window.removeEventListener('falcon:fin-mudou', mudou); _ov?.remove(); _ov = null; });
   _ov.querySelector('[data-cf-voltar]').addEventListener('click', () => history.back());
   // (11/12, Élton) Registrar fica numa barra fixa embaixo: toca e a folha sobe
-  _ov.querySelector('[data-cf-fab]').addEventListener('click', () => { if (!_reabrirRascunho()) _abrirForm('gasto'); });
+  _armarBarra(_ov.querySelector('[data-cf-fab]'));
   const sc = _ov.querySelector('#cf-scroll');
   sc.addEventListener('click', _clique);
   sc.addEventListener('change', _mudou);
@@ -1423,6 +1423,42 @@ function _reabrirRascunho() {
 }
 // (14/12, Élton) Editar abre ali dentro, pra baixo (igual ao cardzinho da transação), não na folha que sobe.
 // ancora = onde o formulário entra (o cardzinho aberto ou o card da Uber). Registrar continua na folha.
+// (18/12, Élton) A barra do Registrar Transação abre ARRASTANDO pra cima (não com toque). A setinha ainda abre
+// no toque, e o teclado (Enter) também, pra quem não consegue arrastar.
+function _armarBarra(bt) {
+  const abrir = () => { if (!_reabrirRascunho()) _abrirForm('gasto'); };
+  let y0 = null, dy = 0, naSeta = false;
+  bt.style.touchAction = 'none';
+  bt.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; naSeta = !!e.target.closest('.cf-setas'); bt.setPointerCapture?.(e.pointerId); });
+  bt.addEventListener('pointermove', e => {
+    if (y0 == null) return;
+    dy = Math.min(0, e.clientY - y0);
+    bt.style.transform = `translateY(${Math.max(dy, -60)}px)`;
+  });
+  const solta = () => {
+    if (y0 == null) return;
+    y0 = null; bt.style.transition = 'transform .18s'; bt.style.transform = '';
+    setTimeout(() => { bt.style.transition = ''; }, 200);
+    if (dy < -35) { bt.dataset.arrastou = '1'; setTimeout(() => { delete bt.dataset.arrastou; }, 350); abrir(); }
+  };
+  bt.addEventListener('pointerup', solta);
+  bt.addEventListener('pointercancel', solta);
+  bt.addEventListener('click', e => {
+    if (bt.dataset.arrastou) { delete bt.dataset.arrastou; return; }
+    if (e.detail === 0 || naSeta) abrir();   // (a captura do dedo faz o clique vir do botão todo)
+  });
+}
+// No topo da folha, arrastar pra baixo fecha (o toque no título já fechava)
+function _armarFecharArrastando(tit) {
+  if (!tit) return;
+  let y0 = null;
+  tit.style.touchAction = 'none';
+  tit.addEventListener('pointerdown', e => { y0 = e.clientY; tit.setPointerCapture?.(e.pointerId); });
+  tit.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 40) { tit.dataset.arrastou = '1'; setTimeout(() => { delete tit.dataset.arrastou; }, 350); _fecharForm(); } y0 = null; });
+  // o clique que vem depois do arrastar não pode fechar de novo
+  tit.addEventListener('click', e => { if (tit.dataset.arrastou) { delete tit.dataset.arrastou; e.stopPropagation(); } }, true);
+  tit.addEventListener('pointercancel', () => { y0 = null; });
+}
 function _abrirForm(tipo, t = null, pre = null, ancora = null) {
   const dentro = !!(t && ancora);
   if (_pop && (_pop.classList.contains('cf-pop-dentro') !== dentro || (dentro && _pop.parentNode !== ancora))) {
@@ -1447,6 +1483,7 @@ function _abrirForm(tipo, t = null, pre = null, ancora = null) {
   const modal = [['gasto', 'Gasto'], ['ganho', 'Ganho'], ['transf', '🔁 Transferência']];
   _pop.querySelector('.cf-pop').innerHTML = `<div class="cf-pop-tit" data-cf-cancelar><span>${t ? `Editar ${NOME[tipo][0].toUpperCase() + NOME[tipo].slice(1)}` : 'Registrar Transação'}</span><button class="cf-setas" data-cf-cancelar type="button" aria-label="Fechar">${_setas(false)}</button></div>` + (t ? '' : `<div class="tab-switch cf-modal">${modal.map(([k, n]) =>
     `<button class="tab-btn ${k === tipo ? 'active' : ''}" data-cf-modal="${k}" type="button">${n}</button>`).join('')}</div>`) + _formHtml(tipo, t);
+  if (!dentro) _armarFecharArrastando(_pop.querySelector('.cf-pop-tit'));
   if (pre) _preencher(_pop.querySelector('.cf-form'), pre);
   _repeteMp(_pop.querySelector('.cf-form'));
   if (dentro) requestAnimationFrame(() => _pop?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
