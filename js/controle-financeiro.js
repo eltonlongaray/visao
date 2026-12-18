@@ -1414,8 +1414,19 @@ let _pop = null, _fecharPop = null, _descartar = false;
 // o que foi digitado fica guardado até tocar em Cancelar ou Salvar.
 function _aoFecharPop() {
   _fecharPop = null;
-  if (!_descartar && _pop && !_form?.t) { _pop.hidden = true; return; }
-  _descartar = false; _pop?.remove(); _pop = null; _form = null;
+  const p = _pop;
+  const fim = () => {
+    if (_pop !== p) return;
+    if (!_descartar && _pop && !_form?.t) { _pop.hidden = true; return; }
+    _descartar = false; _pop?.remove(); _pop = null; _form = null;
+  };
+  // (18/12, Élton) A folha desce até sumir (não some de uma vez), saindo de onde o dedo deixou
+  const folha = p && !p.hidden && !p.classList.contains('cf-pop-dentro') ? p.querySelector('.cf-pop') : null;
+  if (!folha) return fim();
+  folha.style.animation = 'none';
+  folha.style.transition = 'transform .22s ease-in'; folha.style.transform = 'translateY(100%)';
+  p.style.transition = 'background-color .22s'; p.style.backgroundColor = 'transparent';
+  setTimeout(() => { fim(); folha.style.transition = folha.style.transform = ''; p.style.transition = p.style.backgroundColor = ''; }, 230);
 }
 // O voltar do celular só fecha o pop-up que estava aberto quando ele foi armado
 function _armar() { const meu = _pop; _fecharPop = trapModalBack(() => { if (_pop === meu) _aoFecharPop(); }); }
@@ -1430,22 +1441,34 @@ function _reabrirRascunho() {
 // no toque, e o teclado (Enter) também, pra quem não consegue arrastar.
 function _armarBarra(bt) {
   const abrir = () => { if (!_reabrirRascunho()) _abrirForm('gasto'); };
-  // (17/12, Élton) A barra não descola do rodapé: ela cresce pra cima, presa embaixo, acompanhando o dedo
-  let y0 = null, dy = 0, h0 = 0, naSeta = false;
+  // (18/12, Élton) Arrastar pra cima puxa a FOLHA de verdade: ela sai de trás da barra e acompanha o dedo.
+  // Soltando no alto, termina de abrir; soltando baixo, desce de volta.
+  let y0 = null, d = 0, folha = null, H = 0, hb = 0, naSeta = false;
   bt.style.touchAction = 'none';
-  bt.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; h0 = bt.offsetHeight; naSeta = !!e.target.closest('.cf-setas'); bt.style.transition = ''; bt.setPointerCapture?.(e.pointerId); });
+  bt.addEventListener('pointerdown', e => { y0 = e.clientY; d = 0; folha = null; hb = bt.offsetHeight; naSeta = !!e.target.closest('.cf-setas'); bt.setPointerCapture?.(e.pointerId); });
   bt.addEventListener('pointermove', e => {
     if (y0 == null) return;
-    dy = Math.min(0, e.clientY - y0);
-    bt.style.height = `${h0 + Math.min(-dy, 160)}px`;
+    d = Math.max(0, y0 - e.clientY);
+    if (!folha && d > 6) {
+      abrir();
+      folha = _pop?.querySelector('.cf-pop'); if (!folha) return;
+      folha.style.animation = 'none'; folha.style.transition = 'none';
+      H = folha.offsetHeight;
+    }
+    if (!folha) return;
+    const tr = Math.max(0, H - hb - d);
+    folha.style.transform = `translateY(${tr}px)`;
   });
   const solta = () => {
     if (y0 == null) return;
     y0 = null;
-    const abre = dy < -35;
-    bt.style.transition = 'height .18s ease-out'; bt.style.height = '';
-    setTimeout(() => { bt.style.transition = ''; }, 200);
-    if (abre) { bt.dataset.arrastou = '1'; setTimeout(() => { delete bt.dataset.arrastou; }, 350); abrir(); }
+    if (!folha) return;
+    const f = folha; folha = null;
+    bt.dataset.arrastou = '1'; setTimeout(() => { delete bt.dataset.arrastou; }, 350);
+    if (d > Math.min(110, H * 0.22)) {
+      f.style.transition = 'transform .2s ease-out'; f.style.transform = 'translateY(0)';
+      setTimeout(() => { f.style.transition = f.style.transform = ''; }, 220);
+    } else _fecharForm();
   };
   bt.addEventListener('pointerup', solta);
   bt.addEventListener('pointercancel', solta);
@@ -1455,16 +1478,30 @@ function _armarBarra(bt) {
     if (e.detail === 0 || naSeta) abrir();   // (a captura do dedo faz o clique vir do botão todo)
   });
 }
-// No topo da folha, arrastar pra baixo fecha (o toque no título já fechava)
+// No topo da folha, arrastar pra baixo leva a folha junto com o dedo; soltando embaixo, ela desce e fecha
 function _armarFecharArrastando(tit) {
   if (!tit) return;
-  let y0 = null;
+  let y0 = null, dy = 0, folha = null;
   tit.style.touchAction = 'none';
-  tit.addEventListener('pointerdown', e => { y0 = e.clientY; tit.setPointerCapture?.(e.pointerId); });
-  tit.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 40) { tit.dataset.arrastou = '1'; setTimeout(() => { delete tit.dataset.arrastou; }, 350); _fecharForm(); } y0 = null; });
+  tit.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; folha = tit.closest('.cf-pop'); tit.setPointerCapture?.(e.pointerId); });
+  tit.addEventListener('pointermove', e => {
+    if (y0 == null || !folha) return;
+    dy = Math.max(0, e.clientY - y0);
+    if (dy > 4) { folha.style.animation = 'none'; folha.style.transition = 'none'; folha.style.transform = `translateY(${dy}px)`; }
+  });
+  const solta = () => {
+    if (y0 == null) return;
+    y0 = null; const f = folha; folha = null;
+    if (!f || dy <= 4) return;                      // foi só um toque: o clique fecha (descendo)
+    tit.dataset.arrastou = '1'; setTimeout(() => { delete tit.dataset.arrastou; }, 350);
+    if (dy > 80) _fecharForm();
+    else { f.style.transition = 'transform .18s ease-out'; f.style.transform = 'translateY(0)'; setTimeout(() => { f.style.transition = f.style.transform = ''; }, 200); }
+  };
+  tit.addEventListener('pointerup', solta);
+  tit.addEventListener('pointercancel', solta);
+  tit.addEventListener('lostpointercapture', solta);
   // o clique que vem depois do arrastar não pode fechar de novo
   tit.addEventListener('click', e => { if (tit.dataset.arrastou) { delete tit.dataset.arrastou; e.stopPropagation(); } }, true);
-  tit.addEventListener('pointercancel', () => { y0 = null; });
 }
 function _abrirForm(tipo, t = null, pre = null, ancora = null) {
   const dentro = !!(t && ancora);

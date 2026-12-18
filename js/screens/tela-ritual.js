@@ -4222,11 +4222,15 @@ function openActivityPicker(app, dayDocId, shiftId) {
   });
 
   // Wire dos chips de TIPO (Tarefa / Compromisso)
+  modal.querySelector('#m-reminder')?.addEventListener('change', e => { e.target.dataset.mexeu = '1'; });
   modal.querySelectorAll('.kind-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       modal.querySelectorAll('.kind-chip').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       const isCommitment = chip.dataset.kind === 'commitment';
+      // (18/12, Élton) Compromisso já vem com o lembrete marcado; quem não quiser desmarca
+      const lemb = modal.querySelector('#m-reminder');
+      if (lemb && !lemb.dataset.mexeu) lemb.checked = isCommitment;
       modal.querySelector('#m-time-hint').textContent = isCommitment ? '(obrigatório pra compromissos)' : '(opcional)';
       const endWrap = modal.querySelector('#m-time-end-wrap');
       if (endWrap) endWrap.hidden = !isCommitment;   // hora de término só pra compromisso
@@ -4312,6 +4316,13 @@ function openActivityPicker(app, dayDocId, shiftId) {
     }
     const endTime = (kind === 'commitment') ? (modal.querySelector('#m-time-end-trigger')?.dataset.time || '') : '';
     const reminderEnabled = modal.querySelector('#m-reminder').checked;
+    // (18/12, Élton) Igual ao Editar: com horário, vai pro turno da hora (compromisso das 15h criado
+    // pelo + da Manhã ficava na Manhã até ser editado)
+    if (startTime) {
+      const autoName = shiftNameFromTime(startTime);
+      const ms = autoName && shifts.find(s => (s.name || '').toLowerCase() === autoName.toLowerCase());
+      if (ms) shiftId = ms.id;
+    }
     const recur = recurState.recur || 'today'; // ← estava faltando, quebrava o save inteiro
     const monthlyDays = recurState.daysOfMonth || (recur === 'monthly' ? [day.date.getDate()] : []);
 
@@ -4334,7 +4345,8 @@ function openActivityPicker(app, dayDocId, shiftId) {
       const tid = await addDayTask(dayDocId, { ...baseTask, order });
       day.tasks.push({ id: tid, ...baseTask, order });
       _clearUndoForDay(dayDocId);
-      await propagateReminderToCategory(categoryId, reminderEnabled);
+      // o lembrete que veio marcado sozinho no compromisso não liga o lembrete da atividade inteira
+      if (kind !== 'commitment' || modal.querySelector('#m-reminder').dataset.mexeu) await propagateReminderToCategory(categoryId, reminderEnabled);
       await autoScheduleNotif(dayDocId, baseTask);
 
       // RECORRÊNCIA
@@ -4717,11 +4729,14 @@ function openTaskEditor(app, dayDocId, taskId) {
   });
 
   // Wire chips de TIPO (Tarefa / Compromisso)
+  modal.querySelector('#m-reminder')?.addEventListener('change', e => { e.target.dataset.mexeu = '1'; });
   modal.querySelectorAll('.kind-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       modal.querySelectorAll('.kind-chip').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
       const newKindIsCommitment = chip.dataset.kind === 'commitment';
+      const lemb = modal.querySelector('#m-reminder');
+      if (lemb && newKindIsCommitment && !lemb.dataset.mexeu && !lemb.checked) lemb.checked = true;   // (18/12) compromisso vem com lembrete
       if (!newKindIsCommitment && recurState.recur === 'monthly') {
         recurState = { recur: 'today' };
         refreshRecurLabel();
