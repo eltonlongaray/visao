@@ -1438,9 +1438,9 @@ function _aoFecharPop() {
   if (!folha) return fim();
   folha.style.animation = 'none';
   // (18/12, Élton) Desce só até a altura da barra (o título dela vira a barra), não passa por baixo
-  folha.style.transition = 'transform .22s ease-in'; folha.style.transform = `translateY(${_ateBarra(folha)}px)`;
+  folha.style.transition = 'transform .22s ease-in'; folha.style.transform = `translateY(${_ateBarra(folha)}px)`; folha.classList.add('cf-fechada');
   p.style.transition = 'background-color .22s'; p.style.backgroundColor = 'transparent';
-  setTimeout(() => { fim(); folha.style.transition = folha.style.transform = ''; p.style.transition = p.style.backgroundColor = ''; }, 230);
+  setTimeout(() => { fim(); folha.style.transition = folha.style.transform = ''; folha.classList.remove('cf-fechada'); p.style.transition = p.style.backgroundColor = ''; }, 230);
 }
 // O voltar do celular só fecha o pop-up que estava aberto quando ele foi armado
 function _armar() { const meu = _pop; _fecharPop = trapModalBack(() => { if (_pop === meu) _aoFecharPop(); }); }
@@ -1466,7 +1466,7 @@ function _armarBarra(bt) {
     if (!folha && d > 6) {
       abrir();
       folha = _pop?.querySelector('.cf-pop'); if (!folha) return;
-      folha.style.animation = 'none'; folha.style.transition = 'none';
+      folha.style.animation = 'none'; folha.style.transition = 'none'; folha.classList.add('cf-fechada');
       H = folha.offsetHeight;
     }
     if (!folha) return;
@@ -1480,7 +1480,7 @@ function _armarBarra(bt) {
     const f = folha; folha = null;
     bt.dataset.arrastou = '1'; setTimeout(() => { delete bt.dataset.arrastou; }, 350);
     if (d > Math.min(110, H * 0.22)) {
-      f.style.transition = 'transform .2s ease-out'; f.style.transform = 'translateY(0)';
+      f.style.transition = 'transform .2s ease-out'; f.style.transform = 'translateY(0)'; f.classList.remove('cf-fechada');
       setTimeout(() => { f.style.transition = f.style.transform = ''; }, 220);
     } else _fecharForm();
   };
