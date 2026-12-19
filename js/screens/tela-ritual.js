@@ -180,6 +180,11 @@ async function previousDayStatus(dayDocId) {
 // Aviso de dia anterior pendente — dispara o fluxo completo (nota → sono → água)
 async function warnPreviousDayMissing(app, currentDayId, status) {
   const prevId = prevDayId(currentDayId);
+  // (19/12, Élton) Não é obrigatório: tem ✕ pra fechar e aparece no máximo 3 vezes por dia pendente
+  const kVez = 'visao_fech_pend_' + prevId;
+  let vezes = 0; try { vezes = +localStorage.getItem(kVez) || 0; } catch {}
+  if (vezes >= 3) return;
+  try { localStorage.setItem(kVez, String(vezes + 1)); } catch {}
   const [y, m, d] = prevId.split('-').map(n => parseInt(n, 10));
   const dt = new Date(y, m - 1, d);
   const labelDia = _wdFull(dt);
@@ -192,6 +197,7 @@ async function warnPreviousDayMissing(app, currentDayId, status) {
     message: `Em ${labelDia.toLowerCase()} (${dataFmt}) ${faltaTxt}. Quer preencher agora?`,
     confirmText: 'Preencher agora',
     cancelText: 'Depois',
+    fechar: true,
     chainedFlow: true  // evita que o history.back() deste modal feche o próximo da cadeia
   });
   if (ok) {

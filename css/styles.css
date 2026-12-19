@@ -10558,3 +10558,14 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-dobra-top[aria-expanded="true"] { background: none; }
 #cf-ov .cf-barra { background: var(--card); }
 #cf-pop .cf-pop-tit { background: none; }
+
+/* (19/12, Élton) A folha do Registrar é a PRÓPRIA barra subindo: com ela aberta a barra some,
+   e o título da folha tem a mesma altura, fundo, tracinho e setas da barra (setas viram ao abrir). */
+body:has(#cf-pop.modal-overlay:not([hidden])) #cf-ov .cf-barra { visibility: hidden; }
+#cf-pop:not(.cf-pop-dentro) .cf-pop-tit { position: relative; box-sizing: border-box; height: 60px; padding: 10px 14px 9px 18px; background: var(--card); user-select: none; -webkit-user-select: none; }
+#cf-pop:not(.cf-pop-dentro) .cf-pop-tit::before { content: ''; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: color-mix(in srgb, var(--text) 35%, transparent); }
+#cf-pop .cf-pop-tit .cf-setas svg { transition: transform .2s; }
+#cf-pop .cf-pop.cf-fechada .cf-pop-tit .cf-setas svg { transform: none !important; }
+/* A folha não fica transparente ao começar a subir: só o fundo escuro aparece aos poucos */
+#cf-pop.modal-overlay { animation: cfFundo .2s; }
+@keyframes cfFundo { from { background-color: transparent; } }

@@ -51,12 +51,13 @@ export function showLocalToast(triggerEl, message, type = 'success') {
 // ═══════════════════════════════════════════════════════════════
 // chainedFlow: true → quando o usuário confirma, usa replaceState em vez de history.back()
 // Evita que o back() dispare o popstate do próximo modal no fluxo encadeado
-export function confirmModal({ title, message, confirmText = 'Confirmar', cancelText = 'Cancelar', danger = false, chainedFlow = false }) {
+export function confirmModal({ title, message, confirmText = 'Confirmar', cancelText = 'Cancelar', danger = false, chainedFlow = false, fechar = false }) {
   return new Promise(resolve => {
     const modal = document.createElement('div');
     modal.className = 'modal-overlay';
     modal.innerHTML = `
-      <div class="modal modal-confirm">
+      <div class="modal modal-confirm"${fechar ? ' style="position:relative"' : ''}>
+        ${fechar ? '<button type="button" data-act="fechar" aria-label="Fechar" style="position:absolute;top:10px;right:10px;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:var(--text-secondary,#9a9aa6);font-size:20px;line-height:1;cursor:pointer">✕</button>' : ''}
         ${danger ? '<div class="confirm-icon">⚠️</div>' : '<div class="confirm-icon">❓</div>'}
         <div class="modal-title">${escapeHtml(title)}</div>
         <div class="confirm-msg">${escapeHtml(message)}</div>
@@ -93,6 +94,7 @@ export function confirmModal({ title, message, confirmText = 'Confirmar', cancel
     };
     modal.querySelector('[data-act="cancel"]').onclick = () => close(false);
     modal.querySelector('[data-act="confirm"]').onclick = () => close(true);
+    const fx = modal.querySelector('[data-act="fechar"]'); if (fx) fx.onclick = () => close(false);
     modal.addEventListener('click', e => { if (e.target === modal) close(false); });
     const esc = (ev) => { if (ev.key === 'Escape') close(false); };
     document.addEventListener('keydown', esc);
