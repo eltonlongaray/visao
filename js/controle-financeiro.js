@@ -832,6 +832,12 @@ function _diaQueCai(i, m) {
   if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return _proxSegunda(t.data);
   return dataEfetiva(i, m);
 }
+// (18/12, Élton) Gasolina e custo do trabalho saem do dinheiro das corridas (passageiro em dinheiro/Pix),
+// que só conta na segunda seguinte: no gráfico ela conta junto, na mesma segunda. A lista segue no dia.
+function _diaDoGasto(i, m) {
+  const d = dataEfetiva(i, m);
+  return _cat(i) === 'trabalho' ? _proxSegunda(d) : d;
+}
 // (15/12) Pergunta "do resgate ou ganho novo?": no card de cima e dentro da transação
 let _pergRes = new Map();
 const _pergResHtml = (q, dentro = false) => `<div class="${dentro ? 'cf-res-dentro' : 'cf-pend cf-res-perg'}">🛟 Tu guardou <b>${brl(q.v)}</b> na <b>${_esc(q.nome)}</b> e tinha tirado <b>${brl(q.tirado)}</b> dela há pouco. Esse dinheiro é do resgate voltando ou de ganho novo?
@@ -872,7 +878,7 @@ function _graficoHtml() {
     // pagar a conta com o dinheiro dele não conta de novo
     const deConta = i.tipo === 'cofre' && MP.ehCofreDeConta(i.cofre);
     if (!deConta && (md === 'transf' || (md === 'gasto' && MP.DO_NEGOCIO.includes(_cat(i))))) continue;
-    const d = md === 'ganho' ? _diaQueCai(i, m) : dataEfetiva(i, m), f = fatias.find(x => d >= x.per.ini && d <= x.per.fim); if (!f) continue;
+    const d = md === 'ganho' ? _diaQueCai(i, m) : _diaDoGasto(i, m), f = fatias.find(x => d >= x.per.ini && d <= x.per.fim); if (!f) continue;
     const v = Number(i.valor) || 0;
     if (deConta) { if (i.direcao === 'guardou') f.sep += v; else f.usado += v; }
     else if (md === 'ganho') f.g += v;
@@ -976,6 +982,7 @@ function _linha(i, cheio) {
   if (t) {
     nome = t.descricao;
     onde = t.tipo === 'transf' ? `${_nomeConta(t.conta)} → ${_nomeConta(t.destino)}` : `${t.tipo === 'gasto' ? 'pago com' : _aReceber(t) ? 'a receber em' : 'em'} ${_nomeConta(t.conta) || '—'}`;
+    if (t.tipo === 'gasto' && t.categoria === 'trabalho') onde += ` · conta ${_diaSemana(_proxSegunda(t.data))} ${_dataBr(_proxSegunda(t.data))}`;
     if (t.tipo === 'ganho' && t.recebe_em) onde += _aReceber(t) ? ` · ⏳ cai ${_diaSemana(t.recebe_em)} ${_dataBr(t.recebe_em)}` : ` · caiu ${_dataBr(t.recebe_em)}`;
   } else if (i.tipo === 'cofre') {
     nome = `🐷 ${i.cofre || 'Cofrinho'}`;
