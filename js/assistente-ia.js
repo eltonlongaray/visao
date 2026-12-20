@@ -3897,7 +3897,8 @@ async function _contextoUber(agora) {
   const hoje = dayId(new Date(agora));
   const txs = await TX.lerTransacoes(dayId(new Date(agora - 35 * 86400000)), hoje);
   if (!PU.horaDeFechar(agora)) return null;
-  const noRaioX = await import('./raio-x.js').then(m => m.lerRaioX().then(d => m.temApp(d, PU.CONTA_UBER))).catch(() => false);
+  const { app, noRaioX } = await import('./raio-x.js').then(m => m.lerRaioX().then(d => ({ app: m.usaApp(d), noRaioX: m.temApp(d, PU.CONTA_UBER) }))).catch(() => ({ app: true, noRaioX: false }));
+  if (!app) return null;   // (20/12) não marcou no Raio-X que trabalha com aplicativo
   const c = PU.contextoUber(txs, hoje, noRaioX);
   if (!c) return null;
   // Contas pra escolher, se ainda não se sabe em qual banco a Uber paga

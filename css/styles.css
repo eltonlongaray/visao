@@ -10431,6 +10431,10 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-uber-bts button { flex: 1; min-width: 140px; }
 #cf-ov .cf-uber-ainda { align-self: flex-start; }
 /* (14/12) Raio-X: fontes de renda de aplicativo */
+.rx-app-check { display: flex; align-items: flex-start; gap: 10px; margin: 8px 0 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.rx-app-check input { width: 22px; height: 22px; accent-color: #f59e0b; margin: 1px 0 0; flex: 0 0 auto; }
+.rx-app-check span { display: flex; flex-direction: column; font-weight: 700; }
+.rx-app-check small { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .rx-apps-tit { margin-top: 6px; font-weight: 600; color: var(--text); }
 .rx-apps { margin: 4px 0 10px; }
 #cf-ov .cf-uber-lin { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; color: var(--text); }

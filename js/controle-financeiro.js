@@ -31,6 +31,7 @@ import * as MP from './mp-conexao.js';
 import { aoPuxar } from './puxar-atualizar.js';
 import { datasDoFalcon } from './seletor-data.js';
 import * as PU from './pet-uber.js?v=20261214f';
+import { usaApp } from './raio-x.js';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,6 +54,9 @@ const NOME = { gasto: 'gasto', ganho: 'ganho', transf: 'transferência' };
 const SEM = 4.33;   // semanas por mês (igual ao Raio-X)
 // Categorias que dá pra escolher num gasto (aporte e investimento são transferência)
 const CATS_GASTO = ['fixo', 'variavel', 'divida', 'trabalho', 'conta_negocio'];
+// (20/12, Élton) Gasolina e custo do trabalho só pra quem marcou no Raio-X que trabalha com aplicativo
+// (atual = a categoria que a transação já tem: essa continua aparecendo)
+const _catsGasto = atual => CATS_GASTO.filter(k => k !== 'trabalho' || k === atual || usaApp(_rx));
 const CATS_TRANSF = ['cofre', 'investimento', 'negocio', 'ja_lancado'];
 // (14/12, Élton) Pix que paga algo já lançado na mão (ex.: gasolina do dia a dia paga de uma vez pro pai): não é gasto de novo
 const NOVA = '__nova', NOVO_COFRE = '__novo_cofre';
@@ -520,7 +524,7 @@ const _mesDoLim = () => MESES[Number((_j?.mesRef || _p.ini).slice(5, 7)) - 1];
 function _limFormHtml(id) {
   const l = _lims()[id] || {};
   const nomes = [...new Set((_usadas.nomes?.gasto || []).map(x => x.n))].slice(0, 8);
-  const grupos = [['variavel', MP.CATS.variavel], ['fixo', MP.CATS.fixo], ['divida', MP.CATS.divida], ['trabalho', MP.CATS.trabalho]];
+  const grupos = [['variavel', MP.CATS.variavel], ['fixo', MP.CATS.fixo], ['divida', MP.CATS.divida], ...(usaApp(_rx) ? [['trabalho', MP.CATS.trabalho]] : [])];
   return `<form class="cf-saldo-form cf-lim-form" data-cf-lim-salvar="${_esc(id)}">
       ${id === '__novo' ? `<span>Limite pra quê?</span>
       <div class="cf-bancos">${grupos.map(([k, t]) => `<button class="cf-chip" data-cf-lim-alvo="cat:${k}" data-rotulo="${_esc(t)}" type="button">${_esc(t)}</button>`).join('')}
@@ -662,8 +666,8 @@ function _uberAdiar() {
 async function _carregarUber() {
   const hoje = diaISO(new Date()), [y, m, d] = hoje.split('-').map(Number);
   const txs = await lerTransacoes(diaISO(new Date(y, m - 1, d - 120)), hoje).catch(() => []);
-  const rx = await import('./raio-x.js').then(m => m.lerRaioX().then(d => m.temApp(d, PU.CONTA_UBER))).catch(() => false);
-  if (!PU.usaUber(txs, hoje, rx)) { _uber = null; return; }
+  const { app, rx } = await import('./raio-x.js').then(m => m.lerRaioX().then(d => ({ app: m.usaApp(d), rx: m.temApp(d, PU.CONTA_UBER) }))).catch(() => ({ app: true, rx: false }));
+  if (!app || !PU.usaUber(txs, hoje, rx)) { _uber = null; return; }
   _uberHist = PU.historicoUber(txs); _uberTxs = txs;
   const c = PU.horaDeFechar(Date.now()) ? PU.contextoUber(txs, hoje, rx) : null;
   _uber = { pergunta: !!c, ...(c || {}), hoje, ultimo: PU.ultimoUber(txs),
@@ -1207,7 +1211,7 @@ function _catSelect(i) {
   return `<label class="mp-marca"><span>O que foi?</span>
     <select class="rx-sel" data-mp-cat="${_esc(i.id)}" aria-label="O que foi">
       <option value=""${!cat ? ' selected' : ''}>Escolher…</option>
-      <optgroup label="Gasto">${CATS_GASTO.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
+      <optgroup label="Gasto">${_catsGasto(cat).map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
       <optgroup label="Não é gasto">${CATS_TRANSF.map(k => `<option value="${k}"${cat === k ? ' selected' : ''}>${MP.CATS[k]}</option>`).join('')}</optgroup>
     </select></label>
     ${temRegra ? `<small class="mp-regra">↻ ${regra ? 'Marcado pela regra' : 'Tem regra'}: tudo que vier como “${_esc(d0)}” fica ${_esc(MP.CATS[temRegra])}. <button class="cf-saldo-bt mp-esq-bt" data-mp-regra-tirar="${_esc(i.id)}" type="button">Tirar a regra</button></small>`
@@ -1271,7 +1275,7 @@ function _sugestoes(tipo) {
     ...(_rx.dividas || []).filter(nome).map(x => ({ n: nome(x), cat: 'divida', v: _num(x.parcela) })),
     ...(_rx.variaveis || []).filter(nome).map(x => ({ n: nome(x).replace(/\s*\(.*\)$/, ''), cat: 'variavel', v: 0 })),
     ...COMUNS_GASTO.map(([n, cat]) => ({ n, cat, v: 0 })),
-  ];
+  ].filter(a => a.cat !== 'trabalho' || usaApp(_rx));
   else if (tipo === 'transf') lista = usados;
   else if (tipo === 'ganho') lista = [...usados, ...(_rx.rendas || []).filter(nome).map(x => ({ n: nome(x), renda: _rendas.find(r => r.replace(/^\S+\s/, '').toLowerCase() === nome(x).toLowerCase()) || `💵 ${nome(x)}`, v: 0 }))];
   const vistos = new Set();
@@ -1281,7 +1285,7 @@ function _nomeHtml(tipo, t) {
   const sug = t ? [] : _sugestoes(tipo);
   // (11/12, Élton) O nome do campo fica em cima, como título; dentro só o exemplo
   return `<div class="cf-lbl">Nome da transação</div><div class="cf-nome-box">
-      <input class="rx-nome" name="descricao" maxlength="120" autocomplete="off" placeholder="Ex.: ${tipo === 'gasto' ? 'Supermercado, Gasolina' : tipo === 'ganho' ? 'Uber, Cliente' : 'Guardar pra reserva'}" value="${_esc(t?.descricao || '')}" required aria-label="Nome da transação">
+      <input class="rx-nome" name="descricao" maxlength="120" autocomplete="off" placeholder="Ex.: ${tipo === 'gasto' ? (usaApp(_rx) ? 'Supermercado, Gasolina' : 'Supermercado, Farmácia') : tipo === 'ganho' ? (usaApp(_rx) ? 'Uber, Cliente' : 'Salário, Cliente') : 'Guardar pra reserva'}" value="${_esc(t?.descricao || '')}" required aria-label="Nome da transação">
       ${sug.length ? `<div class="cf-nomes" hidden>${sug.map(a => `<button class="cf-atalho" type="button" data-cf-atalho="${_esc(JSON.stringify(a))}"><span>${_esc(a.n)}</span><small>${_esc(a.cat ? MP.CATS[a.cat] : a.renda || '')}</small></button>`).join('')}</div>` : ''}
     </div>`;
 }
@@ -1312,7 +1316,7 @@ function _formHtml(tipo, t = null) {
     topo = temNeg ? _seg('natureza', [['pessoal', '👤 Pessoal'], ['negocio', '💼 Negócio']], doNeg ? 'negocio' : 'pessoal') : '';
     campos = `
     <div class="cf-pessoal" ${doNeg ? 'hidden' : ''}>
-      ${lbl('Categoria')}${_chips('categoria', CATS_GASTO.filter(k => k !== 'conta_negocio').map(k => [k, MP.CATS[k]]), doNeg ? '' : t?.categoria || '')}
+      ${lbl('Categoria')}${_chips('categoria', _catsGasto(t?.categoria).filter(k => k !== 'conta_negocio').map(k => [k, MP.CATS[k]]), doNeg ? '' : t?.categoria || '')}
     </div>
     ${temNeg ? `<div class="cf-negocio" ${doNeg ? '' : 'hidden'}>
       ${lbl('Qual negócio?')}${_chips('negocio', _negocios.map(n => [n.id, n.nome]), negSel)}
@@ -1329,7 +1333,7 @@ function _formHtml(tipo, t = null) {
     campos = `
     <div class="cf-pessoal" ${doNeg ? 'hidden' : ''}>
       ${lbl('De qual renda?')}${_chips('categoria', [...rendas.map(n => [n, n]), [NOVA, '＋ Outra renda']], doNeg ? '' : t?.categoria || '')}
-      <input class="rx-nome" name="categoria_nova" maxlength="60" placeholder="Nome da renda (ex.: Uber, Freela)" hidden>
+      <input class="rx-nome" name="categoria_nova" maxlength="60" placeholder="Nome da renda (ex.: ${usaApp(_rx) ? 'Uber' : 'Salário'}, Freela)" hidden>
     </div>
     ${temNeg ? `<div class="cf-negocio" ${doNeg ? '' : 'hidden'}>
       ${lbl('Qual negócio?')}${_chips('categoria_neg', nomesNeg.map(n => [n, n]), doNeg ? t.categoria : (nomesNeg.length === 1 ? nomesNeg[0] : ''))}
@@ -1377,7 +1381,7 @@ function _escolher(box, v, mexeu = true) {
   if (txt) {
     const abre = v === NOVA || v === NOVO_COFRE;
     txt.hidden = !abre; txt.required = abre;
-    txt.placeholder = v === NOVO_COFRE ? 'Nome do cofre (ex.: Reserva, Aluguel - Dia 5)' : nome === 'categoria' ? 'Nome da renda (ex.: Uber, Freela)' : 'Nome da conta (ex.: Next, Nubank)';
+    txt.placeholder = v === NOVO_COFRE ? 'Nome do cofre (ex.: Reserva, Aluguel - Dia 5)' : nome === 'categoria' ? `Nome da renda (ex.: ${usaApp(_rx) ? 'Uber' : 'Salário'}, Freela)` : 'Nome da conta (ex.: Next, Nubank)';
     if (abre && mexeu) txt.focus();
   }
   if (nome === 'quando' && f) f.querySelectorAll('.cf-recebe').forEach(x => x.toggleAttribute('hidden', v !== 'vai'));
@@ -1779,7 +1783,7 @@ function _digitou(e) {
   if (e.target.name === 'descricao') _mostrarNomes(e.target.closest('form'), true);
   const f = e.target.closest('.cf-form-gasto'); if (!f || e.target.name !== 'descricao') return;
   const r = _regras[MP.chaveDesc(e.target.value)];
-  if (!r || ![...CATS_GASTO, 'negocio'].includes(r) || [_caixa(f, 'categoria'), _caixa(f, 'tipo_neg'), _caixa(f, 'natureza')].some(b => b?.dataset.mexeu)) return;
+  if (!r || ![..._catsGasto(), 'negocio'].includes(r) || [_caixa(f, 'categoria'), _caixa(f, 'tipo_neg'), _caixa(f, 'natureza')].some(b => b?.dataset.mexeu)) return;
   if (MP.DO_NEGOCIO.includes(r)) { if (!_caixa(f, 'natureza')) return; _escolher(_caixa(f, 'natureza'), 'negocio', false); _escolher(_caixa(f, 'tipo_neg'), r, false); }
   else { _escolher(_caixa(f, 'natureza'), 'pessoal', false); _escolher(_caixa(f, 'categoria'), r, false); }
 }

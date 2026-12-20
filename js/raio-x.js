@@ -29,6 +29,12 @@ export const APPS_RENDA = [['🚗', 'Uber'], ['🚕', '99'], ['🛵', 'iFood'], 
 const _semAc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 // Trabalha com esse app? (renda no Raio-X com o nome dele)
 export function temApp(d, nome) { return (d?.rendas || []).some(r => _semAc(r.nome) === _semAc(nome)); }
+// (20/12, Élton) Caixinha "Trabalho com aplicativo de motorista ou entrega": desmarcada, gasolina do trabalho
+// e Uber não aparecem nas transações nem nos registros. Quem nunca mexeu: vale ter um app nas rendas.
+export function usaApp(d) {
+  if (typeof d?.trabalha_app === 'boolean') return d.trabalha_app;
+  return (d?.rendas || []).some(r => r.tipo === 'app') || APPS_RENDA.some(([, n]) => temApp(d, n));
+}
 
 // "1.234,56" / "1234.56" / "R$ 80" → número
 export function valor(v) {
@@ -192,9 +198,11 @@ function _secao(k, tit, sub, mais, extra = '') {
 
 // Trabalha com aplicativo? Um toque e a renda entra (por semana, tipo Aplicativo)
 function _chipsApps() {
+  const caixa = `<label class="rx-app-check"><input type="checkbox" data-app-check ${usaApp(_d) ? 'checked' : ''}><span>🚗 Trabalho com aplicativo de motorista ou entrega<small>Marque pra ver a gasolina do trabalho e o pagamento da Uber nas transações e nos registros.</small></span></label>`;
+  if (!usaApp(_d)) return caixa;
   const chips = APPS_RENDA.filter(([, n]) => !temApp(_d, n))
     .map(([e, n]) => `<button class="rx-obj-chip" data-app-renda="${_esc(n)}" type="button">${e} ${_esc(n)}</button>`).join('');
-  return chips ? `<div class="rx-sec-sub rx-apps-tit">📱 Trabalha com aplicativo? Toque no seu:</div><div class="rx-obj-chips rx-apps">${chips}</div>` : '';
+  return caixa + (chips ? `<div class="rx-sec-sub rx-apps-tit">📱 Toque no seu aplicativo:</div><div class="rx-obj-chips rx-apps">${chips}</div>` : '');
 }
 
 function _secaoObjetivos() {
@@ -317,7 +325,9 @@ function _ligar(box) {
   });
   // Mudou o "por dia/semana…": redesenha a linha (aparece "dias por semana" e o ≈ por mês)
   box.addEventListener('change', (e) => {
-    const t = e.target; if (t.tagName !== 'SELECT' || !t.dataset.campo) return;
+    const t = e.target;
+    if (t.matches('[data-app-check]')) { _d.trabalha_app = t.checked; _desenharMantendoScroll(); return _mudou(); }
+    if (t.tagName !== 'SELECT' || !t.dataset.campo) return;
     const it = t.closest('.rx-item'); const x = it && (_d[it.dataset.k] || []).find(y => y.id === it.dataset.id);
     if (x) x[t.dataset.campo] = t.value;
     if (t.dataset.campo === 'por') _desenharMantendoScroll();
@@ -390,8 +400,8 @@ async function _salvarJa() {
   // Junta com o que está no banco: as marcas, regras e saldos do Controle podem ter mudado enquanto isso
   try {
     const atual = (await lerRaioX()) || {};
-    const { rendas, fixos, variaveis, dividas, investimentos, objetivos, ticket } = _d;
-    await salvarRaioX({ ...atual, rendas, fixos, variaveis, dividas, investimentos, objetivos, ticket });
+    const { rendas, fixos, variaveis, dividas, investimentos, objetivos, ticket, trabalha_app } = _d;
+    await salvarRaioX({ ...atual, rendas, fixos, variaveis, dividas, investimentos, objetivos, ticket, ...(typeof trabalha_app === 'boolean' ? { trabalha_app } : {}) });
     _marca('Salvo ✓');
   }
   catch (e) { _marca(''); showToast(`Não salvou: ${e.message}`, 'error'); }
