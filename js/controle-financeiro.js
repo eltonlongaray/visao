@@ -741,12 +741,13 @@ function _uberHtml() {
       ${_uberHistHtml()}
       </div></div>`;
   return `<div class="mp-res cf-uber">
-      ${_dobraTopo('uber', `✅ Uber ${_ddmmU(r.ini)} a ${_ddmmU(r.fim)}`, `<b class="cf-saldo-total">${brl(r.valor)}</b>`)}
+      ${_dobraTopo('uber', `✅ Uber ${_ddmmU(r.ini)} a ${_ddmmU(r.fim)}`, `<b class="cf-saldo-total">${brl(_uberConta(r).lucro)}</b>`)}
       <div class="cf-dobra-corpo cf-uber-corpo" ${_dobraAberta('uber') ? '' : 'hidden'}>
       ${r.corridas ? linha('Corridas lançadas', r.corridas) : ''}
       ${_uberEd === r.tx.id ? valorForm(r.tx.id, r.banco, r.valor) : linha(`Caiu no ${_esc(_nomeConta(r.banco))}`, r.valor, ' cf-uber-ok')}
       ${r.naMao ? linha('Pago na mão (Dinheiro)', r.naMao) : ''}
-      ${r.corridas && Math.abs(r.corridas - r.valor - r.naMao) > 0.5 ? linha(r.corridas > r.valor + r.naMao ? 'Diferença' : 'Veio a mais', Math.abs(r.corridas - r.valor - r.naMao)) : ''}
+      ${r.corridas && r.corridas - r.valor - r.naMao > 0.5 ? `${linha('💵 Pago na mão', r.corridas - r.valor - r.naMao)}` : ''}
+      ${r.corridas && r.valor + r.naMao - r.corridas > 0.5 ? linha('Veio a mais', r.valor + r.naMao - r.corridas) : ''}
       ${_uberLucroHtml(r, linha)}
       ${_uberEd === r.tx.id ? '' : `<button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-editar="${_esc(r.tx.id)}" type="button">✏️ Editar</button>`}
       ${r.seg === segHoje ? `<div class="cf-uber-txt"><small>Próximo pagamento: ${prox}.</small></div>` : ''}
@@ -755,10 +756,18 @@ function _uberHtml() {
     </div>`;
 }
 
+// (21/12, Élton) O valor da semana no título = o que caiu no banco + o que os passageiros pagaram na mão
+// (dinheiro/Pix). Se as corridas lançadas passam do que caiu, a diferença também foi paga na mão.
+function _uberTotal(r) { return Math.max(r.valor + r.naMao, r.corridas || 0); }
 // (17/12, Élton) Gasolina e custo do trabalho lançados na semana das corridas, e o lucro dela
-function _uberLucroHtml(r, linha) {
+// (21/12, Élton) O título do card é o lucro: Pix da Uber + dinheiro na mão − gasolina da semana
+function _uberConta(r) {
   const gs = _uberTxs.filter(t => t.tipo === 'gasto' && t.categoria === 'trabalho' && t.data >= r.ini && t.data <= r.fim);
-  const gas = gs.reduce((s, t) => s + (Number(t.valor) || 0), 0), rec = r.valor + r.naMao, lucro = rec - gas;
+  const gas = gs.reduce((s, t) => s + (Number(t.valor) || 0), 0), rec = _uberTotal(r);
+  return { gs, gas, rec, lucro: rec - gas };
+}
+function _uberLucroHtml(r, linha) {
+  const { gs, gas, lucro } = _uberConta(r);
   const soGas = gs.every(t => /gasolina|combust|posto|etanol|diesel/i.test(String(t.descricao || '')));
   return `${linha(soGas ? '⛽ Gasolina da semana' : '⛽ Gasolina e custos da semana', gas)}
       <div class="cf-uber-lin cf-uber-lucro"><span>${lucro >= 0 ? '✅ Lucro da semana' : '⚠️ Prejuízo da semana'}</span><b class="${lucro >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${brl(lucro)}</b></div>`;
