@@ -746,8 +746,7 @@ function _uberHtml() {
       ${r.corridas ? linha('Corridas lançadas', r.corridas) : ''}
       ${_uberEd === r.tx.id ? valorForm(r.tx.id, r.banco, r.valor) : linha(`Caiu no ${_esc(_nomeConta(r.banco))}`, r.valor, ' cf-uber-ok')}
       ${r.naMao ? linha('Pago na mão (Dinheiro)', r.naMao) : ''}
-      ${r.corridas && r.corridas - r.valor - r.naMao > 0.5 ? `${linha('💵 Pago na mão', r.corridas - r.valor - r.naMao)}
-      <button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-mao="${_esc(r.seg)}" data-valor="${(r.corridas - r.valor - r.naMao).toFixed(2)}" type="button">💵 Passar ${brl(r.corridas - r.valor - r.naMao)} pro Dinheiro</button>` : ''}
+      ${r.corridas && r.corridas - r.valor - r.naMao > 0.5 ? `${linha('💵 Pago na mão', r.corridas - r.valor - r.naMao)}` : ''}
       ${r.corridas && r.valor + r.naMao - r.corridas > 0.5 ? linha('Veio a mais', r.valor + r.naMao - r.corridas) : ''}
       ${_uberLucroHtml(r, linha)}
       ${_uberEd === r.tx.id ? '' : `<button class="cf-saldo-bt cf-uber-ainda" data-cf-uber-editar="${_esc(r.tx.id)}" type="button">✏️ Editar</button>`}
@@ -1659,18 +1658,6 @@ async function _clique(e) {
     _pintarLista(); showToast('Anotado ✓', 'success'); return; }
   if (e.target.closest('[data-cf-uber-hist]')) { _uberHistAberto = !_uberHistAberto; _pintarLista(); return; }
   if (e.target.closest('[data-cf-uber-ainda]')) { _uberAdiar(); _pintarLista(); showToast('Beleza, o card fica aqui até cair 👍', 'success'); return; }
-  // (21/12, Élton) Diferença das corridas paga na mão: passa da conta Uber pro Dinheiro
-  const um = e.target.closest('[data-cf-uber-mao]');
-  if (um) {
-    const seg = um.dataset.cfUberMao, v = Number(um.dataset.valor), [y, m, d] = seg.split('-').map(Number);
-    const ini = diaISO(new Date(y, m - 1, d - 7)), fim = diaISO(new Date(y, m - 1, d - 1));
-    um.disabled = true;
-    try { await salvarTransacao({ tipo: 'transf', data: seg, valor: v, conta: PU.CONTA_UBER, destino: 'Dinheiro', descricao: 'Corridas pagas na mão', detalhe: `Semana ${_ddmmU(ini)} a ${_ddmmU(fim)}` }); }
-    catch (er) { um.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
-    showToast(`${brl(v)} passados pro Dinheiro ✓`, 'success');
-    _cacheMan = {}; _uberBusca = null; _carregarPeriodo();
-    return;
-  }
   const us = e.target.closest('[data-cf-uber-sobra]');
   if (us && _uberSobra) {
     const u = _uberSobra;
