@@ -27,7 +27,10 @@ const TEM = {
   'Mergulho no banco': HM, 'Tríceps coice': HM, 'Supino fechado': HM, 'Tríceps unilateral na polia': HM,
   'Tríceps na máquina': HM, 'Flexão diamante': HM,
   'Abdominal': HM, 'Prancha': HM, 'Elevação de pernas': HM, 'Abdominal infra': HM, 'Abdominal oblíquo': HM,
-  'Abdominal na polia': HM, 'Roda abdominal': HM, 'Prancha lateral': 'h',
+  'Abdominal na polia': HM, 'Roda abdominal': HM, 'Prancha lateral': HM,
+  'Abdominal canivete': HM,
+  'Agachamento livre': HM, 'Leg press': HM, 'Cadeira extensora': HM, 'Afundo (passada)': HM, 'Hack': HM,
+  'Agachamento no Smith': HM, 'Agachamento búlgaro': HM,
 };
 
 // ═══════════════════════════════════════════════════════════════
