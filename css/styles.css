@@ -10415,6 +10415,10 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-plano-form .rx-nome, #cf-ov .cf-plano-form .rx-valor { width: 100%; box-sizing: border-box; }
 #cf-ov .cf-plano-form .cf-plano-lembrar { flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
 #cf-ov .cf-plano-form .cf-plano-lembrar input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: #22c55e; }
+#cf-ov .cf-hist { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 14px; }
+#cf-ov .cf-hist span { display: flex; flex-direction: column; min-width: 0; }
+#cf-ov .cf-hist small { font-size: 12px; color: var(--muted); }
+#cf-ov .cf-hist > b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #cf-ov .cf-plano-conta { padding: 10px 12px; border-left: 4px solid #22c55e; background: var(--bg); border-radius: 8px; }
 #cf-ov .cf-plano-form select option { background: var(--bg); color: var(--text); }
 

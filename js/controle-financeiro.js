@@ -109,7 +109,7 @@ export async function abrirControle({ aba } = {}) {
   sc.addEventListener('change', _mudou);
   sc.addEventListener('input', _digitou);
   sc.addEventListener('submit', _salvar);
-  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = '';
+  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = ''; _hist = null; _planoAberto = '';
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
   await _carregarBase();
@@ -245,6 +245,7 @@ async function _carregarPeriodo() {
   lista.classList.remove('cf-carregando');
   _pintarLista();
   if (_aba === 'raiox') _pintarRaioX();
+  if (_hist && _aba === 'cofres') _abrirHist(_hist.nome);
   _avisarLimites();
   _lembrarPlanos();
   _guardarDoNegocio(itens.filter(i => !i.manual));
@@ -1052,6 +1053,44 @@ function _planoHtml(nome) {
       <small class="cf-lim-txt">${txt}</small>
     </button>${guardei}`;
 }
+// (26/12/2026, Élton) 📋 Histórico do cofrinho: o que entrou e o que saiu. Abre com 3 meses; o botão busca mais 3.
+let _hist = null;   // { nome, de: 'AAAA-MM', itens, carregando, erro, cortado }
+const _mesMenos = (m, n) => { const [y, mo] = m.split('-').map(Number); return diaISO(new Date(y, mo - 1 - n, 1)).slice(0, 7); };
+async function _abrirHist(nome, mais = false) {
+  const hojeMes = diaISO(new Date()).slice(0, 7);
+  const h = _hist = mais && _hist?.nome === nome ? { ..._hist, de: _mesMenos(_hist.de, 3), carregando: true, erro: '' } : { nome, de: _mesMenos(hojeMes, 2), itens: [], carregando: true };
+  _pintarLista();
+  try {
+    const meses = _mesesEntre(h.de, hojeMes);
+    const [mp, man] = await Promise.all([
+      _conectado ? Promise.all(meses.map(async m => _cacheMp[m] ||= await MP.lerRecebimentos(m))) : [],
+      Promise.all(meses.map(async m => _cacheMan[m] ||= await lerTransacoes(`${m}-01`, _fimMes(m)))),
+    ]);
+    const alvo = 'cofre:' + PC.normal(nome), itens = [];
+    for (const i of [...mp.flatMap(j => j.itens || []), ...man.flat().map(t => paraMovimento(t).item)])
+      for (const [c, v] of _efeitos(i)) if (PC.normal(c) === alvo) itens.push({ i, v });
+    itens.sort((a, b) => _quando(b.i) - _quando(a.i));
+    Object.assign(h, { itens, carregando: false, cortado: mp.some(j => j.total > (j.itens || []).length) });
+  } catch (e) { Object.assign(h, { carregando: false, erro: e.message }); }
+  if (_hist === h && _ov && _aba === 'cofres') _pintarLista();
+}
+function _histHtml(nome) {
+  const h = _hist?.nome === nome ? _hist : null;
+  const bt = `<button class="cf-saldo-bt cf-conta-nova" data-cf-hist="${_esc(nome)}" type="button" aria-expanded="${!!h}">📋 Histórico ${h ? '▴' : '▾'}</button>`;
+  if (!h) return bt;
+  const linha = ({ i, v }) => {
+    const t = i.manual, oque = v > 0 ? 'Aporte' : t?.tipo === 'gasto' ? 'Pagamento' : 'Resgate';
+    const [y, m, d] = String(i.data).slice(0, 10).split('-');
+    return `<div class="cf-hist"><span><b>${oque}</b><small>${d}/${m}/${y} · ${t ? _esc(t.descricao) : 'Mercado Pago'}</small></span><b class="${v > 0 ? 'mp-v-mais' : ''}">${v > 0 ? '+' : '−'}${brl(Math.abs(v))}</b></div>`;
+  };
+  const desde = `${MESES[+h.de.slice(5, 7) - 1].toLowerCase()} de ${h.de.slice(0, 4)}`;
+  return `${bt}<div class="cf-hist-lista">
+      ${h.erro ? '<small class="mp-nota">Não deu pra carregar agora. Feche e abra o histórico de novo.</small>'
+    : h.itens.length ? h.itens.map(linha).join('') : h.carregando ? '' : `<small class="mp-nota">Nada entrou nem saiu desde ${desde}.</small>`}
+      ${h.cortado ? '<small class="mp-nota">Teve mês com movimento demais: pode faltar algum registro.</small>' : ''}
+      ${h.carregando ? '<div class="ag-load">Carregando…</div>' : `<button class="mt-link-mini" data-cf-hist-mais="${_esc(nome)}" type="button">Ver antes de ${desde}</button>`}
+    </div>`;
+}
 const _novoPlanoHtml = () => _planoAberto === NOVO_PLANO ? `<div class="mp-res"><div class="mp-res-tit">🎯 Novo cofrinho com meta</div>${_planoFormHtml(NOVO_PLANO)}</div>`
   : `<button class="btn-primary cf-add" data-cf-plano="${NOVO_PLANO}" type="button">🎯 Novo cofrinho com meta</button>`;
 function _lembrarPlanos() {
@@ -1078,6 +1117,7 @@ function _abaCofres() {
         <div class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small>${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small></div>
         ${_saldoLinha(k, 'Saldo')}
         ${c.conta ? '' : _planoHtml(nome)}
+        ${_histHtml(nome)}
       </div>`;
   };
   const todos = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -1342,7 +1382,9 @@ function _catSelect(i) {
 function _contas() { return [...new Set([CONTA_MP, 'Dinheiro', ..._usadas.contas, ...Object.keys(_saldos).filter(c => !c.includes(':'))])]; }
 function _cofres() {
   const doMp = (_j?.todos || []).filter(i => i.tipo === 'cofre' && i.cofre).map(i => i.cofre);
-  return [...new Set([..._usadas.cofres, ...doMp])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  // (26/12) + os que só têm saldo ou meta: cofrinho novo já aparece no Registrar Transação
+  const doSaldo = Object.keys(_saldos).filter(c => c.startsWith('cofre:')).map(c => c.slice(6)), vistos = new Set();
+  return [..._usadas.cofres, ...doMp, ...doSaldo, ...Object.keys(_planos())].filter(n => !vistos.has(PC.normal(n)) && vistos.add(PC.normal(n))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 // (11/12, Élton) Nada de select padrão do celular no registrar: tudo vira botão.
 // O valor escolhido vai num campo escondido com o mesmo nome (o FormData lê igual).
@@ -1834,6 +1876,10 @@ async function _clique(e) {
   if (e.target.closest('[data-cf-plano-x]')) { _planoAberto = ''; _pintarLista(); return; }
   const pl = e.target.closest('[data-cf-plano]');
   if (pl) { _abrirPlano(pl.dataset.cfPlano); return; }
+  const hm = e.target.closest('[data-cf-hist-mais]');
+  if (hm) { _abrirHist(hm.dataset.cfHistMais, true); return; }
+  const hs = e.target.closest('[data-cf-hist]');
+  if (hs) { if (_hist?.nome === hs.dataset.cfHist) { _hist = null; _pintarLista(); } else _abrirHist(hs.dataset.cfHist); return; }
   const gd = e.target.closest('[data-cf-guardei]');
   if (gd) {
     const nome = gd.dataset.cfGuardei, p = _planos()[_planoDe(nome)];
