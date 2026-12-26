@@ -334,7 +334,7 @@ export function lerTreinoFalado(texto, { livre = false } = {}) {
   const modalidades = new Set();
   if (/\b(muscula\w*|academia|malhei|treino de|series?|\d+\s*x\s*\d+)\b/.test(t)) modalidades.add('musculacao');
   if (/\b(crossfit|cross)\b/.test(t)) modalidades.add('crossfit');
-  if (/\b(luta|karate|jiu|jiu-jitsu|muay|boxe|judo|mma|taekwondo)\b/.test(t)) modalidades.add('luta');
+  if (/\b(luta|karate|kick\w*|jiu|jiu-jitsu|muay|boxe|judo|mma|taekwondo)\b/.test(t)) modalidades.add('luta');
   if (/\b(corri|corrida|correr)\b/.test(t)) modalidades.add('corrida');
   const musculos = [], series = {};
   if (exercicios.length) {
@@ -478,6 +478,8 @@ function _modal(html) {
 
 // Exercícios com o peso do corpo (sem carga, a não ser que a pessoa ponha)
 const CORPO = new Set(['Barra fixa', 'Flexão de braço', 'Paralelas', 'Mergulho no banco', 'Prancha', 'Abdominal', 'Elevação de pernas', 'Abdominal infra', 'Abdominal oblíquo', 'Ponte', 'Glúteo 4 apoios', 'Hiperextensão lombar', 'Flexão diamante', 'Prancha lateral', 'Abdominal bicicleta', 'Abdominal remador', 'Abdominal canivete', 'Escalador', 'Roda abdominal', 'Agachamento sissy']);
+// Levantam o corpo inteiro: o campo de kg já vem com o peso da pessoa (26/12, Élton)
+const CORPO_INTEIRO = new Set(['Barra fixa', 'Paralelas']);
 // Os que a pessoa mais usa aparecem primeiro (só neste aparelho; é conveniência)
 const _RK = 'falcon_ex_recentes';
 function _recentes(k) { try { return (JSON.parse(localStorage.getItem(_RK) || '{}')[k] || []); } catch { return []; } }
@@ -537,7 +539,7 @@ function _popupFisica(cat, task, inicial = null) {
         const box = ov.querySelector('.tr-series');
         if (!box) return;
         const ks = [...sel].filter(k => k !== 'cardio');
-        const inp = (i, campo, ph, max, x) => `<input type="number" inputmode="${campo === 'kg' ? 'decimal' : 'numeric'}" min="0" max="${max}" step="${campo === 'kg' ? '0.5' : '1'}" data-i="${i}" data-c="${campo}" value="${x[campo] ?? ''}" placeholder="${ph}">`;
+        const inp = (i, campo, ph, max, x) => `<input type="number" inputmode="${campo === 'kg' ? 'decimal' : 'numeric'}" min="0" max="${max}" step="${campo === 'kg' ? '0.5' : '1'}" data-i="${i}" data-c="${campo}" value="${x[campo] ?? (campo === 'kg' && x.corpo && CORPO_INTEIRO.has(x.nome) ? x.kgCorpo || _pesoCorpo || '' : '')}" placeholder="${ph}">`;
         box.innerHTML = ks.length ? `
           <div class="tr-q">Exercícios <span class="ag-lbl-opt">(opcional)</span></div>
           <div class="tr-dica">Séries × repetições e a carga em kg.</div>
@@ -592,7 +594,11 @@ function _popupFisica(cat, task, inicial = null) {
           const x = exercicios[Number(i.dataset.i)], c = i.dataset.c;
           const v = c === 'kg' ? Math.round((Number(String(i.value).replace(',', '.')) || 0) * 10) / 10 : Math.round(Number(i.value) || 0);
           if (v) x[c] = v; else delete x[c];
-          if (c === 'kg' && v) { delete x.corpo; delete x.kgCorpo; }
+          // Peso do corpo (26/12): o campo já vem com o peso da pessoa; só vira carga se ela mudar
+          if (c === 'kg' && CORPO_INTEIRO.has(x.nome)) {
+            const meu = x.kgCorpo || _pesoCorpo;
+            if (!v || v === meu) { delete x.kg; x.corpo = true; } else delete x.corpo;
+          } else if (c === 'kg' && v) { delete x.corpo; delete x.kgCorpo; }
         });
         box.querySelectorAll('[data-s],[data-r]').forEach(i => i.oninput = () => {
           const k = i.dataset.s || i.dataset.r, v = Math.round(Number(i.value) || 0);

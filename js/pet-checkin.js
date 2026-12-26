@@ -17,7 +17,7 @@ const DIA = 86400000;
 // ═══════════════════════════════════════════════════════════════
 // BLOCO 1: O QUE CONTA COMO TREINO (pelo nome da atividade)
 // ═══════════════════════════════════════════════════════════════
-export const TREINO_RE = /\b(academia|treino|treinar|muscula\w*|malha\w*|gym|crossfit|funcional|karat[eê]|jiu|muay|boxe|luta|corrida|correr|pedal\w*|bike|nata[çc][aã]o|futebol|t[eê]nis|pilates|yoga|ioga|calistenia)\b/i;
+export const TREINO_RE = /\b(academia|treino|treinar|muscula\w*|malha\w*|gym|crossfit|funcional|karat[eê]|jiu|muay|kick\w*|boxe|luta|corrida|correr|pedal\w*|bike|nata[çc][aã]o|futebol|t[eê]nis|pilates|yoga|ioga|calistenia)\b/i;
 
 function idParaData(id) { const [y, m, d] = String(id).split('-').map(Number); return new Date(y, m - 1, d); }
 const diasAtras = (id, agora) => Math.floor((new Date(agora).setHours(0, 0, 0, 0) - idParaData(id).getTime()) / DIA);

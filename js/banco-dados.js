@@ -279,6 +279,25 @@ export async function addDayTask(dayDocId, task) {
   _fail(error);
   return data.id;
 }
+
+// Conta/evento mensal: o id sai do grupo + dia (sempre o mesmo). Se o app carregar
+// em paralelo (2 abas, celular + computador), a 2ª gravação bate no mesmo id e é
+// ignorada. Antes, cada carga criava a sua cópia (contas de janeiro 2x e 3x, 26/12).
+async function _idFixo(texto) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto))).slice(0, 16);
+  h[6] = (h[6] & 0x0f) | 0x80; h[8] = (h[8] & 0x3f) | 0x80;   // formato UUID v8
+  const x = [...h].map(b => b.toString(16).padStart(2, '0')).join('');
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+export async function addDayTaskUnica(dayDocId, task) {
+  await setDayMeta(dayDocId, { hasActivity: true });
+  const { data } = await supabase.auth.getSession();
+  const id = await _idFixo(`${data?.session?.user?.id || ''}|${task.recurrenceGroupId}|${dayDocId}`);
+  const { error } = await supabase.from('tasks').insert({ id, ..._taskToRow(task, dayDocId) });
+  if (error?.code === '23505') return null;   // já existe: outra carga criou primeiro
+  _fail(error);
+  return id;
+}
 export async function updateDayTask(dayDocId, taskId, data) {
   const { row, extraKeys } = _taskPatchToRow(data);
   if (extraKeys) {
@@ -335,19 +354,31 @@ export function sleepDuration(sleepStr, wakeStr) {
 // ═══════════════════════════════════════════════════════════════
 // BLOCO 9: STATS / AGREGAÇÕES
 // ═══════════════════════════════════════════════════════════════
+// O banco devolve no máximo 1000 linhas por consulta, sem avisar. Lê em páginas até
+// acabar (26/12: exportação e recordes ficavam incompletos). A ordem precisa ser
+// única (termina em id/day), senão uma linha pode repetir ou sumir entre páginas.
+const _PAGINA = 1000;
+async function _lerTudo(montar) {
+  const tudo = [];
+  for (;;) {
+    const { data, error } = await montar().range(tudo.length, tudo.length + _PAGINA - 1);
+    _fail(error);
+    tudo.push(...(data || []));
+    if (!data || data.length < _PAGINA) return tudo;
+  }
+}
 // Busca todos os dias entre start e end (inclusive), com suas tasks.
 // 2 queries (dias + tasks) e agrupa — evita N+1 do Firestore.
 export async function fetchDaysRange(startDate, endDate) {
   const startId = dayId(startDate);
   const endId = dayId(endDate);
   const [dRes, tRes] = await Promise.all([
-    supabase.from('days').select('day, meta').gte('day', startId).lte('day', endId),
-    supabase.from('tasks').select('*').gte('day', startId).lte('day', endId).order('ord'),
+    _lerTudo(() => supabase.from('days').select('day, meta').gte('day', startId).lte('day', endId).order('day')),
+    _lerTudo(() => supabase.from('tasks').select('*').gte('day', startId).lte('day', endId).order('ord').order('id')),
   ]);
-  _fail(dRes.error); _fail(tRes.error);
   const map = new Map();
-  for (const d of (dRes.data || [])) map.set(d.day, { id: d.day, ...(d.meta || {}), tasks: [] });
-  for (const t of (tRes.data || [])) {
+  for (const d of dRes) map.set(d.day, { id: d.day, ...(d.meta || {}), tasks: [] });
+  for (const t of tRes) {
     if (!map.has(t.day)) map.set(t.day, { id: t.day, tasks: [] });
     map.get(t.day).tasks.push(_taskFromRow(t));
   }

@@ -24,7 +24,7 @@
 // ═══════════════════════════════════════════════════════════════
 import {
   getShifts, getCategories, getActivities,
-  getDay, setDayMeta, getDayTasks, addDayTask, updateDayTask, deleteDayTask, deleteDayTasksBatch, dayId,
+  getDay, setDayMeta, getDayTasks, addDayTask, addDayTaskUnica, updateDayTask, deleteDayTask, deleteDayTasksBatch, dayId,
   getProfile, setProfile, parseTime,
   getWeekdayTemplate, setWeekdayTemplate,
   saveCategory, fetchDaysRange
@@ -511,11 +511,10 @@ async function ensurePinnedRecurrences() {
     const nid = dayId(occ);
     try {
       const [dia, tasks] = await Promise.all([getDay(nid), getDayTasks(nid)]);
-      const exG = Array.isArray(dia?.meta?.excludedRecurrenceGroups) ? dia.meta.excludedRecurrenceGroups : [];
+      const exG = Array.isArray(dia?.excludedRecurrenceGroups) ? dia.excludedRecurrenceGroups : [];
       if (exG.includes(rule.groupId)) continue;                       // usuário excluiu essa ocorrência
       if ((tasks || []).some(t => t.recurrenceGroupId === rule.groupId)) continue;  // já existe
-      await setDayMeta(nid, {});
-      await addDayTask(nid, { ..._ruleToTmpl(rule), done: false, order: (tasks?.length || 0) });
+      await addDayTaskUnica(nid, { ..._ruleToTmpl(rule), done: false, order: (tasks?.length || 0) });
     } catch (e) { console.warn('[recur pin]', e); }
   }
 }

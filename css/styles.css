@@ -10409,6 +10409,14 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-lim-txt { color: var(--muted); font-size: 12.5px; }
 #cf-ov .cf-lim-estourou .cf-lim-txt { color: #ef4444; }
 #cf-ov .cf-lim-form { margin-top: 8px; }
+/* (26/12/2026) Plano do cofrinho */
+#cf-ov .cf-plano-form select, #cf-ov .cf-plano-form .fd-btn { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+#cf-ov .cf-plano-form label { display: flex; flex-direction: column; gap: 6px; }
+#cf-ov .cf-plano-form .rx-nome, #cf-ov .cf-plano-form .rx-valor { width: 100%; box-sizing: border-box; }
+#cf-ov .cf-plano-form .cf-plano-lembrar { flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
+#cf-ov .cf-plano-form .cf-plano-lembrar input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: #22c55e; }
+#cf-ov .cf-plano-conta { padding: 10px 12px; border-left: 4px solid #22c55e; background: var(--bg); border-radius: 8px; }
+#cf-ov .cf-plano-form select option { background: var(--bg); color: var(--text); }
 
 /* (12/12) 💳 saldo no Google */
 .anu-saldo { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; padding: 14px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); border-left: 4px solid #25D366; }

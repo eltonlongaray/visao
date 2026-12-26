@@ -249,6 +249,8 @@ onAuthStateChanged(auth, async (user) => {
     .catch(() => {});
   // Drive das provas: volta do Google (?drive=ok) e vídeos que ficaram pra trás
   setTimeout(() => import('./drive-provas.js').then(m => m.aoEntrar()).catch(() => {}), 2000);
+  // (26/12/2026) Cofrinho com plano semanal: o que faltou soma no próximo lembrete
+  setTimeout(() => import('./plano-cofre.js').then(m => m.aoEntrar(user.uid)).catch(() => {}), 6000);
   // Deep-link via IndexedDB (cold-start que perdeu o hash) — navega pro Ritual.
   if (!deepLink) _irParaAlvoNotif();
 
