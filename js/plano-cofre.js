@@ -87,10 +87,11 @@ export async function acertarLembretes(nome, plano, hoje = _iso(new Date())) {
   const s = plano?.lembrar ? situacao(plano, 0, hoje) : null;
   const datas = s ? s.datas.filter(d => d >= hoje && s.daSemana(d) > 0) : [];
   for (const t of meus) if (!t.done && !datas.includes(t.day)) await deleteDayTask(t.day, t.id);
+  // kind 'task' de propósito: compromisso com horário ocupa a vaga no link da Agenda Online
   for (const d of datas) {
     if (meus.some(t => t.day === d)) continue;
     await addDayTask(d, { title: `Separar ${reais(s.daSemana(d))} pro cofrinho ${nome}`, desc: `${s.datas.indexOf(d) + 1} de ${s.datas.length} (total ${reais(s.total)})`,
-      icon: '🐷', kind: 'commitment', startTime: '09:00', categoryId: null, reminderEnabled: true, done: false, order: 99 });
+      icon: '🐷', kind: 'task', startTime: '09:00', categoryId: null, reminderEnabled: true, done: false, order: 99 });
   }
 }
 
