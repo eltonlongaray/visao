@@ -38,6 +38,7 @@ import {
   getCategories, saveCategory as _saveCategory, deleteCategory as _deleteCategory, getProfile, setProfile, getWeekNote, setWeekNote,
   dayId, sleepDuration, formatTime, getWeekdayTemplate, setWeekdayTemplate as _setWeekdayTemplate
 } from './banco-dados.js';
+import { numeroZap } from './telefone.js';
 import { calcularConstancia } from './metricas-constancia.js';
 import { scheduleNotif, notifTag, requestPermission, canInstallApp, promptInstallApp } from './notificacoes.js';
 import { t, getLang } from './idioma.js';
@@ -6652,8 +6653,8 @@ async function negocioAtendimento(p) {
         await AG.cancelarAgendamento(ag.id);
         await AG.sincronizarCompromissos().catch(() => {});
         _redesenharTela();
-        const zap = String(ag.cliente_contato || '').replace(/\D/g, '');
-        return `Atendimento cancelado 🚫${zap ? ` <a href="https://wa.me/${zap.length <= 11 ? '55' + zap : zap}" target="_blank" rel="noopener">💬 Avisar ${_esc(ag.cliente_nome || 'o cliente')} no WhatsApp</a>` : ''}`;
+        const zap = numeroZap(ag.cliente_contato);
+        return `Atendimento cancelado 🚫${zap ? ` <a href="https://wa.me/${zap}" target="_blank" rel="noopener">💬 Avisar ${_esc(ag.cliente_nome || 'o cliente')} no WhatsApp</a>` : ''}`;
       }
       await AG.atualizarStatusAgendamento(ag.id, p.acao === 'finalizar' ? 'finalizado' : 'faltou');
       return p.acao === 'finalizar' ? '✅ Atendimento finalizado. Fica no histórico do cliente.' : '🚫 Falta marcada no histórico do cliente.';

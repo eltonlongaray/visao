@@ -10,6 +10,7 @@ import {
   getExpirados, apagarExpirado, prazoPagar, PRAZO_PAGAR_H, prazoDaRifa, devolverExpirado,
   getMpConta, iniciarConexaoMp, desconectarMp,
 } from './rifas.js';
+import { numeroZap } from './telefone.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
 
@@ -25,8 +26,7 @@ const _esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<':
 const _preco = v => (v == null || v === '' ? '' : Number(v).toFixed(2).replace('.', ','));
 const _pad2 = n => String(n).padStart(2, '0');
 function _waLink(zap, msg) {
-  let d = String(zap || '').replace(/\D/g, ''); if (!d) return null;
-  if (!d.startsWith('55') && d.length <= 11) d = '55' + d;
+  const d = numeroZap(zap); if (!d) return null;
   return `https://wa.me/${d}${msg ? `?text=${encodeURIComponent(msg)}` : ''}`;
 }
 // timestamptz ↔ valor do <input type="datetime-local"> (hora local).

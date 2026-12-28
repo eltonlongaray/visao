@@ -10,6 +10,7 @@
 // já vem como cortesia (100%) ou com o desconto (financeiro-ui.js).
 // SQL: sql/cupons.sql + sql/cupons-limite.sql
 // ─────────────────────────────────────────────────────────────
+import { numeroZap } from './telefone.js';
 import { supabase } from './config-supabase.js';
 import { auth } from './autenticacao.js';
 import { showToast } from './aviso-tela.js';
@@ -295,7 +296,7 @@ export async function gerarCupomCliente(c, { linkAgenda = '' } = {}) {
     const msg = `Oi ${primeiro}! 💜 Separei um presente pra você: *${_txtDesc(st.desconto)}* em ${ses}.\n\n`
       + `Na hora de agendar${linkAgenda ? ` (${linkAgenda})` : ''}, toque em "Tenho um cupom de desconto" e digite: *${codigo}*\n\n`
       + `Ele vale só pro seu WhatsApp.`;
-    let d = _dig(c.contato); if (d.length <= 11) d = '55' + d;
+    const d = numeroZap(c.contato);
     const url = `https://wa.me/${d}?text=${encodeURIComponent(msg)}`;
     if (janela) janela.location.href = url; else location.href = url;
   }
