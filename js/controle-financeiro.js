@@ -767,12 +767,18 @@ function _uberTotal(r) { return Math.max(r.valor + r.naMao, r.corridas || 0); }
 function _uberConta(r) {
   const gs = _uberTxs.filter(t => t.tipo === 'gasto' && t.categoria === 'trabalho' && t.data >= r.ini && t.data <= r.fim);
   const gas = gs.reduce((s, t) => s + (Number(t.valor) || 0), 0), rec = _uberTotal(r);
-  return { gs, gas, rec, lucro: rec - gas };
+  // (28/12, Élton) Corrida particular (fora do app) da mesma semana entra junto, separada da Uber
+  const ps = _uberTxs.filter(t => t.tipo === 'ganho' && String(t.conta || '').toLowerCase() !== PU.CONTA_UBER.toLowerCase()
+    && t.data >= r.ini && t.data <= r.fim && /particular/i.test(`${t.descricao || ''} ${t.categoria || ''}`));
+  const part = ps.reduce((s, t) => s + (Number(t.valor) || 0), 0);
+  return { gs, gas, rec, part, lucro: rec + part - gas };
 }
 function _uberLucroHtml(r, linha) {
-  const { gs, gas, lucro } = _uberConta(r);
+  const { gs, gas, rec, part, lucro } = _uberConta(r);
   const soGas = gs.every(t => /gasolina|combust|posto|etanol|diesel/i.test(String(t.descricao || '')));
-  return `${linha(soGas ? '⛽ Gasolina da semana' : '⛽ Gasolina e custos da semana', gas)}
+  return `${linha('🚗 Total da Uber', rec, ' cf-uber-tot')}
+      ${part ? `${linha('🙋 Corridas particulares', part)}${linha('💰 Total Uber + particular', rec + part, ' cf-uber-tot')}` : ''}
+      ${linha(soGas ? '⛽ Gasolina da semana' : '⛽ Gasolina e custos da semana', gas)}
       <div class="cf-uber-lin cf-uber-lucro"><span>${lucro >= 0 ? '✅ Lucro da semana' : '⚠️ Prejuízo da semana'}</span><b class="${lucro >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${brl(lucro)}</b></div>`;
 }
 

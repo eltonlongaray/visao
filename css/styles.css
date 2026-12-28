@@ -10585,3 +10585,4 @@ body:has(#cf-pop.modal-overlay:not([hidden])) #cf-ov .cf-barra { visibility: hid
 /* A folha não fica transparente ao começar a subir: só o fundo escuro aparece aos poucos */
 #cf-pop.modal-overlay { animation: cfFundo .2s; }
 @keyframes cfFundo { from { background-color: transparent; } }
+#cf-ov .cf-uber-tot span { color: var(--text); font-weight: 700; }
