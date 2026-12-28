@@ -215,12 +215,14 @@ async function _carregarPeriodo() {
   // (11/12) O gráfico mostra 2 períodos antes e 2 depois: busca os meses deles também
   // (14/12) + 1 período antes: ganho da Uber da semana anterior cai na segunda do 1º período
   const doGrafico = [andar(_p, -3), ..._periodosGrafico(_p)].flatMap(mesesDo);
-  const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes), ...doGrafico])].filter(m => m <= hojeMes).sort();
+  const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes), ...doGrafico])].sort();
+  // (28/12, Élton) Mês que vem também busca o que foi lançado nele; o Mercado Pago só até o mês de hoje
+  const mesesMp = meses.filter(m => m <= hojeMes);
   if (_conectado && !_saidasMp) _saidasMp = MP.lerSaidas().catch(() => ({ saidas: [] }));
   if (!_uberBusca) _uberBusca = _carregarUber().catch(() => { _uber = null; });
   const [, mpResp, manRows, saidasResp] = await Promise.all([
     _uberBusca,
-    _conectado ? Promise.all(meses.map(async m => _cacheMp[m] ||= await MP.lerRecebimentos(m)))
+    _conectado ? Promise.all(mesesMp.map(async m => _cacheMp[m] ||= await MP.lerRecebimentos(m)))
       .catch(e => { erros.push(`Mercado Pago: ${e.message}`); return []; }) : [],
     Promise.all(meses.map(async m => _cacheMan[m] ||= await lerTransacoes(`${m}-01`, _fimMes(m))))
       .then(r => r.flat()).catch(e => { erros.push(e.message); return []; }),
@@ -361,6 +363,7 @@ function _quando(i) {
   const [y, m, d] = i.manual.data.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime();
 }
 function _calcSaldos(todos) {
+  const _fimDeHoje = new Date().setHours(23, 59, 59, 999);
   const porConta = {};
   for (const i of todos) for (const [c, d] of _efeitos(i)) (porConta[c] ||= []).push({ i, d, t: _quando(i) });
   const porItem = {}, atual = {};
@@ -368,13 +371,14 @@ function _calcSaldos(todos) {
     const T = Date.parse(ancora.em), V = Number(ancora.valor) || 0;
     const movs = (porConta[c] || []).sort((a, b) => a.t - b.t || String(a.i.id).localeCompare(String(b.i.id)));
     const ate = movs.filter(x => x.t <= T).reduce((s, x) => s + x.d, 0);   // o que já tinha acontecido quando informou
-    let acum = 0;
+    let acum = 0, ateHoje = 0;
     for (const x of movs) {
-      acum += x.d;
+      acum += x.d; if (x.t <= _fimDeHoje) ateHoje = acum;
       const depois = V + acum - ate;
       (porItem[x.i.id] ||= []).push({ conta: c, antes: depois - x.d, depois });
     }
-    atual[c] = V + acum - ate;
+    // (28/12) Lançamento com data à frente (semana/mês que vem) só mexe no saldo de agora quando o dia chegar
+    atual[c] = V + ateHoje - ate;
   }
   return { porItem, atual };
 }
