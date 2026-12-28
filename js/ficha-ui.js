@@ -7,6 +7,7 @@
 //   🩺 Sessões do cliente (dor ao pressionar, medidas, observações) → ficha-sessoes-ui.js
 // Dados: ficha.js · Modelos: ficha-modelo.js · Página do cliente: ficha-publica.js
 // ─────────────────────────────────────────────────────────────
+import { numeroZap } from './telefone.js';
 import { getFichas, criarConviteFicha, ligarFichaCliente, excluirFicha, salvarFichaCfg, pedirFalta } from './ficha.js';
 import { MODELOS, PROFISSOES, SUGESTOES_TIPOS, fichaTemDor, FRENTE, COSTAS, TIPOS_MARCA, NIVEIS, nomeDa, ladoDa, temMarca, mesmoNumero, faltando } from './ficha-modelo.js';
 import { showToast, confirmModal } from './aviso-tela.js';
@@ -27,9 +28,8 @@ const _linkGeral = cfg => `${location.origin}/ficha/${cfg.slug}`;
 // q = queixas que já vêm marcadas na ficha única (dor, corpo, pele, relax)
 const _linkCliente = (cfg, f, q = []) => `${location.origin}/ficha/${cfg.slug}/${f.codigo}${f.modelo === 'geral' && q.length ? '?q=' + q.join(',') : ''}`;
 function _waLink(zap, msg) {
-  let d = String(zap || '').replace(/\D/g, '').replace(/^0+/, '');   // "051 9…" (0 do DDD) também
+  const d = numeroZap(zap);
   if (!d) return null;
-  if (!d.startsWith('55') && d.length <= 11) d = '55' + d;
   return `https://wa.me/${d}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
 }
 // Fichas de um cliente da Agenda: pelo WhatsApp (ignora 9º dígito) ou, sem WhatsApp, pelo nome.

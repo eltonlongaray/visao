@@ -5,6 +5,7 @@
 // Ela pode editar o texto e toca em "Enviar no WhatsApp": abre direto a conversa da cliente.
 
 // === BLOCO 1: IMPORTS E CONFIG ===
+import { numeroZap } from './telefone.js';
 import { getSlotsOcupados, estaOcupado } from './agenda.js';
 import { showToast } from './aviso-tela.js';
 import { promoAtiva as promoDaAgenda, precoAtual, dataCurta } from './promo.js';
@@ -41,9 +42,8 @@ function promoAtiva(cfg) {
 }
 
 function _zapLink(contato, texto) {
-  let d = String(contato || '').replace(/\D/g, '');
+  const d = numeroZap(contato);
   if (!d) return null;
-  if (!d.startsWith('55') && d.length <= 11) d = '55' + d;
   return `https://wa.me/${d}?text=${encodeURIComponent(texto)}`;
 }
 // "Alexandra - Espaço Viver" → { prof: 'Alê'?, negocio: 'Espaço Viver' }

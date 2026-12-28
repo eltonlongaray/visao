@@ -29,6 +29,7 @@ import {
   getWeekdayTemplate, setWeekdayTemplate,
   saveCategory, fetchDaysRange
 } from '../banco-dados.js';
+import { numeroZap } from '../telefone.js';
 import { bottomNav } from '../components/menu-inferior.js';
 import { forceRender } from '../roteador.js';
 import { metaAgua } from '../corpo.js';
@@ -4492,9 +4493,8 @@ const WA_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentCol
 
 // Link wa.me com mensagem pronta pra lembrar o cliente do atendimento.
 function _waLembreteLink(ag) {
-  let d = String(ag.cliente_contato || '').replace(/\D/g, '');
+  const d = numeroZap(ag.cliente_contato);
   if (!d) return null;
-  if (d.length <= 11) d = '55' + d;               // adiciona DDI Brasil se faltar
   const [y, m, dd] = (ag.data || '').split('-');
   const dataBr = (y && m && dd) ? `${dd}/${m}` : (ag.data || '');
   const msg = `Oi ${ag.cliente_nome || ''}! Passando pra lembrar do seu atendimento em ${dataBr} às ${ag.hora}${ag.servico ? ` (${ag.servico})` : ''}. Até lá! 🦅`;
