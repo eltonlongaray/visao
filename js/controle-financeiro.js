@@ -448,8 +448,6 @@ function _pintarAbas() {
   _ov.querySelector('[data-cf-fab]').hidden = _aba === 'raiox';
   _ov.querySelector('#cf-abas').innerHTML = ABAS.map(([k, ic, t]) => `<button class="cf-aba ${_aba === k ? 'active' : ''}" data-cf-aba="${k}" type="button" role="tab" aria-selected="${_aba === k}"><span>${ic}</span>${t}</button>`).join('');
 }
-// (28/12, Élton) Dá pra abrir até o próximo período (semana/mês que vem) pra ver e editar o que já lançou nele
-const _ultimoAberto = tipo => andar(periodo(tipo, diaISO(new Date())), 1);
 function _rotuloPeriodo() {
   const hoje = diaISO(new Date()), agora = hoje >= _p.ini && hoje <= _p.fim;
   if (_p.tipo === 'mes') { const [y, m] = _p.ini.split('-').map(Number); return agora ? 'Este mês' : `${MESES[m - 1]} ${y}`; }
@@ -465,7 +463,7 @@ function _pintarPeriodo() {
     <div class="mp-meses">
       <button class="mp-mes-btn" data-cf-andar="-1" type="button" aria-label="Anterior">‹</button>
       <b>${_rotuloPeriodo()}</b>
-      <button class="mp-mes-btn" data-cf-andar="1" type="button" aria-label="Próximo" ${_p.ini >= _ultimoAberto(_p.tipo).ini ? 'disabled' : ''}>›</button>
+      <button class="mp-mes-btn" data-cf-andar="1" type="button" aria-label="Próximo">›</button>
     </div>`;
 }
 function _pintarLista() {
@@ -909,7 +907,8 @@ function _graficoHtml() {
     const [y, mo, d] = per.ini.split('-').map(Number), [, mf, df] = per.fim.split('-').map(Number);
     const rot = per.tipo === 'mes' ? MESES[mo - 1].slice(0, 3) : `${d}/${mo}`;
     const sub = per.tipo === 'mes' ? String(y) : `a ${df}/${mf}`;
-    return { per, rot, sub, g: 0, p: 0, sep: 0, usado: 0, futuro: per.ini > _ultimoAberto(per.tipo).ini, atual: per.ini === _p.ini };
+    return { per, rot, sub, g: 0, p: 0, sep: 0, usado: 0, futuro: false,   // (28/12, Élton) semana/mês que vem também abre, pra consultar e editar
+ atual: per.ini === _p.ini };
   });
   for (const i of _j.todos) {
     if (i.status !== 'approved') continue;
@@ -1797,7 +1796,7 @@ async function _clique(e) {
   const ir = e.target.closest('[data-cf-ir]');
   if (ir) { if (ir.dataset.cfIr !== _p.ini) { _p = periodo(_p.tipo, ir.dataset.cfIr); _carregarPeriodo(); } return; }
   const nav = e.target.closest('[data-cf-andar]');
-  if (nav) { const prox = andar(_p, Number(nav.dataset.cfAndar)); if (prox.ini > _ultimoAberto(_p.tipo).ini) return; _p = prox; _carregarPeriodo(); return; }
+  if (nav) { const prox = andar(_p, Number(nav.dataset.cfAndar)); _p = prox; _carregarPeriodo(); return; }
   if (e.target.closest('[data-cf-raiox]')) {
     import('./raio-x.js').then(m => m.abrirRaioX({ aoFechar: async () => { await _carregarBase(); _uberBusca = _carregarUber().catch(() => { _uber = null; }); await _uberBusca; if (_ov) { _pintarLista(); if (_aba === 'raiox') _pintarRaioX(); } } }))
       .catch(er => showToast(er.message, 'error'));
