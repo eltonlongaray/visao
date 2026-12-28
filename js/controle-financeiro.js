@@ -852,6 +852,8 @@ function _diaQueCai(i, m) {
   // Corrida lançada na conta Uber (de segunda a domingo) conta na segunda seguinte, quando a Uber paga.
   // (14/12) Pagamento da Uber lançado como ganho direto no banco (ex.: Next) conta no próprio dia.
   if (t?.tipo === 'ganho' && String(t.conta || '').trim().toLowerCase() === PU.CONTA_UBER.toLowerCase()) return _proxSegunda(t.data);
+  // (28/12, Élton) Corrida particular da semana entra na contabilidade da segunda, junto com a Uber
+  if (t?.tipo === 'ganho' && /particular/i.test(`${t.descricao || ''} ${t.categoria || ''}`)) return _proxSegunda(t.data);
   return dataEfetiva(i, m);
 }
 // (18/12, Élton) Gasolina e custo do trabalho saem do dinheiro das corridas (passageiro em dinheiro/Pix),
@@ -1150,6 +1152,7 @@ function _linha(i, cheio) {
   if (t) {
     nome = t.descricao;
     onde = t.tipo === 'transf' ? `${_nomeConta(t.conta)} → ${_nomeConta(t.destino)}` : `${t.tipo === 'gasto' ? 'pago com' : _aReceber(t) ? 'a receber em' : 'em'} ${_nomeConta(t.conta) || '—'}`;
+    if (t.tipo === 'ganho' && !t.recebe_em && String(t.conta || '').toLowerCase() !== PU.CONTA_UBER.toLowerCase() && /particular/i.test(`${t.descricao || ''} ${t.categoria || ''}`)) onde += ` · conta ${_diaSemana(_proxSegunda(t.data))} ${_dataBr(_proxSegunda(t.data))}`;
     if (t.tipo === 'gasto' && t.categoria === 'trabalho') onde += ` · conta ${_diaSemana(_proxSegunda(t.data))} ${_dataBr(_proxSegunda(t.data))}`;
     if (t.tipo === 'ganho' && t.recebe_em) onde += _aReceber(t) ? ` · ⏳ cai ${_diaSemana(t.recebe_em)} ${_dataBr(t.recebe_em)}` : ` · caiu ${_dataBr(t.recebe_em)}`;
   } else if (i.tipo === 'cofre') {
