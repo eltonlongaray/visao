@@ -332,6 +332,17 @@ export function fraseDoApp(j) {
         default: return `como tá minha ${rifa}`;
       }
     }
+    case 'ficha': {
+      const dia = limpa(j.quando), itens = juntar(j.itens), de = dia ? ` de ${dia}` : '';
+      switch (j.campo) {
+        case 'por': return itens ? `põe ${itens} na ficha${de}` : 'abre minha ficha de treino';
+        case 'tirar': return itens ? `tira ${itens} da ficha${de}` : null;
+        case 'copiar': return dia && limpa(j.para) ? `copia a ficha de ${dia} pra ${limpa(j.para)}` : 'copia a ficha de treino';
+        case 'limpar': return `limpa a ficha de treino${de}`;
+        case 'abrir': return 'abre minha ficha de treino';
+        default: return `mostra minha ficha de treino${de}`;
+      }
+    }
     case 'treino_frequencia':
       return j.numero >= 1 && j.numero <= 7 ? `treino ${j.numero} vezes por semana` : null;
     case 'consultar':

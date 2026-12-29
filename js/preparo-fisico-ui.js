@@ -3,17 +3,20 @@
 // Comunidade (.tab-switch):
 //   📋 Perfil de treino  → objetivo/frequência/experiência (saiu de Atividade)
 //   🧮 Composição Corporal → % gordura, massa magra, medidas e fotos (corpo-ui.js)
-//   🏃 Atividade Física  → modalidades/esportes + montador (em breve)
+//   🏃 Atividade física  → modalidades; em Musculação, a ficha por dia da semana (ficha-treino-ui.js)
 // Vale igual pro modal (abrirPreparoFisico) e pra tela cheia (renderPreparo).
 // ─────────────────────────────────────────────────────────────
 import { montarComposicao, ligarComposicao } from './corpo-ui.js';
 import { trapModalBack } from './modal-voltar.js';
 import { bottomNav } from './components/menu-inferior.js';
 import { montarPerfilTreino } from './perfil-treino-ui.js';
+import { montarAtividadeFisica, abrirNaMusculacao } from './ficha-treino-ui.js?v=20261229a';
 
 let _aba = 'perfil';       // 'perfil' | 'corpo' | 'atividade'
 let _corpoLigado = false;  // ligarComposicao só uma vez por sessão (listener delegado)
 let _close = null;
+let _proxima = null;       // aba pedida de fora (o Pet abre direto na ficha)
+export function pedirAba(aba) { _proxima = aba; if (aba === 'atividade') abrirNaMusculacao(); }
 
 // ─── HTML das abas + conteúdo ─────────────────────────────────
 function tabsHtml() {
@@ -27,8 +30,7 @@ function tabsHtml() {
 
 function conteudoHtml() {
   if (_aba === 'corpo') return `<div id="cp-inline" class="cp-inline"></div>`;
-  if (_aba === 'atividade') return `
-    <div class="pf-embreve">🏗️ <b>Modalidades, esportes e montador de treino</b> — chegando já já.</div>`;
+  if (_aba === 'atividade') return `<div id="ft-wrap"></div>`;
   // perfil (padrão): o questionário aberto INLINE (como a Composição)
   return `<div id="pt-inline-wrap"></div>`;
 }
@@ -42,6 +44,8 @@ function pintarWrap(wrap) {
   });
   if (_aba === 'perfil') {
     montarPerfilTreino(wrap.querySelector('#pt-inline-wrap'));
+  } else if (_aba === 'atividade') {
+    montarAtividadeFisica(wrap.querySelector('#ft-wrap'));
   } else if (_aba === 'corpo') {
     montarComposicao();
     if (!_corpoLigado) { ligarComposicao(); _corpoLigado = true; }
@@ -71,7 +75,7 @@ export function abrirPreparoFisico() {
 
 // ─── TELA CHEIA (aba do menu inferior) ────────────────────────
 export function renderPreparo(app) {
-  _aba = 'perfil';
+  _aba = _proxima || 'perfil'; _proxima = null;
   app.innerHTML = `<div class="screen-pad pf-screen">
     <div class="pf-header"><div class="pf-title">💪 Preparo Físico</div></div>
     <div id="pf-wrap"></div>

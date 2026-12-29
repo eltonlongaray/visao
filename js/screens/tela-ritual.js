@@ -2364,7 +2364,7 @@ async function showOverdueReminderModal(app, day, t) {
   modal.querySelector('[data-overdue="done"]').onclick = async () => {
     try {
       const cat = categories.find(c => c.id === t.categoryId);
-      const registro = tipoRegistro(cat) ? await perguntarAoConcluir(cat, t) : {};
+      const registro = tipoRegistro(cat) ? await perguntarAoConcluir(cat, t, null, day.id) : {};
       t.done = true;
       if (registro.patch) Object.assign(t, registro.patch);
       await updateDayTask(day.id, t.id, { done: true, ...(registro.patch || {}) });
@@ -2895,7 +2895,7 @@ function attachHandlers(app) {
       let registro = {};
       if (!wasDone) {
         const cat = categories.find(c => c.id === t.categoryId);
-        if (tipoRegistro(cat)) registro = await perguntarAoConcluir(cat, t);
+        if (tipoRegistro(cat)) registro = await perguntarAoConcluir(cat, t, null, day.id);
       }
       t.done = !t.done;
       if (registro.patch) Object.assign(t, registro.patch);

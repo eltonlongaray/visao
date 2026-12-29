@@ -45,7 +45,7 @@ O Falcon é um app de organização da vida: rotina, objetivos, desafios em grup
 - Card com a palavra [[EM BREVE]] ainda não funciona.
 - Depois de salvar, espere o aviso de confirmação e confira na tela se ficou certo.
 
-# 🦅 Pet Falcon: o jeito mais rápido | js/assistente-ia.js js/pet-ajustes.js js/pet-checkin.js js/pet-config.js js/pet-contas.js js/pet-conversa.js js/pet-corretor.js js/pet-desafios.js js/pet-desempenho.js js/pet-diario.js js/pet-financas.js js/pet-ideal.js js/pet-kanban.js js/pet-listas.js js/pet-negocio.js js/pet-nota.js js/pet-nuvem.js js/pet-preparo.js js/pet-renda.js js/pet-ritual.js js/pet-uber.js js/ditado-campos.js js/ditado-merge.js
+# 🦅 Pet Falcon: o jeito mais rápido | js/assistente-ia.js js/pet-ajustes.js js/pet-checkin.js js/pet-config.js js/pet-contas.js js/pet-conversa.js js/pet-corretor.js js/pet-desafios.js js/pet-desempenho.js js/pet-diario.js js/pet-ficha.js js/pet-financas.js js/pet-ideal.js js/pet-kanban.js js/pet-listas.js js/pet-negocio.js js/pet-nota.js js/pet-nuvem.js js/pet-preparo.js js/pet-renda.js js/pet-ritual.js js/pet-uber.js js/ditado-campos.js js/ditado-merge.js
 (como pedir as coisas escrevendo ou falando, com frases prontas)
 O olho de falcão que flutua no canto da tela é o Pet. Ele entende português comum e faz quase tudo do app. Pra um agente, escrever pro Pet costuma ser mais simples do que achar cada botão.
 ## Como usar
@@ -64,6 +64,7 @@ O olho de falcão que flutua no canto da tela é o Pet. Ele entende português c
 - Água, sono e nota: "bebi 500 ml", "acordei às 6h", "anota na nota de hoje que terminei o projeto".
 - Listas: "adiciona leite na lista do Mercado", "marca arroz como feito", "soma o valor do que preciso comprar".
 - Kanban: "bota estudar cálculo no kanban da faculdade", "já comecei a fazer o relatório do kanban".
+- Ficha de treino: "o que eu treino hoje?", "põe supino 4x10 com 40 kg na ficha de segunda", "tira o supino da ficha de segunda", "copia a ficha de segunda pra quinta".
 - Contas: "todo mês pago a luz dia 10 e a água dia 15".
 - Dinheiro: "gastei 40 de gasolina no Next", "recebi 150 de freela". Ele abre o registro preenchido pra conferir e salvar.
 - Negócio: "quem eu atendo na quinta?", "quanto já entrou na rifa?", "coloca a Joana como cliente na agência".
@@ -176,15 +177,23 @@ Mostra os resultados. É uma tela de consulta: os números vêm do Ritual, dos d
 - [[💪 Desempenho de massa corporal]]: evolução das medidas.
 - Número errado se corrige no dia, no Ritual. Aqui não se edita, a não ser a reflexão da semana.
 
-# 💪 Preparo Físico | js/preparo-fisico-ui.js js/perfil-treino-ui.js js/corpo-ui.js js/corpo.js js/treino-exercicios.js js/treino-desenhos.js js/fotos-guiadas.js
-(perfil de treino, medidas do corpo e evolução)
+# 💪 Preparo Físico | js/preparo-fisico-ui.js js/perfil-treino-ui.js js/corpo-ui.js js/corpo.js js/treino-exercicios.js js/treino-desenhos.js js/ficha-treino.js js/ficha-treino-ui.js js/fotos-guiadas.js
+(perfil de treino, ficha de treino por dia da semana, medidas do corpo e evolução)
 - [[📋 Perfil de treino]]: objetivo, dias de treino por semana, vezes por músculo, tempo de treino e pausa. Os músculos são {{musculos}}.
 - [[🧮 Composição corporal]]: medidas, fotos e porcentagem de gordura.
-- [[🏃 Atividade física]]: ainda em construção.
+- [[🏃 Atividade física]]: as modalidades. Em Musculação fica a ficha de treino da semana. Nas outras aparece quantas vezes a pessoa registrou.
 ## Mudar o perfil de treino
 1. Abra Preparo Físico e toque em [[📋 Perfil de treino]].
 2. Toque nas opções de cada pergunta.
 3. Toque em [[Salvar perfil]].
+## Montar a ficha de treino
+1. Abra Preparo Físico, toque em [[🏃 Atividade física]] e em Musculação.
+2. Toque no dia da semana. O pontinho embaixo do dia mostra que ele tem treino.
+3. Toque nos músculos do dia.
+4. Em cada músculo, toque em [[+ Exercício]] e escolha. [[Ver todos ▾]] mostra a lista inteira.
+5. Escreva séries, repetições e carga. Salva sozinho: espere aparecer [[Salvo ✓]].
+- [[📋 Copiar pra outro dia]] repete o treino num outro dia. [[🗑️ Limpar dia]] tira o treino daquele dia da ficha, e o que já foi registrado no Ritual continua.
+- A ficha é o plano. Ao marcar a academia como feita no Ritual, a pergunta do treino já vem preenchida com a ficha daquele dia: mude só o que foi diferente. Se o treino foi outro, toque em [[Treinei outra coisa]].
 ## Registrar medidas
 - É uma medição por mês. Antes disso o botão fica travado com a próxima data.
 - Precisa de sexo e altura, que ficam em Ajustes › Meu perfil.

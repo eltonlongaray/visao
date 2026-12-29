@@ -25,6 +25,7 @@
 // BLOCO 8.20 — KANBAN PELO PET (tarefas do dia: modalidades e colunas A fazer/Fazendo/Feito)
 // BLOCO 8.21 — FONTES DE RENDA PELO PET (cards, divisões e clientes)
 // BLOCO 8.22 — REGISTRAR GASTO E GANHO PELO PET (abre o pop-up do Controle financeiro preenchido)
+// BLOCO 8.23 — FICHA DE TREINO POR DIA DA SEMANA PELO PET
 // BLOCO 9 — HELPERS DE MENSAGEM
 // BLOCO 10 — MICROFONE — waveform visual + continuous recognition
 // BLOCO 11 — ANIMAÇÃO DO OLHO — pisca no estado idle
@@ -54,7 +55,7 @@ import * as PL from './pet-listas.js?v=20261026a';
 import * as TRN from './treino-registro.js';
 import * as PP from './pet-preparo.js?v=20261104a';
 import * as PC from './pet-conversa.js?v=20261006a';
-import * as PN from './pet-nuvem.js?v=20261129a';
+import * as PN from './pet-nuvem.js?v=20261229a';
 import * as PNT from './pet-nota.js?v=20261006a';
 import * as PR from './pet-ritual.js?v=20261009g';
 import * as PCF from './pet-config.js?v=20261229a';
@@ -69,6 +70,8 @@ import * as PAJ from './pet-ajustes.js?v=20261103a';
 import * as PKB from './pet-kanban.js?v=20261129a';
 import * as PRD from './pet-renda.js?v=20261211d';
 import * as PFI from './pet-financas.js?v=20261212a';
+import * as PFT from './pet-ficha.js?v=20261229a';
+import * as FT from './ficha-treino.js';
 import { anotarNoDiario } from './pet-diario.js?v=20261007a';
 
 // O que o Pet grava avisa a tela aberta (o Ritual recarrega a semana).
@@ -870,6 +873,9 @@ async function dispatchCommand(text) {
     if (reply === undefined && typeof text !== 'function') reply = tentarDescricaoDoCard(semChamado(text));
     if (reply === undefined && gate && convState.ultimo()) reply = await tentarGateAtividade(semChamado(text));
     if (reply === undefined && typeof text !== 'function' && conversaAtiva()) reply = await continuarConversa(semChamado(text));
+    // Ficha de treino ("põe supino na ficha de segunda"): antes do card de treino
+    // aberto, que pegaria o exercício como correção dele
+    if (reply === undefined && typeof text !== 'function') { const r = await tentarFicha(semChamado(text)); if (r !== undefined) reply = r; }
     // "Quantas séries de barra fixa?" → "3": completa o exercício (treino falado)
     if (reply === undefined && typeof text !== 'function' && _faltaSeries) { const r = await tentarSeriesQueFaltaram(semChamado(text)); if (r !== undefined) reply = r; }
     // Card de treino aberto + "corrija…/tira o…" (Élton, 04/11): é correção do card
@@ -5295,7 +5301,7 @@ function ligarCaixinhasDoDia() {
       let registro = {};
       if (marcar) {
         const cat = (await getCategories().catch(() => [])).find(c => c.id === tk.categoryId);
-        if (TRN.tipoRegistro(cat)) registro = await TRN.perguntarAoConcluir(cat, tk);
+        if (TRN.tipoRegistro(cat)) registro = await TRN.perguntarAoConcluir(cat, tk, null, btn.dataset.dia);
       }
       await updateDayTask(btn.dataset.dia, tk.id, { done: marcar, ...(registro.patch || {}) });
       tk.done = marcar;
@@ -6790,6 +6796,100 @@ async function tentarTreino(text) {
   catch (e) { console.warn('[pet-treino]', e); return 'Não consegui ver teu treino agora. Tenta de novo daqui a pouco.'; }
 }
 
+// ═══════════════════════════════════════════════════════════════
+// BLOCO 8.23: FICHA DE TREINO (Élton, 29/12) — quem interpreta é o pet-ficha.js
+// ═══════════════════════════════════════════════════════════════
+const _diaCap = (d) => FT.DIAS[d][0].toUpperCase() + FT.DIAS[d].slice(1);
+const _naFicha = (ds) => ds.map(d => FT.DIAS[d]).join(ds.length > 2 ? ', ' : ' e ');
+const _corpoFicha = (dia) => TRN.linhasTreino(dia).map(l => `<b>${_esc(l.m)}</b>${l.itens.length ? '<br>' + l.itens.map(i => '• ' + _esc(i)).join('<br>') : ''}`).join('<br>');
+async function abrirFicha() {
+  (await import('./preparo-fisico-ui.js')).pedirAba('atividade');
+  if (location.hash === '#/preparo') window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/preparo';
+  return null;
+}
+const _btFicha = (label = '📋 Abrir a ficha') => ({ label, action: abrirFicha });
+// Sem treino anotado hoje: mostra o que a ficha diz pra hoje
+async function fichaDeHoje() {
+  const dia = FT.treinoDoDia(await getProfile().catch(() => null), new Date().getDay());
+  return FT.temTreino(dia) ? `📋 <b>Na tua ficha de hoje</b><br>${_corpoFicha(dia)}<br><br>` : '';
+}
+let _esperaDiaFicha = null;   // { p, em }: o Pet perguntou o dia, vale a próxima fala
+async function tentarFicha(text) {
+  const esp = _esperaDiaFicha; _esperaDiaFicha = null;
+  let p = PFT.lerPedidoFicha(text);
+  if (!p && esp && Date.now() - esp.em < 10 * 60e3) {
+    const dias = PFT.soDias(text);
+    if (dias.length) p = { ...esp.p, dias };
+  }
+  return p ? fazerFicha(p) : undefined;
+}
+function _perguntarDiaFicha(p, texto, quais = FT.ORDEM) {
+  _esperaDiaFicha = { p, em: Date.now() };
+  addChoices(texto, quais.map(d => ({ label: _diaCap(d), action: () => { _esperaDiaFicha = null; return fazerFicha({ ...p, dias: [d] }); } })));
+  return null;
+}
+async function fazerFicha(p) {
+  let perfil;
+  try { perfil = await getProfile(); }
+  catch (e) { console.warn('[pet-ficha]', e); return 'Não consegui ver a tua ficha agora. Tenta de novo daqui a pouco.'; }
+  const ficha = FT.getFicha(perfil), cheios = FT.ORDEM.filter(d => FT.temTreino(ficha[d])), hoje = new Date().getDay();
+  if (p.acao === 'abrir') { addChoices('📋 A ficha fica em Preparo Físico › 🏃 Atividade física › Musculação. Se quiser, me fala que eu ponho: <em>"põe supino 4x10 com 40 kg na ficha de segunda"</em>.', [_btFicha()]); return null; }
+  if (p.acao === 'ver') {
+    if (!cheios.length) { addChoices('Tu ainda não montou a ficha de treino. Monta na tela, ou me fala: <em>"põe supino 4x10 com 40 kg na ficha de segunda"</em>.', [_btFicha('📋 Montar a ficha')]); return null; }
+    const dias = p.dias.length ? p.dias : cheios;
+    const bloco = (d) => `📋 <b>${_diaCap(d)}${d === hoje ? ' (hoje)' : ''}</b><br>${FT.temTreino(ficha[d]) ? _corpoFicha(ficha[d]) : 'Sem treino na ficha.'}`;
+    addChoices(dias.map(bloco).join('<br><br>'), [_btFicha()]);
+    return null;
+  }
+  // Tudo que grava passa por aqui: card, desfazer e a tela aberta relê
+  const gravar = (resumo, dias, feito) => {
+    cardConfirmarLista(resumo, async () => {
+      const antes = await FT.salvarDias(dias);
+      document.dispatchEvent(new CustomEvent('falcon:ficha-mudou'));
+      return { msg: feito, desfazer: async () => { await FT.salvarDias(antes); document.dispatchEvent(new CustomEvent('falcon:ficha-mudou')); } };
+    }, null);
+    return null;
+  };
+  if (p.acao === 'copiar') {
+    if (p.de == null) return 'Me diz de qual dia pra qual: <em>"copia a ficha de segunda pra quinta"</em>.';
+    if (!FT.temTreino(ficha[p.de])) return `${_diaCap(p.de)} não tem treino na ficha pra copiar.`;
+    if (!p.dias.length) return _perguntarDiaFicha(p, `Copiar ${FT.DIAS[p.de]} pra qual dia?`, FT.ORDEM.filter(d => d !== p.de));
+    const troca = p.dias.filter(d => FT.temTreino(ficha[d]));
+    return gravar(`📋 Copiar o treino de <strong>${FT.DIAS[p.de]}</strong> pra <strong>${_naFicha(p.dias)}</strong>?<br>${_corpoFicha(ficha[p.de])}${troca.length ? `<br><small>O treino que já está em ${_naFicha(troca)} vai ser trocado.</small>` : ''}`,
+      Object.fromEntries(p.dias.map(d => [d, ficha[p.de]])), `📋 Copiado pra ${_naFicha(p.dias)}.`);
+  }
+  if (p.acao === 'limpar') {
+    if (!cheios.length) return 'A tua ficha já está vazia.';
+    if (!p.dias.length) return _perguntarDiaFicha(p, 'Limpar a ficha de qual dia?', cheios);
+    const dias = p.dias.filter(d => FT.temTreino(ficha[d]));
+    if (!dias.length) return `${_diaCap(p.dias[0])} já está sem treino na ficha.`;
+    return gravar(`🗑️ Limpar a ficha de <strong>${_naFicha(dias)}</strong>?<br>${dias.map(d => _corpoFicha(ficha[d])).join('<br>')}<br><small>O que já foi registrado no Ritual continua.</small>`,
+      Object.fromEntries(dias.map(d => [d, {}])), `Pronto, ${_naFicha(dias)} ${dias.length > 1 ? 'ficaram' : 'ficou'} sem treino na ficha.`);
+  }
+  if (p.acao === 'tirar') {
+    const nomes = p.treino.exercicios.map(x => x.nome), mus = nomes.length ? [] : p.treino.musculos;
+    const tem = (d) => ficha[d].exercicios.some(x => nomes.includes(x.nome)) || ficha[d].musculos.some(k => mus.includes(k));
+    const oque = nomes.length ? nomes.map(n => TRN.fmtExercicio({ nome: n })).join(', ') : mus.map(TRN.nomeMusculo).join(', ');
+    const onde = (p.dias.length ? p.dias : cheios).filter(tem);
+    if (!onde.length) return `Não achei <b>${_esc(oque)}</b> ${p.dias.length ? `na ficha de ${_naFicha(p.dias)}` : 'na tua ficha'}.`;
+    if (!p.dias.length && onde.length > 1) return _perguntarDiaFicha(p, `<b>${_esc(oque)}</b> está em mais de um dia. Tirar de qual?`, onde);
+    const novo = {};
+    for (const d of onde) {
+      const exercicios = ficha[d].exercicios.filter(x => !nomes.includes(x.nome) && !mus.includes(x.m));
+      // Músculo que ficou sem nenhum exercício por causa disso sai junto
+      const vazios = p.treino.exercicios.map(x => x.m).filter(k => !exercicios.some(x => x.m === k));
+      novo[d] = { exercicios, musculos: ficha[d].musculos.filter(k => !mus.includes(k) && !vazios.includes(k)) };
+    }
+    return gravar(`🗑️ Tirar <strong>${_esc(oque)}</strong> da ficha de <strong>${_naFicha(onde)}</strong>?`, novo, `Tirei da ficha de ${_naFicha(onde)}.`);
+  }
+  // pôr (ou mudar séries e carga do que já está)
+  if (!p.dias.length) return _perguntarDiaFicha(p, 'Em qual dia da ficha eu ponho?');
+  const novo = {};
+  for (const d of p.dias) novo[d] = { musculos: [...new Set([...ficha[d].musculos, ...p.treino.musculos])], exercicios: TRN.juntarExercicios(ficha[d].exercicios, p.treino.exercicios) };
+  return gravar(`📋 Pôr na ficha de <strong>${_naFicha(p.dias)}</strong>?<br>${_corpoFicha({ musculos: p.treino.musculos, exercicios: p.treino.exercicios, series: {} })}`, novo,
+    `✅ Na ficha de ${_naFicha(p.dias)}:<br>${_corpoFicha(novo[p.dias[0]])}`);
+}
+
 // "Fiz peito e tríceps, 4 séries de 12": registra na atividade física de hoje
 // (modalidade, músculos, séries) e marca feita, com card (Élton, 26/10 e 03/11).
 // Só entra quando a frase traz músculo ou série; "fiz a academia" segue o
@@ -7060,7 +7160,7 @@ async function tentarConsultaTreino(text) {
     const quando = q.ini && q.fim && dayId(q.ini) === dayId(q.fim) ? nomeDia(dayId(q.ini)) : 'nesse período';
     if (!blocos.length) return q.exercicio
       ? `Não achei <b>${_esc(TRN.fmtExercicio({ nome: q.exercicio.nome }))}</b> no treino de ${_esc(quando)}.`
-      : quando === 'hoje' ? 'Ainda não tem treino anotado hoje. Quando terminar, me fala o que fez (ex.: <em>"fiz supino 4x10 com 40 kg"</em>) que eu anoto.'
+      : quando === 'hoje' ? await fichaDeHoje() + 'Ainda não tem treino anotado hoje. Quando terminar, me fala o que fez (ex.: <em>"fiz supino 4x10 com 40 kg"</em>) que eu anoto.'
       : `Não tem treino anotado ${quando === 'ontem' ? 'ontem' : `em ${_esc(quando)}`}.`;
     const cab = quando === 'nesse período' ? `💪 <b>Teus treinos de ${rot(dayId(q.ini))} a ${rot(dayId(q.fim))}</b><br><br>` : '';
     return cab + blocos.join('<br><br>');
@@ -7144,6 +7244,8 @@ async function tentarOrdemTreino(text) {
 }
 
 async function tentarDesempenho(text) {
+  const rFi = await tentarFicha(text);
+  if (rFi !== undefined) return rFi;
   const rO = await tentarOrdemTreino(text);
   if (rO !== undefined) return rO;
   const rC = await tentarConsultaTreino(text);

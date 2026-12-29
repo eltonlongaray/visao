@@ -18,7 +18,7 @@ const ORIGENS = ['https://estilo-falcon.web.app', 'https://estilo-falcon.firebas
 const MODELO = '@cf/meta/llama-3.1-8b-instruct-fast';   // suporta JSON travado por schema
 const MAX_TEXTO = 400;
 
-const ACOES = ['agendar', 'cancelar', 'reativar', 'remarcar', 'converter', 'marcar_feito', 'desmarcar_feito', 'excluir', 'agua', 'sono', 'nota', 'consultar_dia', 'notas_periodo', 'configurar', 'desempenho', 'lista_adicionar', 'lista_marcar', 'lista_organizar', 'ideal', 'kanban', 'renda', 'desafio', 'ajuda_lembrar', 'contas_pagar', 'atendimento', 'rifa', 'treino_frequencia', 'consultar', 'perguntar', 'nao_sei_fazer', 'responder_pergunta', 'conversa'];
+const ACOES = ['agendar', 'cancelar', 'reativar', 'remarcar', 'converter', 'marcar_feito', 'desmarcar_feito', 'excluir', 'agua', 'sono', 'nota', 'consultar_dia', 'notas_periodo', 'configurar', 'desempenho', 'lista_adicionar', 'lista_marcar', 'lista_organizar', 'ideal', 'kanban', 'renda', 'desafio', 'ajuda_lembrar', 'contas_pagar', 'atendimento', 'rifa', 'ficha', 'treino_frequencia', 'consultar', 'perguntar', 'nao_sei_fazer', 'responder_pergunta', 'conversa'];
 const CONSULTAS = ['proximo_compromisso', 'tarefas_hoje', 'sono', 'agua', 'sequencia', 'perfil_treino', 'cartao_dia'];
 const SCHEMA = {
   type: 'object',
@@ -60,6 +60,7 @@ const CAMPOS = {
   consultar_dia: ['passado'],
   atendimento: ['ver', 'cancelar', 'finalizar', 'faltou'],
   rifa: ['ver', 'quem', 'pendentes', 'pago', 'nao_pago', 'liberar'],
+  ficha: ['ver', 'por', 'tirar', 'copiar', 'limpar', 'abrir'],
 };
 const _sem = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // O dado aparece no que a pessoa escreveu? (compara o começo das palavras:
@@ -76,9 +77,9 @@ const HORA_FALADA = new RegExp(`\\d{1,2}\\s*(h\\b|h\\d|:\\d|horas?\\b)|\\bas\\s+
 const USA = {
   hora: ['agendar', 'remarcar', 'converter', 'sono', 'configurar', 'reativar', 'cancelar', 'atendimento'],
   numero: ['agua', 'sono', 'desempenho', 'ideal', 'desafio', 'treino_frequencia', 'notas_periodo'],
-  itens: ['lista_adicionar', 'lista_marcar', 'lista_organizar', 'ideal', 'kanban', 'desafio', 'contas_pagar', 'rifa'],
+  itens: ['lista_adicionar', 'lista_marcar', 'lista_organizar', 'ideal', 'kanban', 'desafio', 'contas_pagar', 'rifa', 'ficha'],
   lista: ['lista_adicionar', 'lista_marcar', 'lista_organizar', 'kanban', 'renda'],
-  para: ['remarcar', 'cancelar', 'reativar'],
+  para: ['remarcar', 'cancelar', 'reativar', 'ficha'],
 };
 // Correções de rota: o modelo pequeno às vezes erra a ação mesmo com a frase
 // clara. Só mexe quando a palavra-chave não deixa dúvida.
@@ -147,6 +148,14 @@ function corrigirRota(out, texto) {
     // Rifa citada pelo nome: "rifa da moto"
     const m = texto.match(/\brifa (?:da |do |de )(.+?)(?:[?!.,]|$| com | e | pra )/i);
     out.titulo = m ? m[1].trim() : '';
+  }
+  // "ficha" (fora ficha de cliente/sessão) é a ficha de treino da semana
+  if (/\bfichas?\b/.test(t) && !/\b(client\w*|pacient\w*|alun\w*|sess(ao|oes)|atendiment\w*|anamnese|cadastr\w*)\b/.test(t) && out.acao !== 'ficha') {
+    out.acao = 'ficha';
+    out.campo = /\b(copi|duplic|repet)\w*/.test(t) ? 'copiar' : /\b(limp|zer|esvazi)\w*/.test(t) ? 'limpar' : /\b(tir|remov|apag|exclu)\w*/.test(t) ? (out.itens?.length || out.titulo ? 'tirar' : 'limpar')
+      : /\b(poe|pon|coloc|bot|adicion|acrescent|inclu)\w*/.test(t) ? 'por' : /\b(abr|mont|edit)\w*/.test(t) ? 'abrir' : (out.itens?.length || /\d\s*x\s*\d/.test(t)) && !/\?/.test(t) ? 'por' : 'ver';
+    if (!out.itens?.length && out.titulo && !/ficha|treino/i.test(out.titulo)) out.itens = [out.titulo];
+    out.titulo = '';
   }
   // Ver o perfil de treino é consulta (mudar fica no Preparo)
   if (/\bperfil de treino\b/.test(t) && !/\b(muda|troca|coloca|bota|poe|altera)\w*/.test(t)) { out.acao = 'consultar'; out.consulta = 'perfil_treino'; out.campo = ''; }
@@ -348,7 +357,7 @@ export function limparResposta(out, conteudo, texto = conteudo) {
   const tDia = _sem(texto);
   const todasDitas = (v) => (_sem(v).match(/[a-z0-9]{3,}/g) || []).every(p => falado.includes(p.slice(0, Math.min(p.length, 5))));
   if (out.quando && !(_sem(out.quando) === 'hoje' && !/\b(amanha|ontem|segunda|terca|quarta|quinta|sexta|sabado|domingo|semana|mes)\b/.test(tDia)) && !todasDitas(out.quando)) out.quando = '';
-  if (!out.quando && ['consultar_dia', 'agendar', 'marcar_feito', 'desmarcar_feito', 'excluir', 'nota', 'reativar', 'cancelar', 'notas_periodo', 'desempenho'].includes(out.acao)) {
+  if (!out.quando && ['consultar_dia', 'agendar', 'marcar_feito', 'desmarcar_feito', 'excluir', 'nota', 'reativar', 'cancelar', 'notas_periodo', 'desempenho', 'ficha'].includes(out.acao)) {
     const m = tDia.match(/\b(hoje|amanha|ontem|anteontem|(?:essa|esta|nesta|nessa|semana|mes)\s?(?:semana|passad[ao]|que vem)?|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/);
     if (m && !(m[1] === 'semana' || m[1] === 'mes') || m && /passad|que vem/.test(m[0])) out.quando = m[0].trim();
     if (out.quando) out.quando = out.quando.replace(/\bamanha\b/, 'amanhã').replace(/\bterca\b/, 'terça').replace(/\bsabado\b/, 'sábado').replace(/\bmes\b/, 'mês');
@@ -429,6 +438,7 @@ desafio = Desafios do app (só quando fala em desafio, código de convite, prend
 ajuda_lembrar = esquece de marcar, de abrir o app ou de manter a constância e pede ajuda.
 contas_pagar = cadastrar contas do mês. itens = uma por posição "Nome - dia NN". Sem o dia do vencimento → "perguntar". Nunca copia contas dos exemplos.
 treino_frequencia = quantas vezes por semana vai treinar agora. numero.
+ficha = ficha de treino da musculação por dia da semana (o que ela PLANEJA treinar em cada dia). campo = "ver" (o que treina no dia: "o que eu treino hoje?") | "por" (pôr exercício) | "tirar" | "copiar" (quando = dia de origem, para = dia destino) | "limpar" (esvaziar o dia) | "abrir" (montar na tela); quando = o dia da semana; itens = os exercícios com séries e carga, como ela falou ("supino 4x10 40 kg"). O que ela JÁ treinou não é ficha.
 atendimento = Agenda Online do dono (clientes que agendaram pelo link). campo = "ver" (próximos atendimentos) | "cancelar" | "finalizar" (atendeu) | "faltou" (cliente não veio); titulo = nome do cliente; quando; hora. Só quando fala em atendimento, cliente, agendamento ou que um cliente faltou/não veio.
 rifa = rifas que a pessoa criou. campo = "ver" (quanto arrecadou, quantos números vendeu) | "quem" (quem pegou o número) | "pendentes" (quem não pagou) | "pago" (fulano pagou) | "nao_pago" (tirar o pago) | "liberar" (desistiu, liberar o número); titulo = a rifa citada; texto = os números ditos ("15" ou "3, 8, 21"); itens = nomes das pessoas.
 perguntar = é do app mas falta o essencial (o que agendar, o dia da conta). resposta = UMA pergunta curta. Não pergunta o que tem padrão (lista "mercado", "hoje").
@@ -592,6 +602,10 @@ Mensagem nova: dia 22
 {"acao":"contas_pagar","itens":["Gás - dia 22"],"resposta":"Fechado, gás todo dia 22 💸"}
 Pessoa: vou conseguir treinar só umas 3 vezes por semana agora
 {"acao":"treino_frequencia","numero":3,"resposta":"Ajusto teu plano pra 3 treinos por semana."}
+Pessoa: na segunda quero fazer supino 4x10 e crucifixo 3x12, deixa na minha ficha
+{"acao":"ficha","campo":"por","quando":"segunda","itens":["supino 4x10","crucifixo 3x12"],"resposta":"Ponho na tua ficha de segunda 💪"}
+Pessoa: que treino é o meu amanhã?
+{"acao":"ficha","campo":"ver","quando":"amanhã","resposta":"Vou ver a tua ficha de amanhã."}
 Pessoa: quem eu atendo na quinta?
 {"acao":"atendimento","campo":"ver","quando":"quinta","resposta":"Vou ver teus atendimentos de quinta."}
 Pessoa: o Roberto das 10h não apareceu
