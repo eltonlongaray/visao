@@ -46,4 +46,22 @@ const sexta = P.editarPlano({ ...certo, ini: '2026-12-29' }, { ...certo, ini: '2
 assert.equal(P.situacao(sexta, 0, '2027-01-02').atraso, 0);                                 // trocar o dia não cria falta
 const venceu = P.editarPlano(certo, { ...certo, tem: 116.77, fim: '2027-06-28' }, g, '2027-03-02');
 assert.equal(P.situacao(venceu, 66.61, '2027-03-02').atraso, 0);                            // prazo acabou e escolheu outro
+// (29/12) Depósito parcial na semana em que a meta foi criada ou reiniciada: avisa sozinho
+const real = (p, dep, h = H) => { const gd = d => Object.entries(dep).reduce((a, [k, v]) => a + (k >= d ? v : 0), 0), r = P.comecoReal(p, gd); return [r, P.situacao(r, gd(r.ini), h)]; };
+for (const [dia, ja] of [['2026-12-28', 116.77], ['2026-12-29', 50.16]]) {                  // guardou antes ou no dia em que editou
+  const [r, x] = real({ ...reiniciado, ja }, { [dia]: 66.61 });
+  assert.deepEqual([r.ini, r.ja, x.atraso, x.proxima], ['2026-12-28', 50.16, 108.39, { data: '2027-01-04', valor: 283.39 }]);
+}
+assert.equal(real(reiniciado, {})[0], reiniciado);                                          // nada na semana: começa na próxima
+assert.equal(real(reiniciado, { '2026-12-26': 66.61 })[0], reiniciado);                     // só na semana passada: idem
+assert.equal(real(reiniciado, { '2026-12-28': 175 })[1].atraso, 0);                         // guardou tudo: em dia
+assert.equal(real({ ...reiniciado, dia: 5 }, { '2026-12-28': 66.61 })[1].atraso, 0);        // o dia de guardar ainda não chegou
+assert.equal(real({ ...reiniciado, ini: '2027-01-01' }, { '2026-12-29': 66.61 }, '2027-01-02')[0].ini, '2026-12-28');   // virada do ano
+const antigo = { ...reiniciado, ini: '2026-12-26' }; assert.equal(real(antigo, { '2026-12-26': 10 })[0], antigo);
+// Hora do Mercado Pago (-04:00): 23:30 de domingo lá é 00:30 de segunda aqui
+if (new Date('2026-12-28T12:00:00Z').getTimezoneOffset() === 180) assert.equal(P.guardadoNoCofre([mv('2026-12-27T23:30:00.000-04:00', 66.61)], 'IPVA', '2026-12-28'), 66.61);
+// Lembrete com o nome antigo do cofrinho
+const cheio = 'Férias Floripa - 19/02 _175', lem = (...nomes) => P.textosDosLembretes([T('2027-01-04', 'Separar R$ 175 pro cofrinho Férias Floripa')], cheio, certo, sc, H, nomes).map(x => x.title);
+assert.deepEqual(lem(cheio, 'Reserva de Férias Floripa'), ['Separar R$ 283,39 pro cofrinho ' + cheio]);
+assert.deepEqual(lem(cheio, 'Férias Floripa'), []);                                         // existe outro com esse nome: não mexe
 console.log('plano-cofre: tudo certo');
