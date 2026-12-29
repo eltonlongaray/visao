@@ -86,17 +86,11 @@ function _html(texto) {
 // Tocar num nome pula direto (sem deslizar: em página comprida o celular parava no meio do caminho)
 export function ligarNomes(raiz) {
   raiz.addEventListener('click', e => {
-    const ab = e.target.closest('[data-abrir]');
-    if (ab) {
-      const sub = raiz.querySelector('#' + ab.dataset.abrir), abrir = sub.hidden;
-      sub.hidden = !abrir; ab.setAttribute('aria-expanded', abrir); ab.textContent = abrir ? '▴' : '▾';
-      return;
-    }
     const b = e.target.closest('[data-ir]'), alvo = b && raiz.querySelector('#' + b.dataset.ir);
     if (!alvo) return;
     alvo.scrollIntoView({ behavior: 'instant', block: 'start' });
     raiz.querySelectorAll('.mn-achei').forEach(x => x.classList.remove('mn-achei'));
-    if (!alvo.matches('nav')) alvo.classList.add('mn-achei');
+    if (!alvo.matches('nav, header')) alvo.classList.add('mn-achei');
   });
 }
 
@@ -107,17 +101,19 @@ export async function renderManual(app) {
     <div class="mt-rel-ov mn-ov">
       <div class="mt-rel-barra"><button class="mt-rel-btn" data-voltar type="button" aria-label="Voltar">‹</button><button class="mt-rel-btn" data-ir="mn-indice" type="button">☰ Índice</button></div>
       <main class="mt-rel-folha mn-folha">
-        <header class="rel-cab">
+        <header class="rel-cab" id="mn-topo">
           <h1 class="rel-tit">Manual de agente pessoal</h1>
           <div class="rel-sub">O que o Falcon faz e como mexer em cada parte</div>
           <div class="rel-data">Falcon versão ${_esc(window.__BUILD || '?')}</div>
         </header>
         <nav class="mn-indice" id="mn-indice" aria-label="Neste manual">
-          <p>Toque no nome pra ir direto. A setinha mostra os assuntos.</p>
-          ${caps.map((c, i) => `<div class="mn-ind-l"><button type="button" data-ir="mn-${i}">${_esc(c.titulo)}<small>${_esc(c.resumo)}</small></button>${c.assuntos.length ? `<button type="button" class="mn-ind-ab" data-abrir="mn-s${i}" aria-expanded="false" aria-label="Assuntos de ${_esc(c.titulo)}">▾</button>` : ''}</div>
-          ${c.assuntos.length ? `<div class="mn-ind-sub" id="mn-s${i}" hidden>${c.assuntos.map(a => `<button type="button" data-ir="${a.id}">${_esc(a.nome)}</button>`).join('')}</div>` : ''}`).join('')}
+          <p>Toque num card pra ir direto pra explicação.</p>
+          ${caps.map((c, i) => `<button type="button" class="mn-card" data-ir="mn-${i}">${_esc(c.titulo)}<small>${_esc(c.resumo)}</small></button>`).join('')}
         </nav>
-        ${caps.map((c, i) => `<section class="mn-cap" id="mn-${i}"><h2>${_esc(c.titulo)}</h2>${c.corpo}</section>`).join('')}
+        ${caps.map((c, i) => `<section class="mn-cap" id="mn-${i}"><h2>${_esc(c.titulo)}</h2>
+          ${c.assuntos.length > 1 ? `<nav class="mn-assuntos" aria-label="Assuntos de ${_esc(c.titulo)}">${c.assuntos.map(a => `<button type="button" class="mn-card" data-ir="${a.id}">${_esc(a.nome)}</button>`).join('')}</nav>` : ''}
+          ${c.corpo}
+          <button type="button" class="mn-card mn-topo" data-ir="mn-topo">Voltar ao topo</button></section>`).join('')}
         <footer class="rel-rodape">Fim do manual</footer>
       </main>
     </div>`;

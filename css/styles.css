@@ -10595,16 +10595,15 @@ body:has(#cf-pop.modal-overlay:not([hidden])) #cf-ov .cf-barra { visibility: hid
 /* ─── 📖 Manual de agente pessoal (tela-manual.js) ─── */
 .mn-folha { font-size: 16px; line-height: 1.55; }
 .mn-folha .rel-tit { margin: 0; }
-.mn-indice { display: flex; flex-direction: column; border-bottom: 1px solid #eadfd2; padding-bottom: 14px; }
-.mn-indice button { text-align: left; background: none; border: 0; padding: 9px 4px; font: inherit; font-weight: 600; color: #6b4a2a; cursor: pointer; }
-.mn-indice p { margin: 0 0 6px; font-size: 14px; color: #7a6a60; }
-.mn-ind-l small { display: block; font-size: 14px; font-weight: 400; line-height: 1.4; color: #7a6a60; }
-.mn-ind-l { display: flex; align-items: center; }
-.mn-ind-l > [data-ir] { flex: 1; min-width: 0; min-height: 44px; }
-.mn-indice .mn-ind-ab { flex: none; width: 48px; min-height: 44px; text-align: center; font-size: 18px; }
-.mn-ind-sub { margin: 0 0 8px 14px; border-left: 2px solid #eadfd2; padding-left: 10px; }
-.mn-ind-sub button { display: block; width: 100%; min-height: 40px; font-weight: 500; font-size: 15px; }
-.mn-indice, .mn-cap, .mn-cap h3, .mn-cap li { scroll-margin-top: 72px; }
+.mn-indice { display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #eadfd2; padding-bottom: 14px; }
+.mn-card { display: block; width: 100%; min-height: 48px; text-align: left; background: #fffdf9; border: 1.5px solid #8a5a2b; border-radius: 12px; padding: 11px 14px; font: inherit; font-weight: 600; line-height: 1.35; color: #6b4a2a; cursor: pointer; }
+.mn-card:active { background: #f6e3c4; }
+.mn-card small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; line-height: 1.4; color: #7a6a60; }
+.mn-assuntos { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.mn-assuntos .mn-card { width: auto; min-height: 44px; padding: 8px 12px; font-size: 15px; border-width: 1px; }
+.mn-card.mn-topo { margin: 18px 0 14px; text-align: center; }
+.mn-indice p { margin: 0; font-size: 14px; color: #7a6a60; }
+.mn-indice, #mn-topo, .mn-cap, .mn-cap h3, .mn-cap li { scroll-margin-top: 72px; }
 .mn-cap { padding: 22px 0 6px; border-bottom: 1px solid #eadfd2; }
 .mn-ir { display: inline; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: #b8925a; text-underline-offset: 3px; cursor: pointer; }
 h3.mn-achei, li.mn-achei, .mn-achei > h2 { background: #f6e3c4; border-radius: 6px; box-shadow: 0 0 0 4px #f6e3c4; }

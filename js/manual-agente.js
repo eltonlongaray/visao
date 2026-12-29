@@ -20,7 +20,7 @@
 export const MANUAL = String.raw`
 # 🤖 Antes de começar | js/roteador.js js/components/menu-inferior.js js/modal-voltar.js js/puxar-atualizar.js
 (o que o agente pode fazer, o que precisa de um "sim" e como andar pelo app)
-Este manual é pra um agente pessoal de IA que usa o Falcon no lugar da pessoa. Ele diz o que cada parte faz e o caminho até ela. Os nomes entre aspas são os que aparecem na tela. Os sublinhados levam pra explicação deles, e o botão "Índice", no alto, volta pro começo. No fim, [[O que esta pessoa usa]] mostra o que está ligado na conta aberta.
+Este manual é pra um agente pessoal de IA que usa o Falcon no lugar da pessoa. Ele diz o que cada parte faz e o caminho até ela. Os nomes entre aspas são os que aparecem na tela. Os sublinhados levam pra explicação deles, e o botão "Índice", no alto, volta pra lista de partes. No fim de cada parte, "Voltar ao topo" leva pro começo. No fim, [[O que esta pessoa usa]] mostra o que está ligado na conta aberta.
 O Falcon é um app de organização da vida: rotina, objetivos, desafios em grupo, preparo físico, dinheiro e negócios. Funciona no navegador em estilo-falcon.web.app e pode ser instalado no celular.
 ## O que o agente pode fazer sozinho
 - Ler qualquer tela e responder com o que está nela.
