@@ -211,7 +211,7 @@ Desafio é um hábito com prazo, sozinho ou em grupo, com prova em vídeo. Fica 
 - Depois que alguém já entrou, mudar uma regra vira proposta e todos precisam aceitar.
 - O agente lembra a pessoa de gravar, mas não grava nem marca a prova por ela.
 
-# 💰 Controle financeiro | js/screens/tela-financeiro.js js/controle-financeiro.js js/transacoes.js js/raio-x.js js/plano-cofre.js js/mp-conexao.js js/entradas-ui.js js/entradas.js js/mascara-valor.js
+# 💰 Controle financeiro | js/screens/tela-financeiro.js js/controle-financeiro.js js/transacoes.js js/raio-x.js js/mp-conexao.js js/entradas-ui.js js/entradas.js js/mascara-valor.js
 Caminho: Home › Organização Financeira › [[Controle financeiro]]. No alto, escolha [[Semana]] ou [[Mês]] e ande com as setas.
 ## As abas
 - [[Raio-X]]: a estimativa do mês. O que ganha, as contas, as dívidas e os objetivos.
@@ -253,10 +253,57 @@ O valor entra sozinho, mas às vezes o Falcon não sabe do que se trata. Esses f
 ## Outras funções
 - [[＋ Novo limite]]: valor máximo no mês pra um grupo ou um gasto.
 - [[＋ Informar saldo]]: quanto tem em cada conta agora.
-- [[🎯 Novo cofrinho com meta]]: o app calcula quanto guardar por semana e pode lembrar no Ritual.
+- Cofrinhos, reserva e a hora de investir estão no próximo capítulo.
 - Quem trabalha com aplicativo tem o card da Uber: na segunda ele pergunta quanto caiu e em qual conta. Só responda com o valor que a pessoa passou.
 - [[Planejamento financeiro]] e [[Educação financeira]] ainda estão em construção.
 - O agente não faz pagamento nem Pix. O Falcon só registra.
+
+# 🐷 Cofrinhos, reserva e investir | js/plano-cofre.js js/raio-x.js
+Cofrinho é dinheiro separado com um destino. A ordem do Falcon é: primeiro as contas, depois a reserva, e só então o mercado financeiro.
+## A ordem antes de investir
+1. Saber quanto entra e quanto sai. Preencha o [[Raio-X]] com tudo: rendas, contas fixas, gastos variáveis e dívidas.
+2. Fazer sobrar. Se gasta mais do que ganha, o primeiro passo é cortar gasto ou ganhar mais. O ideal é guardar 20% do que ganha, mas começar com R$ 10 já cria o hábito.
+3. Separar o dinheiro das contas fixas, cada uma no seu cofrinho.
+4. Pôr em dia o que está atrasado e quitar dívida de juro alto, como cartão e cheque especial. Esse juro costuma ser maior do que um investimento rende.
+5. Montar a reserva de segurança até o valor sugerido.
+6. Com a reserva completa, começar a investir no mercado financeiro.
+- Objetivos com data, como viagem ou carro, ficam em cofrinho próprio. Não use a reserva pra isso.
+## Reserva de segurança: quanto guardar
+A reserva cobre imprevisto: ficar sem renda, doença, conserto urgente. O valor sai dos gastos do mês da própria pessoa.
+- Quem tem salário fixo: 6 meses de gastos.
+- Quem é autônomo, empreende ou trabalha com aplicativo: o ideal é 12 meses. Chegar em 6 já é um ótimo começo.
+- Exemplo: quem gasta R$ 3.000 por mês precisa de R$ 18.000 pra 6 meses e R$ 36.000 pra 12.
+- O Falcon faz essa conta no [[Raio-X]], na linha 🛟 [[Reserva financeira]]. Se os gastos mudarem, o valor muda junto.
+- Deixe a reserva onde dá pra tirar na hora e sem risco de perder valor. Ela não é pra render muito, é pra estar lá.
+- Usou a reserva? Repor ela vem antes de voltar a investir.
+## Como organizar os cofrinhos
+O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do Mercado Pago.
+- Conta fixa: ponha o dia do vencimento no nome, como "Internet - Dia 10". Separar o dinheiro já conta como gasto fixo, e pagar com ele não conta de novo. Esse se cria no Mercado Pago ou em [[＋ Guardar ou resgatar]], não no cofrinho com meta.
+- Reserva: use a palavra "Reserva" no nome, como "Reserva de Segurança". Entra na meta de guardar 20% no mês.
+- Investimento: use CDB, Tesouro, LCI, LCA ou Investimento no nome. Também entra na meta de 20%.
+- Objetivo ou gasto futuro: qualquer outro nome, como "Viagem" ou "Roupas". Não entra na meta de 20%.
+- Quem recebe por semana divide cada conta fixa em 4 e separa uma parte por semana. Quem recebe por quinzena separa metade em cada uma.
+- Um cofrinho pra cada destino. Tudo misturado faz a reserva sumir sem a pessoa perceber.
+## Criar a reserva no Falcon
+1. No Controle financeiro, abra [[Raio-X]] e veja o valor sugerido da reserva.
+2. Vá na aba [[Cofrinhos]] e toque em [[🎯 Novo cofrinho com meta]].
+3. Em [[Pra que é esse cofrinho?]], escreva "Reserva de Segurança".
+4. Em [[Quanto quer juntar?]], ponha o valor sugerido. Diga também quanto já tem guardado.
+5. Escolha até quando, no máximo 5 anos, e o dia da semana. O Falcon mostra quanto guardar por semana.
+6. Se não couber no que sobra, aumente o prazo. Se for longe demais, comece com uma meta menor, como 1 mês de gastos.
+7. Deixe marcado [[Me lembrar no Ritual toda semana]] e toque em [[Salvar]].
+## Guardar, tirar e acompanhar
+- A meta não move dinheiro. A pessoa guarda no banco e registra em [[＋ Guardei nesse cofrinho]].
+- Se o cofrinho é do Mercado Pago conectado, não registre: entra sozinho.
+- Pra tirar, use [[＋ Guardar ou resgatar]]. Guardar e resgatar não é ganho nem gasto.
+- Faltou uma semana? O que faltou soma na próxima.
+- [[📋 Histórico]] mostra tudo que entrou e saiu do cofrinho.
+- Na visão de [[Mês]], a [[Meta do mês: guardar 20%]] soma reserva e investimento.
+## Na hora de investir
+- Confirme com a pessoa: contas em dia, sem dívida cara e reserva completa. Se faltar algo, diga o que falta antes.
+- No [[Raio-X]], anote em [[📈 Investimentos]] quanto ela põe por mês. Não é gasto, mas sai do que sobra.
+- O Falcon não investe nem compra nada. O agente também não: ele explica e organiza, e quem escolhe onde investir é a pessoa.
+- Não prometa rendimento nem indique ação, fundo ou moeda. Pra escolher, sugira um profissional autorizado.
 
 # 💼 Negócios | js/renda-ui.js js/renda.js js/planilha-compartilhar.js js/cliente-relatorio.js js/folha-pdf.js
 Caminho: Home › Ferramentas › [[Negócios]]. Cada card é um negócio da pessoa.
