@@ -67,6 +67,7 @@ O olho de falcão que flutua no canto da tela é o Pet. Ele entende português c
 - Ficha de treino: "o que eu treino hoje?", "põe supino 4x10 com 40 kg na ficha de segunda", "tira o supino da ficha de segunda", "copia a ficha de segunda pra quinta".
 - Contas: "todo mês pago a luz dia 10 e a água dia 15".
 - Dinheiro: "gastei 40 de gasolina no Next", "recebi 150 de freela". Ele abre o registro preenchido pra conferir e salvar.
+- Cofrinho: "exclui o cofrinho Viagem". Ele abre o cartão com a confirmação.
 - Negócio: "quem eu atendo na quinta?", "quanto já entrou na rifa?", "coloca a Joana como cliente na agência".
 - Desafio: "em que posição eu tô no desafio da leitura?".
 - Ajustes: "muda pro tema claro", "abre o desempenho", "abre o manual".
@@ -321,9 +322,9 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Rendimento e regras mudam. Confira no app do Mercado Pago antes de falar de porcentagem. Esta parte foi conferida em dezembro de 2026.
 ## Ver o saldo dos cofrinhos se atualizando
 1. Conecte o Mercado Pago e abra a aba [[Cofrinhos]]. Os que tiveram movimento aparecem sozinhos.
-2. Em cada um, toque em [[＋ Informar saldo]] e ponha quanto tem agora. É uma vez só.
+2. Toque no nome de cada um pra abrir. No campo [[Saldo]], ponha quanto tem agora e toque em [[Salvar]]. É uma vez só.
 3. Dali pra frente, cada valor guardado ou tirado no Mercado Pago muda o saldo aqui.
-- O rendimento não vem pela conexão. Por isso o saldo daqui fica um pouco menor que o de lá. De vez em quando, toque em [[✏️ Ajustar]] e ponha o valor certo.
+- O rendimento não vem pela conexão. Por isso o saldo daqui fica um pouco menor que o de lá. De vez em quando, toque no campo [[Saldo]] e ponha o valor certo.
 ## Criar a reserva no Falcon
 1. No Controle financeiro, abra [[Raio-X]] e veja o valor sugerido da reserva.
 2. Vá na aba [[Cofrinhos]] e toque em [[🎯 Novo cofrinho com meta]].
@@ -344,7 +345,7 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Pra tirar, use [[＋ Guardar ou resgatar]]. Guardar e resgatar não é ganho nem gasto.
 - Guardou menos que a meta da semana? No dia seguinte ao dia de guardar, o cofrinho mostra "⏳ Faltou R$ X até aqui" e quanto separar na próxima semana (o valor da semana mais o que faltou). O lembrete do Ritual muda junto. Quem guardou a mais antes fica adiantado, e o que sobrou cobre a semana.
 ## Mudar a meta de um cofrinho
-1. Na aba [[Cofrinhos]], toque na meta do cofrinho.
+1. Na aba [[Cofrinhos]], toque no nome do cofrinho pra abrir. No quadro [[🎯 Meta]], toque em [[✏️ Editar]]. Se ainda não tem meta, os campos já aparecem ali: preencha e toque em [[Salvar meta]].
 2. Mude o valor, o prazo ou o dia da semana. Embaixo aparece quanto fica por semana e se faltou algo.
 3. Toque em [[Salvar]].
 - Mudar a meta não reinicia a conta: o que já guardou e o que faltou continuam. O valor novo vale das próximas semanas em diante.
@@ -352,6 +353,12 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Meta criada depois do dia de guardar: se já entrou dinheiro no cofrinho nessa semana, ela conta e o aviso mostra o que faltou. Se não entrou nada, começa na próxima semana.
 - [[📋 Histórico]] mostra tudo que entrou e saiu do cofrinho.
 - Na visão de [[Mês]], a [[Meta do mês: guardar 20%]] soma reserva e investimento.
+## Excluir um cofrinho
+1. Na aba [[Cofrinhos]], toque no nome dele pra abrir, depois em [[🗑️ Excluir]] e confirme em [[Excluir]].
+2. Errou? No fim da aba, abra [[Cofrinhos excluídos]] e toque em [[Mostrar de novo]]. A meta e o saldo voltam junto.
+- Sai do Falcon o cartão, a meta, o saldo e os lembretes. O dinheiro no banco e o histórico não mudam.
+- Se entrar ou sair dinheiro dele de novo, ou se criarem uma meta com o mesmo nome, ele volta a aparecer.
+- Confirme com a pessoa antes de excluir.
 ## Na hora de investir
 - Confirme com a pessoa: contas em dia, sem dívida cara e reserva completa. Se faltar algo, diga o que falta antes.
 - No [[Raio-X]], anote em [[📈 Investimentos]] quanto ela põe por mês. Não é gasto, mas sai do que sobra.
