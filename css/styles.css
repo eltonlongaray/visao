@@ -10591,3 +10591,17 @@ body:has(#cf-pop.modal-overlay:not([hidden])) #cf-ov .cf-barra { visibility: hid
 #cf-pop.modal-overlay { animation: cfFundo .2s; }
 @keyframes cfFundo { from { background-color: transparent; } }
 #cf-ov .cf-uber-tot span { color: var(--text); font-weight: 700; }
+
+/* ─── 📖 Manual de agente pessoal (tela-manual.js) ─── */
+.mn-folha { font-size: 16px; line-height: 1.55; }
+.mn-folha .rel-tit { margin: 0; }
+.mn-indice { display: flex; flex-direction: column; border-bottom: 1px solid #eadfd2; padding-bottom: 14px; }
+.mn-indice button { text-align: left; background: none; border: 0; padding: 9px 4px; font: inherit; font-weight: 600; color: #6b4a2a; cursor: pointer; }
+.mn-cap { padding: 22px 0 6px; border-bottom: 1px solid #eadfd2; scroll-margin-top: 56px; }
+.mn-cap h2 { font-weight: 700; line-height: 1.3; font-size: 21px; margin: 0 0 8px; color: #8c5f5f; }
+.mn-cap h3 { font-size: 16.5px; margin: 18px 0 4px; color: #3b2f2a; }
+.mn-cap p { margin: 0 0 8px; }
+.mn-cap ul, .mn-cap ol { margin: 4px 0 10px; padding-left: 22px; }
+.mn-cap li { margin: 5px 0; }
+.mn-nome { font-weight: 700; color: #6b4a2a; }
+body:has(.mn-ov) #visao-pet { display: none; }   /* o falcão flutuante cobriria o texto */

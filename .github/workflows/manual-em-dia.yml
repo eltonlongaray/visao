@@ -1,0 +1,28 @@
+# Confere se o 📖 Manual de agente pessoal (Ajustes) acompanha o app: nome de botão
+# que mudou, arquivo novo sem capítulo e função mexida sem mexer no manual.
+name: Manual em dia
+
+on:
+  pull_request:
+    paths: ['js/**', 'testes/manual/**']
+  push:
+    branches: [main]
+    paths: ['js/**', 'testes/manual/**']
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Conferir o manual
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: node testes/manual/conferir.mjs "$BASE"
