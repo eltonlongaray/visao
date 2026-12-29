@@ -6,10 +6,11 @@
 // ─────────────────────────────────────────────────────────────
 import {
   getDadosCorpo, gorduraNavy, carregarRegistros, salvarRegistro, atualizarRegistro,
-  apagarRegistro, subirFotoCorpo, assinarFotos,
+  mudarDataRegistro, apagarRegistro, subirFotoCorpo, assinarFotos,
 } from './corpo.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { getProfile } from './banco-dados.js';
+import { openDatePicker, dataBr } from './seletor-data.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -63,6 +64,8 @@ let carregado = false;
 
 const box = () => document.getElementById('cp-inline');
 const br = (n) => String(n).replace('.', ',');
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const porData = (l) => [...l].sort((a, b) => String(b.data).localeCompare(String(a.data)));   // mais nova primeiro
 
 // Do % de gordura + peso saem os kg de gordura e de massa magra (e o % magra).
 function composicao(peso, bf) {
@@ -161,7 +164,8 @@ function desenhar() {
   if (completar) {
     if (!novo || novo.id !== registros[0].id) novo = abrirParaCompletar(registros[0]);
   } else if (pode) {
-    if (!novo) novo = { medidas: {}, fotos: {} };
+    // com id = sobra de uma medição que saiu do mês (admin mudou a data dela)
+    if (!novo || novo.id) novo = { medidas: {}, fotos: {} };
     // Puxa o peso do perfil como sugestão (a pessoa não atualiza em 2 lugares —
     // salvar a medição também grava o peso no perfil).
     if (novo.medidas.peso == null && dados.pesoKg) novo.medidas.peso = dados.pesoKg;
@@ -474,8 +478,11 @@ function formHtml(trava = null) {
     const dt = new Date(novo.data + 'T00:00:00').toLocaleDateString([], { day: '2-digit', month: 'short' });
     return `<div class="cp-completar">📝 Medição de <b>${dt}</b> salva${faltam ? `, faltam <b>${faltam} ${faltam === 1 ? 'foto' : 'fotos'}</b>` : ''}. Completa aqui quando puder.</div>`;
   })() : '';
+  // Só o admin escolhe o dia da medição nova (Élton, 29/12). As salvas mudam no Histórico.
+  const dataNova = ehAdmin && !trava && !novo?.id
+    ? `<div class="cp-data-nova"><span>Data da medição</span><button type="button" class="cp-data-bt" data-data-nova>📅 ${dataBr(novo.data || hojeISO())}</button></div>` : '';
   return `
-    ${completar}
+    ${completar}${dataNova}
     <div class="cp-form-corpo">
       <div class="cp-medidas">
         ${medidasVis.map(m => m.par ? `
@@ -572,6 +579,7 @@ function historicoHtml() {
       <div class="cp-reg" data-reg="${r.id}">
         <div class="cp-reg-cab">
           <span class="cp-reg-data">${dt}</span>
+          ${ehAdmin ? `<button type="button" class="cp-data-bt" data-mudar-data="${r.id}">📅 Mudar data</button>` : ''}
           <button class="cp-reg-x" data-apagar="${r.id}" aria-label="Apagar">🗑</button>
         </div>
         ${r.gordura_pct != null ? `<div class="cp-reg-comp">🔬 ${textoComposicao(r.peso, r.gordura_pct)}</div>` : ''}
@@ -615,6 +623,14 @@ export function ligarComposicao() {
     const ap = e.target.closest('[data-apagar]');
     if (ap) { await apagarUI(ap.dataset.apagar); return; }
 
+    const md = e.target.closest('[data-mudar-data]');
+    if (md) { await mudarDataUI(md.dataset.mudarData); return; }
+    if (e.target.closest('[data-data-nova]')) {
+      const alvo = novo, v = await escolherData(novo?.data || hojeISO());
+      if (v && alvo && alvo === novo) { novo.data = v; desenhar(); }
+      return;
+    }
+
     const slot = e.target.closest('[data-foto]');
     if (slot) {
       ladoAtivo = slot.dataset.foto;
@@ -650,6 +666,26 @@ export function ligarComposicao() {
   });
 }
 
+// Data da medição (só admin). Medição não acontece no futuro.
+async function escolherData(atual) {
+  if (!ehAdmin) return null;
+  const v = await openDatePicker(atual, { title: 'Data da medição' });
+  if (v && v > hojeISO()) { showToast('Escolhe hoje ou um dia que já passou.', 'info'); return null; }
+  return v;
+}
+async function mudarDataUI(id) {
+  const r = registros.find(x => x.id === id); if (!r) return;
+  const v = await escolherData(r.data);
+  if (!v || v === r.data) return;
+  try {
+    const row = await mudarDataRegistro(id, v);
+    registros = porData(registros.map(x => (x.id === id ? row : x)));
+    if (novo?.id === id) novo.data = v;
+    desenhar();
+    showToast(`✅ Medição agora é de ${dataBr(v)}`, 'success');
+  } catch (e) { showToast('Não deu pra mudar a data: ' + e.message, 'error'); }
+}
+
 async function apagarUI(id) {
   const ok = await confirmModal({ title: 'Apagar esta medição?', message: 'A medição e as fotos dela serão removidas.', confirmText: 'Apagar', cancelText: 'Manter', danger: true });
   if (!ok) return;
@@ -682,8 +718,9 @@ async function salvar() {
       row = await atualizarRegistro(novo.id, { medidas: med, gorduraPct: pct, fotos });
       registros = registros.map(r => (r.id === row.id ? row : r));
     } else {
-      row = await salvarRegistro({ medidas: med, gorduraPct: pct, fotos });
-      registros.unshift(row);
+      const data = ehAdmin ? novo.data : undefined;
+      row = await salvarRegistro({ medidas: med, gorduraPct: pct, fotos, data, maisNova: !data || !registros.some(r => r.data > data) });
+      registros = porData([row, ...registros]);
     }
     await assinar();
     novo = null; adminNova = false;
