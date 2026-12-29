@@ -10379,14 +10379,23 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-plano-form span > small { font-weight: 400; color: var(--muted); }
 #cf-ov .cf-campo-saldo .rx-valor { flex: none; width: 100%; height: 46px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
 #cf-ov .cf-campo-saldo .rx-valor:focus { border-color: #f59e0b; outline: none; }
-/* Meta: bloco retrátil de borda cinza, igual às respostas e mensagens da Mentoria */
-#cf-ov .cf-meta-bloco { margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
-#cf-ov .cf-meta-bloco > .cf-dobra-top, #cf-ov .cf-meta-bloco > .cf-dobra-top[aria-expanded="true"] { margin: 0; padding: 0; width: 100%; border: 0; background: none; border-radius: 0; }
-#cf-ov .cf-meta-bloco .cf-dobra-top .cf-lbl { flex: 1; }
-#cf-ov .cf-meta-bloco .cf-dobra-top small { color: var(--muted); font-size: 14px; }
-#cf-ov .cf-meta-bloco > .cf-dobra-corpo { margin-top: 10px; }
+/* Meta: bloco fixo, com o desenho de um retrátil aberto */
+#cf-ov .cf-meta-bloco { padding: 10px 12px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+#cf-ov .cf-meta-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -12px 10px; padding: 0 12px 10px; border-bottom: 1px solid var(--border); font-size: 15px; }
+#cf-ov .cf-meta-topo small { color: var(--muted); font-size: 14px; }
+/* Cada cofrinho: o nome é o botão retrátil, com borda cinza */
+#cf-ov .cf-cofre { display: block; margin-top: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; }
+#cf-ov .cf-cofre > .cf-dobra-top, #cf-ov .cf-cofre > .cf-dobra-top[aria-expanded="true"] { margin: 0; padding: 0; width: 100%; border: 0; background: none; border-radius: 0; }
+#cf-ov .cf-cofre > .cf-dobra-top .mp-item-tx { flex: 1; min-width: 0; }
+#cf-ov .cf-cofre > .cf-dobra-top b { overflow-wrap: anywhere; }
+#cf-ov .cf-cofre > .cf-dobra-top small b { font-size: inherit; color: var(--text); }
+#cf-ov .cf-dobra-top[aria-expanded="true"] .cf-so-fechado { display: none; }
+#cf-ov .cf-cofre-mes { color: var(--muted); font-size: 12.5px; }
+#cf-ov .cf-cofre-corpo { display: flex; flex-direction: column; gap: 10px; }
+#cf-ov .cf-cofre-corpo[hidden] { display: none; }
+#cf-ov .cf-meta-bloco .cf-plano + .cf-meta-editar { margin-top: 12px; }
 #cf-ov .cf-meta-bloco .cf-plano, #cf-ov .cf-meta-bloco .cf-plano-form { margin: 0; padding: 0; border: 0; }
-#cf-ov .cf-meta-bloco .cf-meta-editar { width: 100%; min-height: 42px; margin: 12px 0 0; }
+#cf-ov .cf-meta-bloco .cf-meta-editar { width: 100%; min-height: 42px; margin: 0; }
 #cf-ov .cf-campos-pe { display: none; padding-top: 8px; }
 #cf-ov .cf-campos.aberto .cf-campos-pe { display: block; }
 #cf-ov .cf-campos-pe .mt-link-mini { display: block; margin: 0 auto; padding: 12px 0 0; }

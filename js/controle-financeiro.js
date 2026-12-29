@@ -1121,19 +1121,21 @@ function _saldoCampo(nome) {
         ${tem ? `<button class="mt-link-mini" data-cf-saldo-tirar="${_esc(k)}" type="button">Parar de acompanhar esse saldo</button>` : ''}</div>
     </form>`;
 }
-// (29/12, Élton) Meta = bloco retrátil de borda cinza, sempre no cartão (igual às respostas e mensagens da Mentoria).
-// Com meta nasce aberto e lembra se a pessoa fechou; sem meta, tocar já abre os campos pra criar.
+// (29/12, Élton) Meta = bloco fixo com o desenho de um retrátil aberto (borda cinza, título e linha).
+// Não abre nem fecha: quem abre e fecha é o nome do cofrinho.
 function _metaBloco(nome) {
-  const p = _planoReal(nome), editando = _planoAberto === nome, k = 'meta:' + nome, aberto = editando || (!!p && _dobraAberta(k, true));
+  const p = _planoReal(nome), editando = _planoAberto === nome;
   const alvo = p && (p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total);
   return `<div class="cf-meta-bloco">
-      <button class="cf-dobra-top" ${p ? `data-cf-dobra="${_esc(k)}"` : `data-cf-plano="${_esc(nome)}"`} type="button" aria-expanded="${aberto}"><span class="cf-lbl">🎯 Meta</span>${p ? `<b>${brl(alvo)}</b>` : '<small>Sem meta</small>'}<i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(aberto)}</i></button>
-      <div class="cf-dobra-corpo"${aberto ? '' : ' hidden'}>${editando ? _planoFormHtml(nome) : p ? _planoHtml(nome) : ''}</div>
+      <div class="cf-meta-topo"><span class="cf-lbl">🎯 Meta</span>${p ? `<b>${brl(alvo)}</b>` : '<small>Sem meta</small>'}</div>
+      ${editando ? _planoFormHtml(nome) : p ? _planoHtml(nome) : `<button class="cf-saldo-bt cf-meta-editar" data-cf-plano="${_esc(nome)}" type="button">✏️ Criar meta</button>`}
     </div>${editando || _noMp(nome) ? '' : `<button class="cf-saldo-bt cf-conta-nova" data-cf-guardei="${_esc(nome)}" type="button">＋ Guardei nesse cofrinho</button>${_conectado ? '<small class="mp-nota">Se guardou no Mercado Pago, não precisa registrar: entra sozinho.</small>' : ''}`}`;
 }
+// Situação da meta hoje (null = sem meta)
+const _situacaoDe = nome => { const p = _planoReal(nome); return p && PC.situacao(p, PC.guardadoNoCofre(_j.todos, nome, p.ini), diaISO(new Date())); };
 function _planoHtml(nome) {
   const p = _planoReal(nome);
-  const s = PC.situacao(p, PC.guardadoNoCofre(_j.todos, nome, p.ini), diaISO(new Date()));
+  const s = _situacaoDe(nome);
   const tem = s.ja + s.guardado, alvo = s.ja + s.total, pct = alvo ? Math.max(0, Math.min(100, Math.round(tem / alvo * 100))) : 0;
   const quando = s.proxima ? `${DIAS[p.dia].toLowerCase()}, ${_dataBr(s.proxima.data)}` : '';
   const txt = !s.falta ? '✅ Meta completa!'
@@ -1261,13 +1263,19 @@ function _abaCofres() {
     <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar num cofre</button>${_ocultosHtml()}`;
   const card = nome => {
     const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) };
-    return `<div class="mp-cofre cf-cofre">
-        <div class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small>${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small></div>
+    // (29/12, Élton) O nome é o botão retrátil. Fechado mostra o saldo e o aviso do que faltou.
+    const k = 'cofre:' + nome, mexendo = _saldoAberto === k || [_planoAberto, _excluindo, _hist?.nome].includes(nome), aberto = mexendo || _dobraAberta(k, false);
+    const v = _sal?.atual[k], falta = !c.conta && !_j.cortado && !_j.erros.length && _situacaoDe(nome)?.atraso;
+    return `<div class="cf-cofre">
+        <button class="cf-dobra-top" data-cf-dobra="${_esc(k)}" type="button" aria-expanded="${aberto}"><span class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small class="cf-so-fechado">${v != null ? `Saldo <b>${brl(v)}</b>` : 'Saldo não informado'}</small>${falta ? `<small class="cf-so-fechado">⏳ Faltou ${PC.reais(falta)} na meta</small>` : ''}</span><i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(aberto)}</i></button>
+        <div class="cf-dobra-corpo cf-cofre-corpo"${aberto ? '' : ' hidden'}>
+        <small class="cf-cofre-mes">${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small>
         ${_saldoCampo(nome)}
         ${c.conta ? '' : _metaBloco(nome)}
         <div class="cf-bts cf-cofre-acoes"><button class="cf-saldo-bt" data-cf-hist="${_esc(nome)}" type="button" aria-expanded="${_hist?.nome === nome}">📋 Histórico ${_hist?.nome === nome ? '▴' : '▾'}</button>${_excluindo === nome ? '' : _excluirHtml(nome)}</div>
         ${_histHtml(nome)}
         ${_excluindo === nome ? _excluirHtml(nome) : ''}
+        </div>
       </div>`;
   };
   const todos = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -2016,6 +2024,12 @@ async function _clique(e) {
     corpo.hidden = !abrir; db.setAttribute('aria-expanded', abrir);
     db.querySelector('.cf-setas').innerHTML = _setas(abrir);
     try { localStorage.setItem('falcon_cf_dobra_' + k, abrir ? '1' : '0'); } catch (_) {}
+    // Fechou o cofrinho: larga o que estava aberto dentro dele, senão ele reabre sozinho
+    if (!abrir && k.startsWith('cofre:')) {
+      const n = k.slice(6);
+      if (_saldoAberto === k) _saldoAberto = ''; if (_planoAberto === n) _planoAberto = ''; if (_excluindo === n) _excluindo = ''; if (_hist?.nome === n) _hist = null;
+      _pintarLista();
+    }
     return;
   }
   if (e.target.closest('[data-cf-saldo-x]')) { _saldoAberto = ''; _pintarLista(); return; }
@@ -2267,6 +2281,7 @@ async function _salvar(e) {
       await _salvarPlano(nome, p);
     } catch (er) { bt.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
     _planoAberto = '';
+    if (novo) try { localStorage.setItem('falcon_cf_dobra_cofre:' + nome, '1'); } catch (_) {}
     try { await PC.acertarLembretes(nome, p, undefined, Object.keys(_planos())); showToast('Meta salva ✓', 'success'); } catch (_) { showToast('Meta salva, mas os lembretes não entraram no Ritual. Toque nela e salve de novo.', 'error'); }
     if (_ov) _carregarPeriodo();
     return;
