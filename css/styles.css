@@ -10387,6 +10387,7 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 /* Cada cofrinho: o nome é o botão retrátil, com borda cinza */
 #cf-ov .cf-cofre { display: block; margin-top: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; }
 #cf-ov .cf-cofre > .cf-dobra-top, #cf-ov .cf-cofre > .cf-dobra-top[aria-expanded="true"] { margin: 0; padding: 0; width: 100%; border: 0; background: none; border-radius: 0; }
+#cf-ov .cf-cofre > .cf-dobra-top[aria-expanded="true"] { margin: 0 -12px; padding: 0 12px 12px; width: calc(100% + 24px); border-bottom: 1px solid var(--border); }
 #cf-ov .cf-cofre > .cf-dobra-top .mp-item-tx { flex: 1; min-width: 0; }
 #cf-ov .cf-cofre > .cf-dobra-top b { overflow-wrap: anywhere; }
 #cf-ov .cf-cofre > .cf-dobra-top small b { font-size: inherit; color: var(--text); }
