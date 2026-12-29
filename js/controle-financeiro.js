@@ -905,6 +905,26 @@ function _movCofre(i) {
   if (i.tipo === 'cofre' && _ehCofreComum(i.cofre)) return i.direcao === 'guardou' ? -v : v;
   return 0;
 }
+// (28/12, Élton) Dinheiro tirado de cofre de conta fixa ("Carro - Dia 5") que NÃO foi pra conta dele:
+// resgate sem gasto fixo logo depois (até 24h) ou gasto de outro tipo pago direto com o cofre
+function _desvioContaFixa(per, m) {
+  const ok = _j.todos.filter(i => i.status === 'approved'), nomes = new Set(); let total = 0, pagou = 0;
+  const limpa = n => String(n).replace(/\s*-\s*dia\b.*$/i, '').trim();
+  const fixos = ok.filter(i => _modal(i) === 'gasto' && _cat(i) === 'fixo').map(i => ({ t: _quando(i), v: Number(i.valor) || 0 }));
+  for (const r of ok) {
+    const d = dataEfetiva(r, m); if (d < per.ini || d > per.fim) continue;
+    if (!r.manual && r.tipo === 'cofre' && r.direcao !== 'guardou' && MP.ehCofreDeConta(r.cofre)) {
+      const t0 = _quando(r), v = Number(r.valor) || 0;
+      let pago = 0; for (const f of fixos) if (f.v > 0 && f.t >= t0 && f.t - t0 <= 864e5 && pago < v - 0.005) { const u = Math.min(f.v, v - pago); pago += u; f.v -= u; }
+      pagou += pago; if (v - pago > 0.005) { total += v - pago; nomes.add(limpa(r.cofre)); }
+      continue;
+    }
+    const c = r.manual?.conta || '';
+    if (r.manual && _modal(r) === 'gasto' && c.startsWith('cofre:') && MP.ehCofreDeConta(c.slice(6)) && _cat(r) !== 'fixo') { total += Number(r.valor) || 0; nomes.add(limpa(c.slice(6))); }
+    else if (r.manual && _modal(r) === 'gasto' && c.startsWith('cofre:') && MP.ehCofreDeConta(c.slice(6))) pagou += Number(r.valor) || 0;
+  }
+  return { total, pagou, nomes: [...nomes] };
+}
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
   const fatias = _periodosGrafico(_p).map(per => {
@@ -944,12 +964,14 @@ function _graficoHtml() {
     else if (mv[1] > 0) tirou += mv[1]; else guard -= mv[1];
     const kr = _ehInvest(mv[0]) && !_ehReserva(mv[0]) ? '__inv' : mv[0]; porRes[kr] = (porRes[kr] || 0) - mv[1];
   }
+  // (28/12, Élton) Cofre de conta fixa: tirar pra pagar a conta não aparece; tirar pra outra coisa avisa
+  const desvio = _desvioContaFixa(at.per, m);
   const saldo = at.g - at.p - guard + tirou - investiu + resgInv - aporte + devolveu - cofG + cofT;
   const topoGraf = `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
   // (17/12, Élton) Quanto do que ganhou no período ficou em cada reserva (tirar mais do que guardou dá negativo)
   const gTot = at.g, resTot = porRes;
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
-  const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou nos cofrinhos <b>${brl(cofG)}</b>`, cofT && `🐷 Tirou dos cofrinhos <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`].filter(Boolean);
+  const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou nos cofrinhos <b>${brl(cofG)}</b>`, cofT && `🐷 Tirou dos cofrinhos <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, desvio.pagou > 0.005 && `📌 Pagou contas com os cofres de conta <b>${brl(desvio.pagou)}</b>`, desvio.total > 0.005 && `⚠️ Tirou de cofre de conta pra outros fins <b>${brl(desvio.total)}</b> <small>(${desvio.nomes.map(_esc).join(', ')})</small>`].filter(Boolean);
   const resLinha = (mov.length ? `<div class="cf-graf-res cf-graf-mov">${mov.map(x => `<span>${x}</span>`).join('')}</div>` : '')
     // (17/12, Élton) Na semana só as linhas de cima; o quadradinho (reservas, total e meta) só no Mês
     + (_j.todos.length && _p.tipo === 'mes' ? (() => {
