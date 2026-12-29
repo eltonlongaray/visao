@@ -1057,6 +1057,7 @@ function _planoFormHtml(nome) {
       <div class="cf-plano-conta" aria-live="polite">Diga quanto e até quando: o Falcon calcula o valor da semana.</div>
       <label class="cf-plano-lembrar"><input type="checkbox" name="lembrar"${p.valor && p.lembrar === false ? '' : ' checked'}><span>Me lembrar no Ritual toda semana</span></label>
       <div class="cf-bts${novo || p.valor ? '' : ' cf-um'}">${novo || p.valor ? '<button class="btn-secondary" data-cf-plano-x type="button">Cancelar</button>' : ''}<button class="btn-primary" type="submit">${novo || p.valor ? 'Salvar' : 'Salvar meta'}</button></div>
+      ${novo || p.valor ? '' : `<button class="btn-secondary cf-sem-meta" data-cf-sem-meta="${_esc(nome)}" type="button">Sem meta por enquanto</button>`}
       ${p.valor ? `<button class="mt-link-mini" data-cf-plano-tirar="${_esc(nome)}" type="button">Tirar essa meta</button>` : ''}
     </form>`;
 }
@@ -1127,13 +1128,13 @@ function _saldoCampo(nome) {
     </form>`;
 }
 // (29/12, Élton) Meta = bloco fixo com o desenho de um retrátil aberto (borda cinza, título e linha).
-// Sem meta, os campos já ficam à vista. Não abre nem fecha: quem abre e fecha é o nome do cofrinho.
+// Sem meta, os campos já ficam à vista (ou só o Editar, se escolheu "Sem meta por enquanto"). Não abre nem fecha: quem abre e fecha é o nome do cofrinho.
 function _metaBloco(nome) {
-  const p = _planoReal(nome), editando = _planoAberto === nome;
+  const p = _planoReal(nome), editando = _planoAberto === nome, sem = !p && !editando && _semMeta(nome);
   const alvo = p && (p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total);
   return `<div class="cf-meta-bloco">
-      <div class="cf-meta-topo"><span class="cf-lbl">🎯 Meta</span>${p ? `<b>${brl(alvo)}</b>` : '<small>Sem meta</small>'}</div>
-      ${p && !editando ? _planoHtml(nome) : _planoFormHtml(nome)}
+      <div class="cf-meta-topo"><span class="cf-lbl">🎯 Meta</span>${p ? `<b>${brl(alvo)}</b>` : `<small>${sem ? 'Sem meta por enquanto' : 'Sem meta'}</small>`}</div>
+      ${sem ? `<button class="cf-saldo-bt cf-meta-editar" data-cf-plano="${_esc(nome)}" type="button">✏️ Editar</button>` : p && !editando ? _planoHtml(nome) : _planoFormHtml(nome)}
     </div>${editando || _noMp(nome) ? '' : `<button class="cf-saldo-bt cf-conta-nova" data-cf-guardei="${_esc(nome)}" type="button">＋ Guardei nesse cofrinho</button>${_conectado ? '<small class="mp-nota">Se guardou no Mercado Pago, não precisa registrar: entra sozinho.</small>' : ''}`}`;
 }
 // Situação da meta hoje (null = sem meta)
@@ -1200,7 +1201,15 @@ function _lembrarPlanos() {
 }
 async function _salvarPlano(nome, plano) {
   const velho = _planoDe(nome);
-  _rx = await MP.mexerDados(d => { const ps = { ...(d.planos_cofre || {}) }; if (velho) delete ps[velho]; if (plano) ps[nome] = plano; d.planos_cofre = ps; });
+  _rx = await MP.mexerDados(d => { const ps = { ...(d.planos_cofre || {}) }; if (velho) delete ps[velho]; if (plano) ps[nome] = plano; d.planos_cofre = ps; _marcarSemMeta(d, nome, !plano); });
+}
+// (29/12, Élton) "Sem meta por enquanto": a pessoa escolhe e o quadro recolhe os campos até ela tocar em Editar.
+// Fica em fin_raiox.dados.cofres_sem_meta = { [nome]: true }; salvar uma meta tira, tirar a meta põe.
+const _semMeta = nome => Object.keys(_rx?.cofres_sem_meta || {}).some(n => PC.normal(n) === PC.normal(nome));
+function _marcarSemMeta(d, nome, sem) {
+  const o = Object.fromEntries(Object.entries(d.cofres_sem_meta || {}).filter(([n]) => PC.normal(n) !== PC.normal(nome)));
+  if (sem) o[nome] = true;
+  d.cofres_sem_meta = o;
 }
 
 // === (29/12, Élton) 🗑️ Excluir cofrinho ===
@@ -2057,6 +2066,13 @@ async function _clique(e) {
   if (plt) { try { const nome = plt.dataset.cfPlanoTirar;
     if (!await confirmModal({ title: 'Tirar essa meta?', message: 'Os lembretes dela que ainda não foram feitos saem do Ritual. O dinheiro e o que já foi registrado não mudam.', confirmText: 'Tirar', chainedFlow: true })) return;
     await _salvarPlano(nome, null); _planoAberto = ''; _pintarLista(); await PC.acertarLembretes(nome, null, undefined, [nome, ...Object.keys(_planos())]); showToast('Meta tirada.', 'success'); } catch (er) { showToast(er.message, 'error'); } return; }
+  const sm = e.target.closest('[data-cf-sem-meta]');
+  if (sm) {
+    sm.disabled = true;
+    try { _rx = await MP.mexerDados(d => _marcarSemMeta(d, sm.dataset.cfSemMeta, true)); _planoAberto = ''; _pintarLista(); showToast('Sem meta por enquanto ✓', 'success'); }
+    catch (er) { sm.disabled = false; showToast(`Não salvou: ${er.message}`, 'error'); }
+    return;
+  }
   if (e.target.closest('[data-cf-plano-x]')) { _planoAberto = ''; _pintarLista(); return; }
   const pl = e.target.closest('[data-cf-plano]');
   if (pl) { if (_planoAberto === pl.dataset.cfPlano) { _planoAberto = ''; _pintarLista(); } else _abrirPlano(pl.dataset.cfPlano); return; }
