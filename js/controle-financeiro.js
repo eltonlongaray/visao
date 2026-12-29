@@ -1165,7 +1165,7 @@ const _novoPlanoHtml = () => _planoAberto === NOVO_PLANO ? `<div class="mp-res">
 function _lembrarPlanos() {
   const hoje = diaISO(new Date()), vivos = Object.fromEntries(Object.entries(_planos()).filter(([, p]) => p.fim >= hoje));
   if (!Object.keys(vivos).length || !_j || _j.cortado || _j.erros.length) return;
-  PC.atualizarLembretes(vivos, _j.todos, hoje).catch(e => console.warn('[plano-cofre]', e.message));
+  PC.atualizarLembretes(vivos, _j.todos, hoje, Object.keys(_planos())).catch(e => console.warn('[plano-cofre]', e.message));
 }
 async function _salvarPlano(nome, plano) {
   const velho = _planoDe(nome);
@@ -1941,7 +1941,7 @@ async function _clique(e) {
   const plt = e.target.closest('[data-cf-plano-tirar]');
   if (plt) { try { const nome = plt.dataset.cfPlanoTirar;
     if (!await confirmModal({ title: 'Tirar essa meta?', message: 'Os lembretes dela que ainda não foram feitos saem do Ritual. O dinheiro e o que já foi registrado não mudam.', confirmText: 'Tirar', chainedFlow: true })) return;
-    await _salvarPlano(nome, null); _planoAberto = ''; _pintarLista(); await PC.acertarLembretes(nome, null); showToast('Meta tirada.', 'success'); } catch (er) { showToast(er.message, 'error'); } return; }
+    await _salvarPlano(nome, null); _planoAberto = ''; _pintarLista(); await PC.acertarLembretes(nome, null, undefined, [nome, ...Object.keys(_planos())]); showToast('Meta tirada.', 'success'); } catch (er) { showToast(er.message, 'error'); } return; }
   if (e.target.closest('[data-cf-plano-x]')) { _planoAberto = ''; _pintarLista(); return; }
   const pl = e.target.closest('[data-cf-plano]');
   if (pl) { _abrirPlano(pl.dataset.cfPlano); return; }
@@ -2171,7 +2171,7 @@ async function _salvar(e) {
       await _salvarPlano(nome, p);
     } catch (er) { bt.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
     _planoAberto = '';
-    try { await PC.acertarLembretes(nome, p); showToast('Meta salva ✓', 'success'); } catch (_) { showToast('Meta salva, mas os lembretes não entraram no Ritual. Toque nela e salve de novo.', 'error'); }
+    try { await PC.acertarLembretes(nome, p, undefined, Object.keys(_planos())); showToast('Meta salva ✓', 'success'); } catch (_) { showToast('Meta salva, mas os lembretes não entraram no Ritual. Toque nela e salve de novo.', 'error'); }
     if (_ov) _carregarPeriodo();
     return;
   }

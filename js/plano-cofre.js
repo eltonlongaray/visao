@@ -23,10 +23,12 @@ export function datasDoPlano(p) {
   while (_iso(dt) <= p.fim && out.length < 520) { out.push(_iso(dt)); dt.setDate(dt.getDate() + 7); }
   return out;
 }
+// O Mercado Pago manda a hora em -04:00: vale o dia daqui, igual ao resto do Controle
+const _dia = v => { const s = String(v || ''), d = new Date(s); return s.length > 10 && !isNaN(d) ? _iso(d) : s.slice(0, 10); };
 // Guardou menos o que tirou, desde o começo do plano. Movimentos no formato do Controle financeiro.
 export function guardadoNoCofre(movs, nome, ini) {
   const alvo = normal(nome);
-  return _cent(movs.filter(i => i.tipo === 'cofre' && i.status === 'approved' && normal(i.cofre) === alvo && String(i.data).slice(0, 10) >= ini)
+  return _cent(movs.filter(i => i.tipo === 'cofre' && i.status === 'approved' && normal(i.cofre) === alvo && _dia(i.data) >= ini)
     .reduce((s, i) => s + (i.direcao === 'guardou' ? 1 : -1) * (Number(i.valor) || 0), 0));
 }
 // atraso = o que devia estar lá até ontem e não está · proxima = { data, valor } já com o atraso somado
@@ -90,11 +92,15 @@ export function editarPlano(velho, novo, guardado, hoje) {
 // === BLOCO 2: LEMBRETES DO RITUAL ===
 // Só mexe em tarefa não feita, de hoje em diante, com o texto exato que o plano escreve.
 const _RE = /^Separar R\$ [\d.,]+ pro cofrinho (.+)$/;
-export function textosDosLembretes(tarefas, nome, p, s, hoje) {
+// Cofrinho que ganhou complemento no nome ("Férias" → "Férias - 19/02 _175"): o lembrete antigo ainda é dele
+const _doCofre = (t, nome, todos) => {
+  const n = normal(_RE.exec(t.title || '')?.[1]), alvo = normal(nome);
+  return !!n && (n === alvo || (alvo.startsWith(n + ' - ') && !todos.some(x => normal(x) === n) && todos.filter(x => normal(x).startsWith(n + ' - ')).length < 2));
+};
+export function textosDosLembretes(tarefas, nome, p, s, hoje, todos = [nome]) {
   const mudar = [];
   for (const t of tarefas) {
-    const m = _RE.exec(t.title || '');
-    if (!m || t.done || t.day < hoje || normal(m[1]) !== normal(nome) || !s.datas.includes(t.day)) continue;
+    if (t.done || t.day < hoje || !_doCofre(t, nome, todos) || !s.datas.includes(t.day)) continue;
     const ehProx = s.proxima?.data === t.day, semana = s.daSemana(t.day), extra = ehProx ? _cent(s.proxima.valor - semana) : 0;
     const title = `Separar ${reais(ehProx ? s.proxima.valor : semana)} pro cofrinho ${nome}`;
     const desc = `${s.antes + s.datas.indexOf(t.day) + 1} de ${s.antes + s.datas.length} (total ${reais(s.total)})` + (extra > 0 ? ` · ${reais(semana)} de hoje + ${reais(extra)} que faltou antes` : '');
@@ -102,7 +108,7 @@ export function textosDosLembretes(tarefas, nome, p, s, hoje) {
   }
   return mudar;
 }
-export async function atualizarLembretes(planos, movs, hoje = _iso(new Date())) {
+export async function atualizarLembretes(planos, movs, hoje = _iso(new Date()), todos = Object.keys(planos)) {
   const [{ supabase }, { updateDayTask }] = await Promise.all([import('./config-supabase.js'), import('./banco-dados.js')]);
   const { data, error } = await supabase.from('tasks').select('id,day,title,description,done')
     .gte('day', hoje).eq('done', false).like('title', 'Separar R$ % pro cofrinho %').order('day').limit(500);
@@ -110,19 +116,19 @@ export async function atualizarLembretes(planos, movs, hoje = _iso(new Date())) 
   let n = 0;
   for (const [nome, salvo] of Object.entries(planos)) {
     const p = comecoReal(salvo, d => guardadoNoCofre(movs, nome, d)), s = situacao(p, guardadoNoCofre(movs, nome, p.ini), hoje);
-    for (const t of textosDosLembretes(data || [], nome, p, s, hoje)) { await updateDayTask(t.day, t.id, { title: t.title, desc: t.desc }); n++; }
+    for (const t of textosDosLembretes(data || [], nome, p, s, hoje, todos)) { await updateDayTask(t.day, t.id, { title: t.title, desc: t.desc }); n++; }
   }
   return n;
 }
 
 // Plano salvo com "Lembrar no Ritual": deixa 1 lembrete por semana (só cria os que faltam) e
 // tira os não feitos que saíram do plano. plano = null tira todos os não feitos desse cofre.
-export async function acertarLembretes(nome, plano, hoje = _iso(new Date())) {
+export async function acertarLembretes(nome, plano, hoje = _iso(new Date()), todos = [nome]) {
   const [{ supabase }, { addDayTask, deleteDayTask }] = await Promise.all([import('./config-supabase.js'), import('./banco-dados.js')]);
   const { data, error } = await supabase.from('tasks').select('id,day,title,done')
     .gte('day', hoje).like('title', 'Separar R$ % pro cofrinho %').order('day').limit(500);
   if (error) throw error;
-  const meus = (data || []).filter(t => normal(_RE.exec(t.title || '')?.[1]) === normal(nome));
+  const meus = (data || []).filter(t => _doCofre(t, nome, todos));
   const s = plano?.lembrar ? situacao(plano, 0, hoje) : null;
   const datas = s ? s.datas.filter(d => d >= hoje && s.daSemana(d) > 0) : [];
   for (const t of meus) if (!t.done && !datas.includes(t.day)) await deleteDayTask(t.day, t.id);
@@ -138,7 +144,7 @@ export async function acertarLembretes(nome, plano, hoje = _iso(new Date())) {
 // No máximo de 6 em 6 horas, e só pra quem tem plano. Sem a lista inteira do Mercado Pago não
 // mexe em nada (senão cobraria um atraso que não existe).
 export async function aoEntrar(uid = '') {
-  const K = 'falcon_plano_cofre_' + uid;
+  const K = 'falcon_plano_cofre2_' + uid;
   try { if (Date.now() - Number(localStorage.getItem(K) || 0) < 6 * 3600e3) return; } catch (_) {}
   const { lerRaioX } = await import('./raio-x.js');
   const planos = (await lerRaioX())?.planos_cofre || {}, hoje = _iso(new Date());
@@ -154,6 +160,6 @@ export async function aoEntrar(uid = '') {
       movs.push(...(j.itens || []));
     }
   }
-  await atualizarLembretes(vivos, movs, hoje);
+  await atualizarLembretes(vivos, movs, hoje, Object.keys(planos));
   try { localStorage.setItem(K, String(Date.now())); } catch (_) {}
 }

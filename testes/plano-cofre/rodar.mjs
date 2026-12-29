@@ -58,4 +58,10 @@ assert.equal(real(reiniciado, { '2026-12-28': 175 })[1].atraso, 0);             
 assert.equal(real({ ...reiniciado, dia: 5 }, { '2026-12-28': 66.61 })[1].atraso, 0);        // o dia de guardar ainda não chegou
 assert.equal(real({ ...reiniciado, ini: '2027-01-01' }, { '2026-12-29': 66.61 }, '2027-01-02')[0].ini, '2026-12-28');   // virada do ano
 const antigo = { ...reiniciado, ini: '2026-12-26' }; assert.equal(real(antigo, { '2026-12-26': 10 })[0], antigo);
+// Hora do Mercado Pago (-04:00): 23:30 de domingo lá é 00:30 de segunda aqui
+if (new Date('2026-12-28T12:00:00Z').getTimezoneOffset() === 180) assert.equal(P.guardadoNoCofre([mv('2026-12-27T23:30:00.000-04:00', 66.61)], 'IPVA', '2026-12-28'), 66.61);
+// Lembrete com o nome antigo do cofrinho
+const cheio = 'Férias Floripa - 19/02 _175', lem = (...nomes) => P.textosDosLembretes([T('2027-01-04', 'Separar R$ 175 pro cofrinho Férias Floripa')], cheio, certo, sc, H, nomes).map(x => x.title);
+assert.deepEqual(lem(cheio, 'Reserva de Férias Floripa'), ['Separar R$ 283,39 pro cofrinho ' + cheio]);
+assert.deepEqual(lem(cheio, 'Férias Floripa'), []);                                         // existe outro com esse nome: não mexe
 console.log('plano-cofre: tudo certo');
