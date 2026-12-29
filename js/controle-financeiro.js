@@ -482,6 +482,7 @@ function _pintarLista() {
   const sc = _ov.querySelector('#cf-scroll'), top = sc.scrollTop;
   _pintarPeriodo();
   _ov.querySelector('#cf-lista').innerHTML = _avisosHtml() + ({ raiox: _abaRaioX, negocios: _abaNegocios, pessoal: _abaPessoal, transacoes: _abaTransacoes, cofres: _abaCofres }[_aba])();
+  _ligarPlanos();
   sc.scrollTop = top;
 }
 const _ordem = (a, b) => (dataEfetiva(b, _todas()) + _quando(b)).localeCompare(dataEfetiva(a, _todas()) + _quando(a));
@@ -1055,7 +1056,7 @@ function _planoFormHtml(nome) {
       <label><span>Guardar em qual dia da semana?</span><select name="dia">${DIAS.map((d, i) => `<option value="${i}"${i === dia ? ' selected' : ''}>${d}</option>`).join('')}</select></label>
       <div class="cf-plano-conta" aria-live="polite">Diga quanto e até quando: o Falcon calcula o valor da semana.</div>
       <label class="cf-plano-lembrar"><input type="checkbox" name="lembrar"${p.valor && p.lembrar === false ? '' : ' checked'}><span>Me lembrar no Ritual toda semana</span></label>
-      <div class="cf-bts"><button class="btn-secondary" data-cf-plano-x type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
+      <div class="cf-bts${novo || p.valor ? '' : ' cf-um'}">${novo || p.valor ? '<button class="btn-secondary" data-cf-plano-x type="button">Cancelar</button>' : ''}<button class="btn-primary" type="submit">${novo || p.valor ? 'Salvar' : 'Salvar meta'}</button></div>
       ${p.valor ? `<button class="mt-link-mini" data-cf-plano-tirar="${_esc(nome)}" type="button">Tirar essa meta</button>` : ''}
     </form>`;
 }
@@ -1106,9 +1107,13 @@ function _contaDoPlano(f) {
 }
 function _abrirPlano(nome) {
   _planoAberto = nome; _pintarLista();
-  const f = _ov.querySelector('.cf-plano-form'); if (!f) return;
-  datasDoFalcon(f); _contaDoPlano(f);
-  f.addEventListener('input', () => _contaDoPlano(f)); f.addEventListener('change', () => _contaDoPlano(f));
+}
+// Liga os formulários de meta da tela (sem meta, os campos já ficam à vista em cada cofrinho)
+function _ligarPlanos() {
+  _ov.querySelectorAll('.cf-plano-form').forEach(f => {
+    datasDoFalcon(f); _contaDoPlano(f);
+    f.addEventListener('input', () => _contaDoPlano(f)); f.addEventListener('change', () => _contaDoPlano(f));
+  });
 }
 // (29/12, Élton) Saldo como campo (título em cima, campo embaixo), igual ao Registrar Transação.
 // Tocar nele já digita, e Cancelar/Salvar aparecem embaixo.
@@ -1122,13 +1127,13 @@ function _saldoCampo(nome) {
     </form>`;
 }
 // (29/12, Élton) Meta = bloco fixo com o desenho de um retrátil aberto (borda cinza, título e linha).
-// Não abre nem fecha: quem abre e fecha é o nome do cofrinho.
+// Sem meta, os campos já ficam à vista. Não abre nem fecha: quem abre e fecha é o nome do cofrinho.
 function _metaBloco(nome) {
   const p = _planoReal(nome), editando = _planoAberto === nome;
   const alvo = p && (p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total);
   return `<div class="cf-meta-bloco">
       <div class="cf-meta-topo"><span class="cf-lbl">🎯 Meta</span>${p ? `<b>${brl(alvo)}</b>` : '<small>Sem meta</small>'}</div>
-      ${editando ? _planoFormHtml(nome) : p ? _planoHtml(nome) : `<button class="cf-saldo-bt cf-meta-editar" data-cf-plano="${_esc(nome)}" type="button">✏️ Criar meta</button>`}
+      ${p && !editando ? _planoHtml(nome) : _planoFormHtml(nome)}
     </div>${editando || _noMp(nome) ? '' : `<button class="cf-saldo-bt cf-conta-nova" data-cf-guardei="${_esc(nome)}" type="button">＋ Guardei nesse cofrinho</button>${_conectado ? '<small class="mp-nota">Se guardou no Mercado Pago, não precisa registrar: entra sozinho.</small>' : ''}`}`;
 }
 // Situação da meta hoje (null = sem meta)
