@@ -286,6 +286,19 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Conta de uma vez por ano, como IPVA e seguro: divida o valor pelas semanas que faltam e use um cofrinho com meta.
 - Quem recebe por semana divide cada conta fixa em 4 e separa uma parte por semana. Quem recebe por quinzena separa metade em cada uma.
 - Um cofrinho pra cada destino. Tudo misturado faz a reserva sumir sem a pessoa perceber.
+## Por que sugerimos o Mercado Pago
+É sugestão, não obrigação. O Falcon funciona com qualquer banco, só que aí a pessoa registra à mão.
+- Rende todo dia útil e não cobra IOF ao tirar, nem antes de 30 dias. Em muitos CDBs, tirar antes de 30 dias paga IOF sobre o rendimento. Isso combina com reserva e com conta do mês, que podem sair a qualquer hora.
+- Dá pra ter um cofrinho pra cada destino, com nome.
+- A conexão dele informa ao Falcon o nome do cofrinho e cada valor que entra e sai. Por isso os cofrinhos se atualizam aqui sozinhos.
+- Tem Imposto de Renda, só sobre o que rendeu, e o próprio Mercado Pago desconta.
+- O dinheiro dos cofrinhos não tem a garantia do FGC, segundo a ajuda do Mercado Pago. Conte isso pra pessoa se ela perguntar se é seguro.
+- Rendimento e regras mudam. Confira no app do Mercado Pago antes de falar de porcentagem. Esta parte foi conferida em dezembro de 2026.
+## Ver o saldo dos cofrinhos se atualizando
+1. Conecte o Mercado Pago e abra a aba [[Cofrinhos]]. Os que tiveram movimento aparecem sozinhos.
+2. Em cada um, toque em [[＋ Informar saldo]] e ponha quanto tem agora. É uma vez só.
+3. Dali pra frente, cada valor guardado ou tirado no Mercado Pago muda o saldo aqui.
+- O rendimento não vem pela conexão. Por isso o saldo daqui fica um pouco menor que o de lá. De vez em quando, toque em [[✏️ Ajustar]] e ponha o valor certo.
 ## Criar a reserva no Falcon
 1. No Controle financeiro, abra [[Raio-X]] e veja o valor sugerido da reserva.
 2. Vá na aba [[Cofrinhos]] e toque em [[🎯 Novo cofrinho com meta]].
