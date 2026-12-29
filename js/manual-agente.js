@@ -345,7 +345,7 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Pra tirar, use [[＋ Guardar ou resgatar]]. Guardar e resgatar não é ganho nem gasto.
 - Guardou menos que a meta da semana? No dia seguinte ao dia de guardar, o cofrinho mostra "⏳ Faltou R$ X até aqui" e quanto separar na próxima semana (o valor da semana mais o que faltou). O lembrete do Ritual muda junto. Quem guardou a mais antes fica adiantado, e o que sobrou cobre a semana.
 ## Mudar a meta de um cofrinho
-1. Na aba [[Cofrinhos]], toque no nome do cofrinho pra abrir. No quadro [[🎯 Meta]], toque em [[✏️ Editar]]. Se ainda não tem meta, os campos já aparecem ali: preencha e toque em [[Salvar meta]].
+1. Na aba [[Cofrinhos]], toque no nome do cofrinho pra abrir. No quadro [[🎯 Meta]], toque em [[✏️ Editar]]. Se ainda não tem meta, os campos já aparecem ali: preencha e toque em [[Salvar meta]]. Não quer meta agora? Toque em [[Sem meta por enquanto]]: os campos somem, e o [[✏️ Editar]] traz de volta quando quiser pôr uma.
 2. Mude o valor, o prazo ou o dia da semana. Embaixo aparece quanto fica por semana e se faltou algo.
 3. Toque em [[Salvar]].
 - Mudar a meta não reinicia a conta: o que já guardou e o que faltou continuam. O valor novo vale das próximas semanas em diante.
