@@ -21,7 +21,10 @@ const PARTES = [
     return [p.default_wake_time && `acorda às ${_hm(p.default_wake_time)}`, p.default_sleep_time && `dorme às ${_hm(p.default_sleep_time)}`, cats.length && `atividades: ${_nomes(cats.map(c => c.name))}`].filter(Boolean).join('; ');
   } },
   { nome: 'Kanban', cap: 'Kanban', ler: async ({ uid }) => _nomes((await _ler(supabase.from('kanban_modalidades').select('nome').eq('owner_id', uid).order('ordem'))).map(m => m.nome)) },
-  { nome: 'Preparo Físico', cap: 'Preparo Físico', ler: async ({ perfil }) => (await perfil).extra?.perfilTreino ? 'perfil de treino preenchido' : '' },
+  { nome: 'Preparo Físico', cap: 'Preparo Físico', ler: async ({ perfil }) => {
+    const x = (await perfil).extra || {};
+    return [x.perfilTreino && 'perfil de treino preenchido', Object.values(x.fichaTreino || {}).some(d => d?.musculos?.length) && 'ficha de treino da semana montada'].filter(Boolean).join('; ');
+  } },
   { nome: 'Desafios', cap: 'Desafios', ler: async ({ uid }) => {
     const ids = (await _ler(supabase.from('desafio_participantes').select('desafio_id').eq('user_id', uid))).map(x => x.desafio_id);
     if (!ids.length) return '';

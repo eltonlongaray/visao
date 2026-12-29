@@ -18,6 +18,7 @@ import { trapModalBack } from './modal-voltar.js';
 import { GRUPOS_MUS, MUSCULOS, getPerfilTreino } from './perfil-treino-ui.js';
 import { EXERCICIOS, GENERICOS, acharExercicios, nomeExibido } from './treino-exercicios.js';
 import { desenhoDe } from './treino-desenhos.js';
+import { DIAS, treinoDoDia } from './ficha-treino.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -460,9 +461,10 @@ export function exerciciosTop(m, n = 5) {
 // Resolve com o patch da tarefa ({ desc, treino } ou { paginas, desc }) e a
 // mensagem de incentivo, ou {} se a pessoa pular. Nunca impede de marcar.
 // `inicial` (Pet): o que a pessoa já falou ({ modalidades, musculos, series })
-export function perguntarAoConcluir(cat, task, inicial = null) {
+// `dia` = 'AAAA-MM-DD' da tarefa (sem ele, hoje): diz qual dia da ficha usar.
+export function perguntarAoConcluir(cat, task, inicial = null, dia = '') {
   const tipo = tipoRegistro(cat);
-  if (tipo === 'fisica') return _popupFisica(cat, task, inicial);
+  if (tipo === 'fisica') return _popupFisica(cat, task, inicial, dia);
   if (tipo === 'leitura') return _popupLeitura(cat, task);
   return Promise.resolve({});
 }
@@ -491,22 +493,116 @@ function _lembrarRecente(k, nome) {
   } catch { /* sem armazenamento: só não lembra */ }
 }
 
+// Editor dos exercícios por músculo: o pop-up do treino e a ficha da semana usam o mesmo.
+// `st` = { sel: Set de músculos, exercicios, series, peso, sexo, aoMudar? } e é mudado aqui.
+// + Exercício abre os mais usados; "Ver todos" mostra a lista inteira; dá pra escrever outro.
+export function editorExercicios(box, st) {
+  let aberto = null, todos = null;   // músculo com a lista aberta / com "ver todos"
+  st.series ||= {};
+  const mudou = () => st.aoMudar?.();
+  const pintar = () => {
+    const ks = [...st.sel].filter(k => k !== 'cardio');
+    const inp = (i, campo, ph, max, x) => `<input type="number" inputmode="${campo === 'kg' ? 'decimal' : 'numeric'}" min="0" max="${max}" step="${campo === 'kg' ? '0.5' : '1'}" data-i="${i}" data-c="${campo}" value="${x[campo] ?? (campo === 'kg' && x.corpo && CORPO_INTEIRO.has(x.nome) ? x.kgCorpo || st.peso || '' : '')}" placeholder="${ph}">`;
+    box.innerHTML = ks.length ? `
+      <div class="tr-q">Exercícios <span class="ag-lbl-opt">(opcional)</span></div>
+      <div class="tr-dica">Séries × repetições e a carga em kg.</div>
+      ${ks.map(k => {
+        const meus = st.exercicios.map((x, i) => ({ x, i })).filter(o => o.x.m === k);
+        const usados = new Set(meus.map(o => o.x.nome));
+        const lista = (EXERCICIOS[k] || []).filter(e => !GENERICOS.has(e.nome) && !usados.has(e.nome));
+        const rec = _recentes(k);
+        const curtos = [...lista.filter(e => rec.includes(e.nome)).sort((a, b) => rec.indexOf(a.nome) - rec.indexOf(b.nome)), ...lista.filter(e => e.top && !rec.includes(e.nome))].slice(0, 6);
+        const mostra = todos === k ? lista : curtos;
+        return `<div class="tr-mus-bloco">
+          <div class="tr-mus-cab"><b>${esc(nomeMusculo(k))}</b>
+            <button type="button" class="tr-add" data-add="${k}">${aberto === k ? 'Fechar' : '+ Exercício'}</button></div>
+          ${aberto === k ? `<div class="tr-pick">
+            ${mostra.some(e => desenhoDe(e.nome)) ? `<div class="tr-grade">${mostra.filter(e => desenhoDe(e.nome)).map(e => `<button type="button" class="tr-ex-card" data-ex="${k}" data-nome="${esc(e.nome)}">
+              <img src="${desenhoDe(e.nome, st.sexo)}" alt="" loading="lazy" decoding="async" width="480" height="387"><span>${esc(e.nome)}</span></button>`).join('')}</div>` : ''}
+            <div class="pt-chips">${mostra.filter(e => !desenhoDe(e.nome)).map(e => `<button type="button" class="pt-chip mini" data-ex="${k}" data-nome="${esc(e.nome)}">${esc(e.nome)}</button>`).join('')}
+              ${lista.length > curtos.length ? `<button type="button" class="pt-chip mini tr-todos" data-todos="${k}">${todos === k ? 'Menos ▴' : 'Ver todos ▾'}</button>` : ''}</div>
+            <div class="tr-outro"><input type="text" maxlength="40" data-outro="${k}" placeholder="Outro: escreve o nome"><button type="button" class="pt-chip mini" data-outro-ok="${k}">Adicionar</button></div>
+          </div>` : ''}
+          ${meus.map(({ x, i }) => `<div class="tr-ex-linha">
+            <span>${esc(nomeExibido(x.nome))}${x.parte ? ` <small>${esc(ROTULO_PARTE[x.parte])}</small>` : ''}</span>
+            ${inp(i, 's', 'sér', 20, x)}<b>x</b>${inp(i, 'r', 'rep', 100, x)}${inp(i, 'kg', x.corpo ? 'corpo' : 'kg', 999, x)}
+            <button type="button" class="tr-del" data-del="${i}" aria-label="Tirar">✕</button></div>`).join('')}
+          ${!meus.length && st.series[k] ? `<div class="tr-serie-linha"><span>Séries do músculo</span>
+            <input type="number" inputmode="numeric" min="1" max="20" data-s="${k}" value="${st.series[k]?.s || ''}" placeholder="séries"><b>x</b>
+            <input type="number" inputmode="numeric" min="1" max="100" data-r="${k}" value="${st.series[k]?.r || ''}" placeholder="reps"></div>` : ''}
+        </div>`;
+      }).join('')}` : '';
+    const add = (k, nome) => {
+      st.exercicios.push({ m: k, nome, ...(CORPO.has(nome) ? { corpo: true } : {}) });
+      _lembrarRecente(k, nome);
+      mudou();
+      aberto = null; todos = null;
+      pintar();
+      // já pronto pra digitar as séries do que acabou de entrar
+      box.querySelector(`[data-i="${st.exercicios.length - 1}"][data-c="s"]`)?.focus();
+    };
+    box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+      aberto = aberto === b.dataset.add ? null : b.dataset.add; todos = null; pintar();
+      // os desenhos ficam embaixo: rola até eles
+      if (aberto) box.querySelector('.tr-pick')?.closest('.tr-mus-bloco')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+    box.querySelectorAll('[data-todos]').forEach(b => b.onclick = () => { todos = todos === b.dataset.todos ? null : b.dataset.todos; pintar(); });
+    box.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => add(b.dataset.ex, b.dataset.nome));
+    box.querySelectorAll('[data-outro-ok]').forEach(b => b.onclick = () => {
+      const v = box.querySelector(`[data-outro="${b.dataset.outroOk}"]`)?.value.trim();
+      if (v) add(b.dataset.outroOk, v.charAt(0).toUpperCase() + v.slice(1));
+    });
+    box.querySelectorAll('[data-outro]').forEach(i => i.onkeydown = (e) => { if (e.key === 'Enter') box.querySelector(`[data-outro-ok="${i.dataset.outro}"]`)?.click(); });
+    box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { st.exercicios.splice(Number(b.dataset.del), 1); mudou(); pintar(); });
+    box.querySelectorAll('[data-i]').forEach(i => i.oninput = () => {
+      const x = st.exercicios[Number(i.dataset.i)], c = i.dataset.c;
+      const v = c === 'kg' ? Math.round((Number(String(i.value).replace(',', '.')) || 0) * 10) / 10 : Math.round(Number(i.value) || 0);
+      if (v) x[c] = v; else delete x[c];
+      mudou();
+      // Peso do corpo (26/12): o campo já vem com o peso da pessoa; só vira carga se ela mudar
+      if (c === 'kg' && CORPO_INTEIRO.has(x.nome)) {
+        const meu = x.kgCorpo || st.peso;
+        if (!v || v === meu) { delete x.kg; x.corpo = true; } else delete x.corpo;
+      } else if (c === 'kg' && v) { delete x.corpo; delete x.kgCorpo; }
+    });
+    box.querySelectorAll('[data-s],[data-r]').forEach(i => i.oninput = () => {
+      const k = i.dataset.s || i.dataset.r, v = Math.round(Number(i.value) || 0);
+      st.series[k] = { ...(st.series[k] || {}), [i.dataset.s ? 's' : 'r']: v || undefined };
+    });
+  };
+  pintar();
+  return pintar;
+}
+
+// A ficha do dia serve pra esta atividade? Karatê, corrida etc. não puxam a
+// musculação; "treino de perna" escrito na tarefa só puxa se a ficha tiver perna.
+export function fichaServe(cat, task, ficha) {
+  if (!ficha?.musculos?.length) return false;
+  const t = norm(`${cat?.name || ''} ${task?.title || ''}`);
+  if (/\b(luta|karate|kick\w*|jiu\w*|muay|boxe|judo|mma|taekwondo|capoeira|corrida|correr|caminhada|crossfit|cross|natacao|futebol|volei|tenis|bike|ciclismo|pedal\w*|yoga|pilates|danca|cardio)\b/.test(t)
+    && !/\b(academia|muscula\w*|malha\w*)\b/.test(t)) return false;
+  const ditos = musculosDoTexto(`${task?.desc || ''} ${task?.title || ''}`).filter(k => k !== 'cardio');
+  return ditos.every(k => ficha.musculos.includes(k));
+}
+
 let _pesoCorpo = null, _sexo = null;
-function _popupFisica(cat, task, inicial = null) {
-  getProfile().then(p => { _pesoCorpo = p?.pesoKg || null; _sexo = p?.sexo || null; }).catch(() => {});
+function _popupFisica(cat, task, inicial = null, dia = '') {
   return new Promise((resolve) => {
     // O que estava planejado: o que já foi registrado ou o que a descrição diz
-    const plano = task?.treino?.musculos?.length ? task.treino.musculos : musculosDoTexto(`${task?.desc || ''} ${task?.title || ''}`);
+    let plano = task?.treino?.musculos?.length ? task.treino.musculos : musculosDoTexto(`${task?.desc || ''} ${task?.title || ''}`);
     // Várias modalidades no mesmo dia (Élton, 31/10: "musculação e luta")
     const mods = new Set(inicial?.modalidades || task?.treino?.modalidades || (task?.treino?.modalidade ? [task.treino.modalidade] : plano.length ? ['musculacao'] : []));
     const sel = new Set(inicial?.musculos?.length ? inicial.musculos : plano);
     // Séries × repetições por músculo (registro antigo, sem exercício): { peito: { s: 4, r: 12 } }
-    const series = { ...(task?.treino?.series || {}), ...(inicial?.series || {}) };
+    const st = { sel, peso: _pesoCorpo, sexo: _sexo, series: { ...(task?.treino?.series || {}), ...(inicial?.series || {}) } };
     // Exercícios (Élton, 03/11): [{ m, nome, s, r, kg, corpo }]. O que o Pet ouviu soma ao que já tinha.
-    let exercicios = juntarExercicios(task?.treino?.exercicios || [], inicial?.exercicios || []);
-    for (const x of exercicios) sel.add(x.m);
-    let abertoEm = null, todosEm = null;   // músculo com a lista de exercícios aberta / com "ver todos"
+    st.exercicios = juntarExercicios(task?.treino?.exercicios || [], inicial?.exercicios || []);
+    for (const x of st.exercicios) sel.add(x.m);
+    let daFicha = '';     // nome do dia, quando o pop-up veio preenchido pela ficha
+    let mexeu = false;    // a pessoa já tocou: a ficha não passa por cima
+    let pintarEx = null;
     const ov = _modal('');
+    ov.addEventListener('click', () => { mexeu = true; }, true);
     let resultado = {};
     const close = trapModalBack(() => { ov.remove(); resolve(resultado); });
 
@@ -518,6 +614,7 @@ function _popupFisica(cat, task, inicial = null) {
           ${MODALIDADES.map(m => `<button type="button" class="pt-chip ${mods.has(m.k) ? 'sel' : ''}" data-mod="${m.k}">${m.ic} ${m.nome}</button>`).join('')}
         </div>
         ${mods.has('musculacao') ? `
+          ${daFicha ? `<div class="tr-ficha"><span>📋 Veio da tua ficha de <b>${daFicha}</b>. Muda só o que foi diferente.</span><button type="button" class="pt-chip mini" data-sem-ficha>Treinei outra coisa</button></div>` : ''}
           <div class="tr-q">Quais músculos você treinou?</div>
           ${plano.length ? '<div class="tr-dica">Fez menos do que o planejado? Desmarque o que ficou faltando: conta igual pra constância e fica anotado.</div>' : ''}
           ${[...GRUPOS_MUS, { tit: 'Extra', mus: [CARDIO] }].map(g => `
@@ -533,93 +630,39 @@ function _popupFisica(cat, task, inicial = null) {
         if (mods.has(k)) mods.delete(k); else mods.add(k);
         desenhar();
       });
-      // Exercícios de cada músculo marcado (opcional): + Exercício abre os mais
-      // usados; "Ver todos" mostra a lista inteira; dá pra escrever outro.
-      const pintarSeries = () => {
-        const box = ov.querySelector('.tr-series');
-        if (!box) return;
-        const ks = [...sel].filter(k => k !== 'cardio');
-        const inp = (i, campo, ph, max, x) => `<input type="number" inputmode="${campo === 'kg' ? 'decimal' : 'numeric'}" min="0" max="${max}" step="${campo === 'kg' ? '0.5' : '1'}" data-i="${i}" data-c="${campo}" value="${x[campo] ?? (campo === 'kg' && x.corpo && CORPO_INTEIRO.has(x.nome) ? x.kgCorpo || _pesoCorpo || '' : '')}" placeholder="${ph}">`;
-        box.innerHTML = ks.length ? `
-          <div class="tr-q">Exercícios <span class="ag-lbl-opt">(opcional)</span></div>
-          <div class="tr-dica">Séries × repetições e a carga em kg.</div>
-          ${ks.map(k => {
-            const meus = exercicios.map((x, i) => ({ x, i })).filter(o => o.x.m === k);
-            const usados = new Set(meus.map(o => o.x.nome));
-            const lista = (EXERCICIOS[k] || []).filter(e => !GENERICOS.has(e.nome) && !usados.has(e.nome));
-            const rec = _recentes(k);
-            const curtos = [...lista.filter(e => rec.includes(e.nome)).sort((a, b) => rec.indexOf(a.nome) - rec.indexOf(b.nome)), ...lista.filter(e => e.top && !rec.includes(e.nome))].slice(0, 6);
-            const mostra = todosEm === k ? lista : curtos;
-            return `<div class="tr-mus-bloco">
-              <div class="tr-mus-cab"><b>${esc(nomeMusculo(k))}</b>
-                <button type="button" class="tr-add" data-add="${k}">${abertoEm === k ? 'Fechar' : '+ Exercício'}</button></div>
-              ${abertoEm === k ? `<div class="tr-pick">
-                ${mostra.some(e => desenhoDe(e.nome)) ? `<div class="tr-grade">${mostra.filter(e => desenhoDe(e.nome)).map(e => `<button type="button" class="tr-ex-card" data-ex="${k}" data-nome="${esc(e.nome)}">
-                  <img src="${desenhoDe(e.nome, _sexo)}" alt="" loading="lazy" decoding="async" width="480" height="387"><span>${esc(e.nome)}</span></button>`).join('')}</div>` : ''}
-                <div class="pt-chips">${mostra.filter(e => !desenhoDe(e.nome)).map(e => `<button type="button" class="pt-chip mini" data-ex="${k}" data-nome="${esc(e.nome)}">${esc(e.nome)}</button>`).join('')}
-                  ${lista.length > curtos.length ? `<button type="button" class="pt-chip mini tr-todos" data-todos="${k}">${todosEm === k ? 'Menos ▴' : 'Ver todos ▾'}</button>` : ''}</div>
-                <div class="tr-outro"><input type="text" maxlength="40" data-outro="${k}" placeholder="Outro: escreve o nome"><button type="button" class="pt-chip mini" data-outro-ok="${k}">Adicionar</button></div>
-              </div>` : ''}
-              ${meus.map(({ x, i }) => `<div class="tr-ex-linha">
-                <span>${esc(nomeExibido(x.nome))}${x.parte ? ` <small>${esc(ROTULO_PARTE[x.parte])}</small>` : ''}</span>
-                ${inp(i, 's', 'sér', 20, x)}<b>x</b>${inp(i, 'r', 'rep', 100, x)}${inp(i, 'kg', x.corpo ? 'corpo' : 'kg', 999, x)}
-                <button type="button" class="tr-del" data-del="${i}" aria-label="Tirar">✕</button></div>`).join('')}
-              ${!meus.length && series[k] ? `<div class="tr-serie-linha"><span>Séries do músculo</span>
-                <input type="number" inputmode="numeric" min="1" max="20" data-s="${k}" value="${series[k]?.s || ''}" placeholder="séries"><b>x</b>
-                <input type="number" inputmode="numeric" min="1" max="100" data-r="${k}" value="${series[k]?.r || ''}" placeholder="reps"></div>` : ''}
-            </div>`;
-          }).join('')}` : '';
-        const add = (k, nome) => {
-          exercicios.push({ m: k, nome, ...(CORPO.has(nome) ? { corpo: true } : {}) });
-          _lembrarRecente(k, nome);
-          abertoEm = null; todosEm = null;
-          pintarSeries();
-          // já pronto pra digitar as séries do que acabou de entrar
-          box.querySelector(`[data-i="${exercicios.length - 1}"][data-c="s"]`)?.focus();
-        };
-        box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
-          abertoEm = abertoEm === b.dataset.add ? null : b.dataset.add; todosEm = null; pintarSeries();
-          // os desenhos ficam embaixo: rola até eles
-          if (abertoEm) box.querySelector('.tr-pick')?.closest('.tr-mus-bloco')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        });
-        box.querySelectorAll('[data-todos]').forEach(b => b.onclick = () => { todosEm = todosEm === b.dataset.todos ? null : b.dataset.todos; pintarSeries(); });
-        box.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => add(b.dataset.ex, b.dataset.nome));
-        box.querySelectorAll('[data-outro-ok]').forEach(b => b.onclick = () => {
-          const v = box.querySelector(`[data-outro="${b.dataset.outroOk}"]`)?.value.trim();
-          if (v) add(b.dataset.outroOk, v.charAt(0).toUpperCase() + v.slice(1));
-        });
-        box.querySelectorAll('[data-outro]').forEach(i => i.onkeydown = (e) => { if (e.key === 'Enter') box.querySelector(`[data-outro-ok="${i.dataset.outro}"]`)?.click(); });
-        box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { exercicios.splice(Number(b.dataset.del), 1); pintarSeries(); });
-        box.querySelectorAll('[data-i]').forEach(i => i.oninput = () => {
-          const x = exercicios[Number(i.dataset.i)], c = i.dataset.c;
-          const v = c === 'kg' ? Math.round((Number(String(i.value).replace(',', '.')) || 0) * 10) / 10 : Math.round(Number(i.value) || 0);
-          if (v) x[c] = v; else delete x[c];
-          // Peso do corpo (26/12): o campo já vem com o peso da pessoa; só vira carga se ela mudar
-          if (c === 'kg' && CORPO_INTEIRO.has(x.nome)) {
-            const meu = x.kgCorpo || _pesoCorpo;
-            if (!v || v === meu) { delete x.kg; x.corpo = true; } else delete x.corpo;
-          } else if (c === 'kg' && v) { delete x.corpo; delete x.kgCorpo; }
-        });
-        box.querySelectorAll('[data-s],[data-r]').forEach(i => i.oninput = () => {
-          const k = i.dataset.s || i.dataset.r, v = Math.round(Number(i.value) || 0);
-          series[k] = { ...(series[k] || {}), [i.dataset.s ? 's' : 'r']: v || undefined };
-        });
-      };
+      // Exercícios de cada músculo marcado (opcional)
+      const pintarSeries = () => { const box = ov.querySelector('.tr-series'); if (box) pintarEx = editorExercicios(box, st); };
       pintarSeries();
+      const semFicha = ov.querySelector('[data-sem-ficha]');
+      if (semFicha) semFicha.onclick = () => { daFicha = ''; plano = []; sel.clear(); st.exercicios = []; desenhar(); };
       ov.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
         const k = b.dataset.m;
-        if (sel.has(k)) { sel.delete(k); exercicios = exercicios.filter(x => x.m !== k); } else sel.add(k);
+        if (sel.has(k)) { sel.delete(k); st.exercicios = st.exercicios.filter(x => x.m !== k); } else sel.add(k);
         b.classList.toggle('sel', sel.has(k));
-        pintarSeries();
+        if (pintarEx) pintarEx(); else pintarSeries();
       });
       ov.querySelector('[data-pular]').onclick = () => close();
       ov.querySelector('[data-ok]').onclick = () => {
         // As modalidades, os músculos e as séries viram a descrição da tarefa (Élton)
-        resultado = patchTreino({ modalidades: [...mods], musculos: [...sel], series, exercicios, plano, pesoKg: _pesoCorpo });
+        resultado = patchTreino({ modalidades: [...mods], musculos: [...sel], series: st.series, exercicios: st.exercicios, plano, pesoKg: st.peso });
         close();
       };
     };
     desenhar();
+    getProfile().then(p => {
+      st.peso = _pesoCorpo = p?.pesoKg || null; st.sexo = _sexo = p?.sexo || null;
+      // Nada registrado nem falado ainda: vem com a ficha do dia da tarefa (Élton, 29/12)
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(dia) ? new Date(dia + 'T12:00:00').getDay() : new Date().getDay();
+      const ficha = treinoDoDia(p, d);
+      if (mexeu || task?.treino || inicial?.musculos?.length || inicial?.exercicios?.length || !fichaServe(cat, task, ficha)) return;
+      if (inicial?.modalidades?.length && !inicial.modalidades.includes('musculacao')) return;   // "fiz luta"
+      daFicha = DIAS[d];
+      mods.add('musculacao');
+      for (const k of ficha.musculos) sel.add(k);
+      st.exercicios = ficha.exercicios.map(x => ({ ...x }));
+      plano = [...ficha.musculos];
+      desenhar();
+    }).catch(() => {});
   });
 }
 

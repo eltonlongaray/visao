@@ -160,7 +160,9 @@ export async function getProfile() {
   return _profileFromRow(data);
 }
 export async function setProfile(dataIn) {
-  const { data: cur } = await supabase.from('profiles').select('*').maybeSingle();
+  // Se a leitura falhar, para aqui: gravar sem o perfil atual apagaria o resto do extra
+  const { data: cur, error: erroLer } = await supabase.from('profiles').select('*').maybeSingle();
+  _fail(erroLer);
   const merged = { ...(_profileFromRow(cur) || {}), ...dataIn };
   const row = _profileToRow(merged);
   row.user_id = uid();
