@@ -25,13 +25,16 @@ for (const [, titulo, lista] of MANUAL.matchAll(/^# (.+?) \| (.+)$/gm))
     dono.set(a, titulo);
   }
 
+// Todo capítulo diz embaixo do título, entre parênteses, o que explica (aparece no índice)
+for (const [, titulo] of MANUAL.matchAll(/^# (.+?) \| .+\n(?!\(.+\)$)/gm)) erros.push(`Capítulo "${titulo}": falta a explicação curta entre parênteses embaixo do título.`);
+
 // 1. Nomes de botão (o texto é comparado sem tags, sem ícone solto e sem espaço sobrando)
 const limpo = s => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
 const bruto = [...arquivos.filter(a => a !== MANUAL_JS), 'js/locales/pt-BR.js']
   .map(a => readFileSync(RAIZ + a, 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n');
 const codigo = bruto.replace(/\s+/g, ' ') + limpo(bruto);
 for (const nome of new Set([...MANUAL.matchAll(/\[\[(.+?)\]\]/g)].map(m => m[1])))
-  if (!codigo.includes(limpo(nome))) erros.push(`O manual fala de "${nome}", mas esse nome não aparece mais no app.`);
+  if (!codigo.includes(limpo(nome)) && ![...dono.values()].some(t => t.endsWith(` ${nome}`))) erros.push(`O manual fala de "${nome}", mas esse nome não aparece mais no app.`);
 
 // 2. Arquivo sem capítulo
 for (const a of arquivos)

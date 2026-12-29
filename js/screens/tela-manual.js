@@ -6,6 +6,7 @@
 //   BLOCO 1 — LISTAS QUE SAEM DO PRÓPRIO APP ({{nome}} no texto)
 //   BLOCO 2 — TEXTO → HTML
 //   BLOCO 3 — TELA
+//   BLOCO 4 — O QUE ESTA PESSOA USA
 // ─────────────────────────────────────────────────────────────
 import { MANUAL } from '../manual-agente.js';
 import { auth } from '../autenticacao.js';
@@ -24,13 +25,13 @@ const LISTAS = {
   leads: async () => (await import('../leads-funil.js')).COLUNAS.map(c => c.nome),
 };
 async function _comListas(texto) {
-  const nomes = [...new Set([...texto.matchAll(/\{\{(\w+)\}\}/g)].map(m => m[1]))];
+  const nomes = [...new Set([...texto.matchAll(/\{\{(\w+)\}\}/g)].map(m => m[1]))].filter(n => n !== 'pessoal');
   const val = {};
   await Promise.all(nomes.map(async n => {
     try { val[n] = _lista(await LISTAS[n]()); }
     catch (e) { console.warn('[manual] lista', n, e?.message); val[n] = 'as que aparecem na tela'; }
   }));
-  return texto.replace(/\{\{(\w+)\}\}/g, (_, n) => val[n]);
+  return texto.replace(/\{\{(\w+)\}\}/g, (t, n) => val[n] ?? t);
 }
 
 // === BLOCO 2: TEXTO → HTML ===
@@ -71,7 +72,9 @@ function _html(texto) {
   const item = (tag, s, id) => { if (lista !== tag) { fechar(); por(`<${tag}>`); lista = tag; } por(`<li id="${id}">${linha(s, id)}</li>`); };
   linhas.forEach((l, n) => {
     const id = `mn-l${n}`;
-    if (l.startsWith('# ')) { if (caps.length) fechar(); caps.push({ titulo: l.slice(2).split(' | ')[0].trim(), corpo: '', assuntos: [] }); }
+    if (l.startsWith('# ')) { if (caps.length) fechar(); caps.push({ titulo: l.slice(2).split(' | ')[0].trim(), corpo: '', assuntos: [], resumo: '' }); }
+    else if (/^\(.+\)$/.test(l)) caps[caps.length - 1].resumo = l;
+    else if (l === '{{pessoal}}') { fechar(); por('<div id="mn-pessoal" aria-live="polite"><p>Lendo o que está ligado nesta conta…</p></div>'); }
     else if (l.startsWith('## ')) { fechar(); caps[caps.length - 1].assuntos.push({ id, nome: l.slice(3) }); por(`<h3 id="${id}">${_esc(l.slice(3))}</h3>`); }
     else if (/^\d+\. /.test(l)) item('ol', l.replace(/^\d+\. /, ''), id);
     else if (l.startsWith('- ')) item('ul', l.slice(2), id);
@@ -111,7 +114,7 @@ export async function renderManual(app) {
         </header>
         <nav class="mn-indice" id="mn-indice" aria-label="Neste manual">
           <p>Toque no nome pra ir direto. A setinha mostra os assuntos.</p>
-          ${caps.map((c, i) => `<div class="mn-ind-l"><button type="button" data-ir="mn-${i}">${_esc(c.titulo)}</button>${c.assuntos.length ? `<button type="button" class="mn-ind-ab" data-abrir="mn-s${i}" aria-expanded="false" aria-label="Assuntos de ${_esc(c.titulo)}">▾</button>` : ''}</div>
+          ${caps.map((c, i) => `<div class="mn-ind-l"><button type="button" data-ir="mn-${i}">${_esc(c.titulo)}<small>${_esc(c.resumo)}</small></button>${c.assuntos.length ? `<button type="button" class="mn-ind-ab" data-abrir="mn-s${i}" aria-expanded="false" aria-label="Assuntos de ${_esc(c.titulo)}">▾</button>` : ''}</div>
           ${c.assuntos.length ? `<div class="mn-ind-sub" id="mn-s${i}" hidden>${c.assuntos.map(a => `<button type="button" data-ir="${a.id}">${_esc(a.nome)}</button>`).join('')}</div>` : ''}`).join('')}
         </nav>
         ${caps.map((c, i) => `<section class="mn-cap" id="mn-${i}"><h2>${_esc(c.titulo)}</h2>${c.corpo}</section>`).join('')}
@@ -120,4 +123,20 @@ export async function renderManual(app) {
     </div>`;
   app.querySelector('[data-voltar]').addEventListener('click', () => navigate(auth.currentUser ? '/ajustes' : '/login'));
   ligarNomes(app.querySelector('.mn-ov'));
+  _pessoal(app.querySelector('#mn-pessoal'), caps);
+}
+
+// === BLOCO 4: O QUE ESTA PESSOA USA (js/manual-pessoal.js) ===
+async function _pessoal(box, caps) {
+  let r;
+  try { r = await (await import('../manual-pessoal.js')).resumoPessoal(); }
+  catch (e) { console.warn('[manual] resumo', e?.message); box.innerHTML = '<p>Não deu pra ler o resumo agora. Abra o manual de novo.</p>'; return; }
+  if (!r) { box.innerHTML = '<p>Pra ver este resumo, entre na conta e abra o manual em Ajustes.</p>'; return; }
+  const ir = ({ nome, cap }) => {
+    const i = caps.findIndex(c => _chave(c.titulo).startsWith(_chave(cap)));
+    return i < 0 ? `<b class="mn-nome">${_esc(nome)}</b>` : `<button type="button" class="mn-nome mn-ir" data-ir="mn-${i}">${_esc(nome)}</button>`;
+  };
+  box.innerHTML = `${r.usa.length ? `<h3>Já usa</h3><ul>${r.usa.map(x => `<li>${ir(x)}: ${_esc(x.texto)}</li>`).join('')}</ul>` : ''}
+    ${r.naoUsa.length ? `<h3>Ainda não usa</h3><ul>${r.naoUsa.map(x => `<li>${ir(x)}</li>`).join('')}</ul>` : ''}
+    ${r.falhou.length ? `<p>Não deu pra ler agora: ${_esc(r.falhou.join(', '))}. Confira na tela.</p>` : ''}`;
 }

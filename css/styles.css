@@ -10598,6 +10598,7 @@ body:has(#cf-pop.modal-overlay:not([hidden])) #cf-ov .cf-barra { visibility: hid
 .mn-indice { display: flex; flex-direction: column; border-bottom: 1px solid #eadfd2; padding-bottom: 14px; }
 .mn-indice button { text-align: left; background: none; border: 0; padding: 9px 4px; font: inherit; font-weight: 600; color: #6b4a2a; cursor: pointer; }
 .mn-indice p { margin: 0 0 6px; font-size: 14px; color: #7a6a60; }
+.mn-ind-l small { display: block; font-size: 14px; font-weight: 400; line-height: 1.4; color: #7a6a60; }
 .mn-ind-l { display: flex; align-items: center; }
 .mn-ind-l > [data-ir] { flex: 1; min-width: 0; min-height: 44px; }
 .mn-indice .mn-ind-ab { flex: none; width: 48px; min-height: 44px; text-align: center; font-size: 18px; }

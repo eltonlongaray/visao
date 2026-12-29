@@ -12,11 +12,15 @@
 //   · {{nome}} = lista que sai do próprio código do app (tela-manual.js): atualiza sozinha.
 //   · Este arquivo é PÚBLICO: nada de chave, nome de cliente ou dado de usuário.
 //
+//   · "(…)" logo abaixo do título = o que o capítulo explica, curto. Aparece no índice.
+//   · {{pessoal}} = resumo do que a pessoa usa (js/manual-pessoal.js). Parte nova no app? Ponha lá também.
+//
 // Marcação: "# " capítulo · "## " assunto · "1. " passo · "- " item · resto = parágrafo
 // ─────────────────────────────────────────────────────────────
 export const MANUAL = String.raw`
 # 🤖 Antes de começar | js/roteador.js js/components/menu-inferior.js js/modal-voltar.js js/puxar-atualizar.js
-Este manual é pra um agente pessoal de IA que usa o Falcon no lugar da pessoa. Ele diz o que cada parte faz e o caminho até ela. Os nomes entre aspas são os que aparecem na tela. Os sublinhados levam pra explicação deles, e o botão "Índice", no alto, volta pro começo.
+(o que o agente pode fazer, o que precisa de um "sim" e como andar pelo app)
+Este manual é pra um agente pessoal de IA que usa o Falcon no lugar da pessoa. Ele diz o que cada parte faz e o caminho até ela. Os nomes entre aspas são os que aparecem na tela. Os sublinhados levam pra explicação deles, e o botão "Índice", no alto, volta pro começo. No fim, [[O que esta pessoa usa]] mostra o que está ligado na conta aberta.
 O Falcon é um app de organização da vida: rotina, objetivos, desafios em grupo, preparo físico, dinheiro e negócios. Funciona no navegador em estilo-falcon.web.app e pode ser instalado no celular.
 ## O que o agente pode fazer sozinho
 - Ler qualquer tela e responder com o que está nela.
@@ -42,6 +46,7 @@ O Falcon é um app de organização da vida: rotina, objetivos, desafios em grup
 - Depois de salvar, espere o aviso de confirmação e confira na tela se ficou certo.
 
 # 🦅 Pet Falcon: o jeito mais rápido | js/assistente-ia.js js/pet-ajustes.js js/pet-checkin.js js/pet-config.js js/pet-contas.js js/pet-conversa.js js/pet-corretor.js js/pet-desafios.js js/pet-desempenho.js js/pet-diario.js js/pet-financas.js js/pet-ideal.js js/pet-kanban.js js/pet-listas.js js/pet-negocio.js js/pet-nota.js js/pet-nuvem.js js/pet-preparo.js js/pet-renda.js js/pet-ritual.js js/pet-uber.js js/ditado-campos.js js/ditado-merge.js
+(como pedir as coisas escrevendo ou falando, com frases prontas)
 O olho de falcão que flutua no canto da tela é o Pet. Ele entende português comum e faz quase tudo do app. Pra um agente, escrever pro Pet costuma ser mais simples do que achar cada botão.
 ## Como usar
 1. Toque no olho de falcão pra abrir a conversa.
@@ -66,6 +71,7 @@ O olho de falcão que flutua no canto da tela é o Pet. Ele entende português c
 - Ajustes: "muda pro tema claro", "abre o desempenho", "abre o manual".
 
 # 🏠 Home | js/screens/tela-inicio.js js/screens/tela-inicio-carregando.js js/pendencias-ui.js js/avisos.js js/cartoes-dia.js js/atividade-editor.js js/emojis.js js/tema.js js/idioma.js js/seletor-horario.js
+(o que tem na tela inicial e como criar uma atividade)
 A Home guarda a base da rotina e as portas pras outras partes.
 ## O que tem nela
 - [[🌅 Acordar]] e [[🌙 Dormir]]: horários padrão da pessoa. O app calcula as horas de sono e a meta de água.
@@ -87,6 +93,7 @@ A Home guarda a base da rotina e as portas pras outras partes.
 - Antes de criar, veja se já existe uma parecida, pra não dividir a contagem.
 
 # 🔮 Ritual: a agenda do dia | js/screens/tela-ritual.js js/recorrencia.js js/mensagens-manha.js js/seletor-data.js js/seletor-lista.js js/treino-registro.js
+(criar, marcar e mudar tarefas e compromissos, sono, água e nota do dia)
 O Ritual mostra a semana, um card por dia. Dentro do dia ficam manhã, tarde e noite, a água, o sono e a nota.
 ## Tarefa e compromisso
 - [[📋 Tarefa]]: coisa do dia, sem hora obrigatória.
@@ -119,6 +126,7 @@ O Ritual mostra a semana, um card por dia. Dentro do dia ficam manhã, tarde e n
 - [[🗑 Apagar tudo deste dia]] limpa o dia inteiro. Só com pedido claro.
 
 # 🦅 Método Falcon | js/ferramentas-ui.js js/ferramentas.js js/metodo-guia.js js/ideal-ui.js js/objetivos-ui.js js/objetivos.js
+(listas de objetivos, prioridades e constância das metas)
 Fica na Home. São cinco passos pra tirar as coisas da cabeça e fazer.
 - [[Organizando meu ideal]]: marcar o que importa em cada área da vida. As áreas são {{areas}}.
 - [[Objetivos]]: tudo que precisa fazer ou comprar, sem data nem hora.
@@ -142,6 +150,7 @@ Fica na Home. São cinco passos pra tirar as coisas da cabeça e fazer.
 4. Salve. O progresso aparece no card da meta.
 
 # 📌 Kanban | js/kanban-ui.js js/kanban.js
+(quadros pra organizar tarefas do começo ao fim)
 Quadro de tarefas e projetos. Caminho: Home › Método Falcon › Kanban.
 - No alto ficam as modalidades. As primeiras são {{kanbanModalidades}}, e a pessoa cria outras em [[＋ Modalidade]].
 - As colunas são {{kanbanColunas}}.
@@ -157,6 +166,7 @@ Quadro de tarefas e projetos. Caminho: Home › Método Falcon › Kanban.
 - O que vai pra Feito fica guardado no histórico, com o tempo que levou.
 
 # 📊 Desempenho | js/screens/tela-desempenho.js js/desempenho-desafios.js js/metricas-constancia.js js/exportar-dados.js
+(como ler os resultados da rotina)
 Mostra os resultados. É uma tela de consulta: os números vêm do Ritual, dos desafios e do Preparo Físico.
 - [[Feitas]], [[Pendentes]] e [[Aderência]]: quanto do planejado foi feito.
 - [[🔥 Constância]]: dias seguidos, recorde e porcentagem desde o início.
@@ -167,6 +177,7 @@ Mostra os resultados. É uma tela de consulta: os números vêm do Ritual, dos d
 - Número errado se corrige no dia, no Ritual. Aqui não se edita, a não ser a reflexão da semana.
 
 # 💪 Preparo Físico | js/preparo-fisico-ui.js js/perfil-treino-ui.js js/corpo-ui.js js/corpo.js js/treino-exercicios.js js/treino-desenhos.js js/fotos-guiadas.js
+(perfil de treino, medidas do corpo e evolução)
 - [[📋 Perfil de treino]]: objetivo, dias de treino por semana, vezes por músculo, tempo de treino e pausa. Os músculos são {{musculos}}.
 - [[🧮 Composição corporal]]: medidas, fotos e porcentagem de gordura.
 - [[🏃 Atividade física]]: ainda em construção.
@@ -181,6 +192,7 @@ Mostra os resultados. É uma tela de consulta: os números vêm do Ritual, dos d
 - O registro do treino do dia acontece no Ritual, ao marcar a atividade de treino como feita.
 
 # 💬 Falcon Hunters: a comunidade | js/screens/tela-chat.js js/chat.js js/chat-cuidado.js js/chat-digitando.js js/chat-links.js
+(comunidade, conversa privada e avisos)
 A tela tem três abas: [[📣 Comunidade]] (todo mundo lê), [[🏆 Desafios]] e [[🔒 Privado]] (uma pessoa ou grupo).
 - As mensagens somem depois de 7 dias.
 - Dá pra mandar texto, foto, arquivo e áudio, responder, reagir, encaminhar, editar e apagar.
@@ -191,6 +203,7 @@ A tela tem três abas: [[📣 Comunidade]] (todo mundo lê), [[🏆 Desafios]] e
 3. Escreva e toque em enviar. Confira o nome no alto antes.
 
 # 🏆 Desafios | js/screens/tela-desafios.js js/desafios.js js/desafios-moldes.js js/desafios-prendas.js js/desafios-prova.js js/desafios-rascunho.js js/desafios-sala.js js/desafios-vitrine.js js/prendas-sugestoes.js js/prova-conteudo.js js/provas-guardar.js js/drive-provas.js
+(criar, entrar e acompanhar desafios em grupo)
 Desafio é um hábito com prazo, sozinho ou em grupo, com prova em vídeo. Fica em Falcon Hunters › Desafios.
 - Modelos prontos: {{desafios}}.
 - Cada desafio mostra a meta do dia, o ranking e as regras.
@@ -212,6 +225,7 @@ Desafio é um hábito com prazo, sozinho ou em grupo, com prova em vídeo. Fica 
 - O agente lembra a pessoa de gravar, mas não grava nem marca a prova por ela.
 
 # 💰 Controle financeiro | js/screens/tela-financeiro.js js/controle-financeiro.js js/transacoes.js js/raio-x.js js/mp-conexao.js js/entradas-ui.js js/entradas.js js/mascara-valor.js
+(registrar ganhos e gastos, saldos, limites e conectar o Mercado Pago)
 Caminho: Home › Organização Financeira › [[Controle financeiro]]. No alto, escolha [[Semana]] ou [[Mês]] e ande com as setas.
 ## As abas
 - [[Raio-X]]: a estimativa do mês. O que ganha, as contas, as dívidas e os objetivos.
@@ -259,6 +273,7 @@ O valor entra sozinho, mas às vezes o Falcon não sabe do que se trata. Esses f
 - O agente não faz pagamento nem Pix. O Falcon só registra.
 
 # 🐷 Cofrinhos, reserva e investir | js/plano-cofre.js js/raio-x.js
+(organizar os cofrinhos, valor da reserva e a ordem antes de investir)
 Cofrinho é dinheiro separado com um destino. A ordem do Falcon é: primeiro as contas, depois a reserva, e só então o mercado financeiro.
 ## A ordem antes de investir
 1. Saber quanto entra e quanto sai. Preencha o [[Raio-X]] com tudo: rendas, contas fixas, gastos variáveis e dívidas.
@@ -327,6 +342,7 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Não prometa rendimento nem indique ação, fundo ou moeda. Pra escolher, sugira um profissional autorizado.
 
 # 💼 Negócios | js/renda-ui.js js/renda.js js/planilha-compartilhar.js js/cliente-relatorio.js js/folha-pdf.js
+(cadastrar negócios, clientes, estoque e vendas)
 Caminho: Home › Ferramentas › [[Negócios]]. Cada card é um negócio da pessoa.
 - Estilos de negócio: {{negocios}}.
 - Pra criar, toque em [[Novo negócio]], dê nome e ícone e escolha o estilo.
@@ -342,6 +358,7 @@ Caminho: Home › Ferramentas › [[Negócios]]. Cada card é um negócio da pes
 - Venda de produto se registra aqui, não como ganho solto. Assim o estoque fica certo.
 
 # 📅 Agenda Online | js/agenda-ui.js js/agenda.js js/agenda-publica.js js/agenda-publica-dados.js js/agenda-lite.js js/promo.js js/proxima-sessao.js js/identidade-ui.js
+(link pro cliente marcar horário e como cuidar dos atendimentos)
 Link público pro cliente marcar horário sozinho. Caminho: Home › Ferramentas › Negócios › [[Agenda Online]]. Quem tem um negócio de Atendimentos abre por dentro dele.
 - [[🕒 Horário de atendimento]]: dias e horas em que a pessoa atende.
 - [[Horários livres pro cliente marcar]]: ajuste de cada dia. Dá pra mudar só uma semana.
@@ -359,6 +376,7 @@ Link público pro cliente marcar horário sozinho. Caminho: Home › Ferramentas
 - Cancelar libera a vaga no link. O app não avisa o cliente sozinho: combine a mensagem com a pessoa.
 
 # 💆 Atendimentos | js/leads-funil.js js/financeiro-ui.js js/financeiro.js js/financeiro-profissional.js js/cupons-ui.js js/cartao-presente.js js/presente-publico.js js/mensagens-prontas.js js/direct-instagram.js js/depoimentos-ui.js js/ficha-ui.js js/ficha.js js/ficha-modelo.js js/ficha-publica.js js/ficha-sessoes-ui.js js/relatorio-sessao.js js/triagem-publica.js js/triagem-ordem.js js/telefone.js js/arquivos-r2.js
+(clientes, fichas, sessões, preços e mensagens de quem atende)
 Pra quem atende com hora marcada. Caminho: Home › Ferramentas › Negócios › o negócio de atendimentos.
 - [[Gestão de Leads]]: do primeiro contato até virar cliente. As etapas são {{leads}}. O 🔔 mostra o que fazer hoje.
 - [[Clientes]]: ficha, tratamento, compras, mensagens prontas e histórico de cada um.
@@ -377,6 +395,7 @@ Pra quem atende com hora marcada. Caminho: Home › Ferramentas › Negócios �
 - No perfil do cliente há mensagens prontas. Escolha a situação, confira o texto e só envie com o "sim" da pessoa.
 
 # 🎓 Mentoria | js/mentoria-ui.js js/mentoria.js js/mentoria-funil.js js/mentoria-relatorio.js js/mentoria-form.js
+(interessados, alunas, mensagens e relatório de quem vende mentoria)
 Pra quem vende mentoria. Caminho: Home › Ferramentas › Negócios › Mentoria.
 - [[Leads]] e [[Negociando]]: quem ainda está decidindo. [[Alunas]]: quem pagou, com aulas e relatório.
 - [[➕ Adicionar pessoa]]: põe alguém no funil com nome e WhatsApp.
@@ -385,6 +404,7 @@ Pra quem vende mentoria. Caminho: Home › Ferramentas › Negócios › Mentori
 - [[📄 Gerar relatório]]: mostra o que foi entregue e o que falta.
 
 # 📣 Campanhas | js/anuncios.js js/campanha-fases.js js/campanha-mentor.js js/campanha-textos.js
+(conectar a Meta e o Google e entender o resultado dos anúncios)
 Mostra num lugar só o resultado dos anúncios da Meta (Facebook, Instagram e WhatsApp) e do Google: quanto foi investido e quantos contatos chegaram.
 O Falcon só lê. Criar, mudar, pausar ou pagar anúncio é na Meta e no Google, e quem paga é o cartão que está lá.
 ## Onde fica
@@ -427,6 +447,7 @@ Aparece na campanha do Google ligada a um cliente que usa a Agenda Online.
 - [[De onde vieram suas clientes]]: compara Google, Instagram, WhatsApp e link direto.
 
 # 🎟️ Rifa | js/rifas-ui.js js/rifas.js js/rifa-publica.js js/rifa-publica-dados.js js/rifa-lite.js
+(criar a rifa, receber por Pix e acompanhar quem pagou)
 Rifa com link público: cada um escolhe o número e paga por Pix. Caminho: Home › Ferramentas › [[Rifa Solidária]].
 ## Criar
 1. Toque em [[➕ Criar nova rifa]].
@@ -440,6 +461,7 @@ Rifa com link público: cada um escolhe o número e paga por Pix. Caminho: Home 
 - [[🎲 Sortear]] é com a pessoa. O agente não sorteia nem refaz sorteio.
 
 # ⚙️ Ajustes | js/screens/tela-ajustes.js js/screens/tela-manual.js js/manual-agente.js js/feedback.js js/contato-perfil.js js/biometria.js js/bloqueio.js js/modal-biometria.js js/notificacoes.js js/excluir-conta.js js/modal-dados-saude.js js/lgpd-consentimentos.js
+(perfil, avisos, dados da conta e este manual)
 - [[👤 Meu perfil]]: foto, nome, apelido, nascimento, sexo, altura, peso e WhatsApp. Toque em [[Salvar]] no fim.
 - [[💬 Sugerir melhoria]]: manda uma ideia pro time do Falcon.
 - [[🔔 Notificações]]: silenciar, testar e ver o que fazer quando não chegam.
@@ -451,9 +473,18 @@ Rifa com link público: cada um escolhe o número e paga por Pix. Caminho: Home 
 - [[Excluir minha conta]]: apaga tudo pra sempre. O agente nunca toca aqui.
 
 # 🚪 Entrar e resolver problemas | js/screens/tela-login.js js/screens/tela-cadastro.js js/screens/tela-boas-vindas.js js/screens/tela-modalidade.js js/screens/tela-aceite-legal.js js/screens/tela-termos.js js/screens/tela-privacidade.js js/recuperar-senha.js js/olho-senha.js js/tour-guiado.js js/config-tour.js
+(login, tela travada e erro ao salvar)
 - O login é da pessoa. Se o app pedir senha, digital ou código, pare e peça pra ela entrar.
 - Tela presa em "Carregando": atualize a página. Se continuar, use [[Forçar atualização]] nos Ajustes.
 - Deu erro ao salvar: não repita sem olhar. Confira primeiro se o registro já entrou, pra não duplicar.
 - Não achou um botão descrito aqui: veja a versão no alto deste manual, feche e abra o app. Se ainda faltar, pergunte ao Pet ou à pessoa.
 - Algumas partes só aparecem depois de configuradas, como Mercado Pago, campanhas, mentoria e o card da Uber.
+
+# 👤 O que esta pessoa usa | js/manual-pessoal.js
+(o que está ligado nesta conta e o que ainda não é usado)
+O manual é igual pra todo mundo. Só este resumo muda: ele sai na hora, do que está ligado na conta aberta. Comece por aqui pra saber em que a pessoa precisa de ajuda.
+{{pessoal}}
+- O resumo diz o que a pessoa usa, sem valores nem nome de cliente. Pra detalhe, abra a tela.
+- Parte que ela ainda não usa: explique se ela perguntar. Não ligue nada sem pedido.
+- Avisos do celular, Drive e contas de anúncio não entram aqui. Confira na tela de cada um.
 `;
