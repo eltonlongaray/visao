@@ -908,7 +908,7 @@ function _movCofre(i) {
 // (28/12, Élton) Dinheiro tirado de cofre de conta fixa ("Carro - Dia 5") que NÃO foi pra conta dele:
 // resgate sem gasto fixo logo depois (até 24h) ou gasto de outro tipo pago direto com o cofre
 function _desvioContaFixa(per, m) {
-  const ok = _j.todos.filter(i => i.status === 'approved'), nomes = new Set(); let total = 0, pagou = 0;
+  const ok = _j.todos.filter(i => i.status === 'approved'), nomes = new Set(), itens = []; let total = 0, pagou = 0;
   const limpa = n => String(n).replace(/\s*-\s*dia\b.*$/i, '').trim();
   const fixos = ok.filter(i => _modal(i) === 'gasto' && _cat(i) === 'fixo').map(i => ({ t: _quando(i), v: Number(i.valor) || 0 }));
   for (const r of ok) {
@@ -917,13 +917,15 @@ function _desvioContaFixa(per, m) {
       const t0 = _quando(r), v = Number(r.valor) || 0;
       let pago = 0; for (const f of fixos) if (f.v > 0 && f.t >= t0 && f.t - t0 <= 864e5 && pago < v - 0.005) { const u = Math.min(f.v, v - pago); pago += u; f.v -= u; }
       pagou += pago; if (v - pago > 0.005) { total += v - pago; nomes.add(limpa(r.cofre)); }
+      if (pago > 0.005) itens.push({ d, nome: limpa(r.cofre), v: pago, ok: true });
+      if (v - pago > 0.005) itens.push({ d, nome: limpa(r.cofre), v: v - pago, ok: false });
       continue;
     }
     const c = r.manual?.conta || '';
-    if (r.manual && _modal(r) === 'gasto' && c.startsWith('cofre:') && MP.ehCofreDeConta(c.slice(6)) && _cat(r) !== 'fixo') { total += Number(r.valor) || 0; nomes.add(limpa(c.slice(6))); }
-    else if (r.manual && _modal(r) === 'gasto' && c.startsWith('cofre:') && MP.ehCofreDeConta(c.slice(6))) pagou += Number(r.valor) || 0;
+    if (r.manual && _modal(r) === 'gasto' && c.startsWith('cofre:') && MP.ehCofreDeConta(c.slice(6)) && _cat(r) !== 'fixo') { total += Number(r.valor) || 0; nomes.add(limpa(c.slice(6))); itens.push({ d, nome: limpa(c.slice(6)), v: Number(r.valor) || 0, ok: false }); }
+    else if (r.manual && _modal(r) === 'gasto' && c.startsWith('cofre:') && MP.ehCofreDeConta(c.slice(6))) { pagou += Number(r.valor) || 0; itens.push({ d, nome: limpa(c.slice(6)), v: Number(r.valor) || 0, ok: true }); }
   }
-  return { total, pagou, nomes: [...nomes] };
+  return { total, pagou, nomes: [...nomes], itens: itens.sort((a, b) => a.d.localeCompare(b.d)) };
 }
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
@@ -972,7 +974,9 @@ function _graficoHtml() {
   const gTot = at.g, resTot = porRes;
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
   const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou nos cofrinhos <b>${brl(cofG)}</b>`, cofT && `🐷 Tirou dos cofrinhos <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, desvio.pagou > 0.005 && `🐷 Pagou contas <b>${brl(desvio.pagou)}</b>`, desvio.total > 0.005 && `🐷 Retirou pra outros fins <b>${brl(desvio.total)}</b>`].filter(Boolean);
-  const resLinha = (mov.length ? `<div class="cf-graf-res cf-graf-mov">${mov.map(x => `<span>${x}</span>`).join('')}</div>` : '')
+  // (28/12, Élton) Botão Detalhes: cada saque dos cofres de conta (data, cofre, valor, pra quê)
+  const detCofre = desvio.itens.length ? `<details class="cf-graf-det"><summary>Detalhes</summary>${desvio.itens.map(x => `<div class="cf-pct-lin"><span>${_dataBr(x.d).slice(0, 5)} · ${_esc(x.nome)} · ${x.ok ? 'pagou a conta' : 'outros fins'}</span><span><b>${brl(x.v)}</b></span></div>`).join('')}</details>` : '';
+  const resLinha = (mov.length ? `<div class="cf-graf-res cf-graf-mov">${mov.map(x => `<span>${x}</span>`).join('')}${detCofre}</div>` : '')
     // (17/12, Élton) Na semana só as linhas de cima; o quadradinho (reservas, total e meta) só no Mês
     + (_j.todos.length && _p.tipo === 'mes' ? (() => {
       // (17/12, Élton) Meta: guardar 20% do que ganha por mês (reserva + investimento)
