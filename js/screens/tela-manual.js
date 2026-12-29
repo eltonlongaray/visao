@@ -35,24 +35,66 @@ async function _comListas(texto) {
 
 // === BLOCO 2: TEXTO → HTML ===
 const _esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const _linha = s => _esc(s).replace(/\[\[(.+?)\]\]/g, '<b class="mn-nome">“$1”</b>');
+// Nome sem emoji, sinal nem maiúscula: "🎯 Novo cofrinho com meta" = "novo cofrinho com meta"
+const _chave = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// Onde cada nome é explicado: título de capítulo, assunto ou item que COMEÇA com o nome ("- [[Raio-X]]: …")
+function _ondeExplica(linhas) {
+  const onde = new Map();
+  const por = (nome, id, cap, forca) => { const k = _chave(nome); if (k) (onde.get(k) || onde.set(k, []).get(k)).push({ id, cap, forca }); };
+  let cap = -1;
+  linhas.forEach((l, n) => {
+    if (l.startsWith('# ')) { cap++; por(l.slice(2).split(' | ')[0].split(':')[0], `mn-${cap}`, cap, 2); }
+    else if (l.startsWith('## ')) por(l.slice(3), `mn-l${n}`, cap, 1);
+    else if (/^- \[\[/.test(l)) {
+      const cab = l.match(/^- ((?:\[\[.+?\]\](?:, | e | ou )?)+)(?=:| são )/);
+      if (cab) for (const m of cab[1].matchAll(/\[\[(.+?)\]\]/g)) por(m[1], `mn-l${n}`, cap, 1);
+    }
+  });
+  return onde;
+}
+// Nome explicado em mais de um lugar: vale o do mesmo capítulo; senão, o capítulo com esse nome; na dúvida, sem link
+function _destino(onde, nome, cap, aqui) {
+  const l = onde.get(_chave(nome)) || [];
+  if (l.some(x => x.id === aqui)) return '';
+  const no = l.filter(x => x.cap === cap && x.forca === 1), caps = l.filter(x => x.forca === 2 && x.cap !== cap);
+  return (no[0] || caps[0] || (l.length === 1 && l[0].cap !== cap ? l[0] : null))?.id || '';
+}
 function _html(texto) {
-  const caps = [];
+  const linhas = texto.split('\n').map(x => x.trim()).filter(Boolean), onde = _ondeExplica(linhas), caps = [];
   let lista = '';
-  const fechar = () => { if (lista) { caps[caps.length - 1].corpo += `</${lista}>`; lista = ''; } };
-  const item = (tag, s) => {
-    if (lista !== tag) { fechar(); caps[caps.length - 1].corpo += `<${tag}>`; lista = tag; }
-    caps[caps.length - 1].corpo += `<li>${_linha(s)}</li>`;
-  };
-  for (const l of texto.split('\n').map(x => x.trim()).filter(Boolean)) {
-    if (l.startsWith('# ')) { if (caps.length) fechar(); caps.push({ titulo: l.slice(2).split(' | ')[0].trim(), corpo: '' }); }
-    else if (l.startsWith('## ')) { fechar(); caps[caps.length - 1].corpo += `<h3>${_linha(l.slice(3))}</h3>`; }
-    else if (/^\d+\. /.test(l)) item('ol', l.replace(/^\d+\. /, ''));
-    else if (l.startsWith('- ')) item('ul', l.slice(2));
-    else { fechar(); caps[caps.length - 1].corpo += `<p>${_linha(l)}</p>`; }
-  }
+  const por = h => { caps[caps.length - 1].corpo += h; };
+  const fechar = () => { if (lista) { por(`</${lista}>`); lista = ''; } };
+  const linha = (s, id) => _esc(s).replace(/\[\[(.+?)\]\]/g, (_, nome) => {
+    const d = _destino(onde, nome, caps.length - 1, id);
+    return d ? `<button type="button" class="mn-nome mn-ir" data-ir="${d}">“${nome}”</button>` : `<b class="mn-nome">“${nome}”</b>`;
+  });
+  const item = (tag, s, id) => { if (lista !== tag) { fechar(); por(`<${tag}>`); lista = tag; } por(`<li id="${id}">${linha(s, id)}</li>`); };
+  linhas.forEach((l, n) => {
+    const id = `mn-l${n}`;
+    if (l.startsWith('# ')) { if (caps.length) fechar(); caps.push({ titulo: l.slice(2).split(' | ')[0].trim(), corpo: '', assuntos: [] }); }
+    else if (l.startsWith('## ')) { fechar(); caps[caps.length - 1].assuntos.push({ id, nome: l.slice(3) }); por(`<h3 id="${id}">${_esc(l.slice(3))}</h3>`); }
+    else if (/^\d+\. /.test(l)) item('ol', l.replace(/^\d+\. /, ''), id);
+    else if (l.startsWith('- ')) item('ul', l.slice(2), id);
+    else { fechar(); por(`<p>${linha(l, id)}</p>`); }
+  });
   fechar();
   return caps;
+}
+// Tocar num nome pula direto (sem deslizar: em página comprida o celular parava no meio do caminho)
+export function ligarNomes(raiz) {
+  raiz.addEventListener('click', e => {
+    const ab = e.target.closest('[data-abrir]');
+    if (ab) {
+      const sub = raiz.querySelector('#' + ab.dataset.abrir), abrir = sub.hidden;
+      sub.hidden = !abrir; ab.setAttribute('aria-expanded', abrir); ab.textContent = abrir ? '▴' : '▾';
+      return;
+    }
+    const b = e.target.closest('[data-ir]'), alvo = b && raiz.querySelector('#' + b.dataset.ir);
+    if (!alvo) return;
+    alvo.scrollIntoView({ behavior: 'instant', block: 'start' });
+    raiz.querySelectorAll('.mn-achei').forEach(x => x.classList.remove('mn-achei'));
+    if (!alvo.matches('nav')) alvo.classList.add('mn-achei');
+  });
 }
 
 // === BLOCO 3: TELA ===
@@ -60,23 +102,22 @@ export async function renderManual(app) {
   const caps = _html(await _comListas(MANUAL));
   app.innerHTML = `
     <div class="mt-rel-ov mn-ov">
-      <div class="mt-rel-barra"><button class="mt-rel-btn" data-voltar type="button" aria-label="Voltar">‹</button></div>
+      <div class="mt-rel-barra"><button class="mt-rel-btn" data-voltar type="button" aria-label="Voltar">‹</button><button class="mt-rel-btn" data-ir="mn-indice" type="button">☰ Índice</button></div>
       <main class="mt-rel-folha mn-folha">
         <header class="rel-cab">
           <h1 class="rel-tit">Manual de agente pessoal</h1>
           <div class="rel-sub">O que o Falcon faz e como mexer em cada parte</div>
           <div class="rel-data">Falcon versão ${_esc(window.__BUILD || '?')}</div>
         </header>
-        <nav class="mn-indice" aria-label="Neste manual">
-          ${caps.map((c, i) => `<button type="button" data-cap="${i}">${_esc(c.titulo)}</button>`).join('')}
+        <nav class="mn-indice" id="mn-indice" aria-label="Neste manual">
+          <p>Toque no nome pra ir direto. A setinha mostra os assuntos.</p>
+          ${caps.map((c, i) => `<div class="mn-ind-l"><button type="button" data-ir="mn-${i}">${_esc(c.titulo)}</button>${c.assuntos.length ? `<button type="button" class="mn-ind-ab" data-abrir="mn-s${i}" aria-expanded="false" aria-label="Assuntos de ${_esc(c.titulo)}">▾</button>` : ''}</div>
+          ${c.assuntos.length ? `<div class="mn-ind-sub" id="mn-s${i}" hidden>${c.assuntos.map(a => `<button type="button" data-ir="${a.id}">${_esc(a.nome)}</button>`).join('')}</div>` : ''}`).join('')}
         </nav>
         ${caps.map((c, i) => `<section class="mn-cap" id="mn-${i}"><h2>${_esc(c.titulo)}</h2>${c.corpo}</section>`).join('')}
         <footer class="rel-rodape">Fim do manual</footer>
       </main>
     </div>`;
   app.querySelector('[data-voltar]').addEventListener('click', () => navigate(auth.currentUser ? '/ajustes' : '/login'));
-  app.querySelector('.mn-indice').addEventListener('click', e => {
-    const b = e.target.closest('[data-cap]');
-    if (b) app.querySelector(`#mn-${b.dataset.cap}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  ligarNomes(app.querySelector('.mn-ov'));
 }
