@@ -45,6 +45,23 @@ export function situacao(p, guardado, hoje) {
   return { datas, antes, venc, devia: ate(venc), total, ja, daSemana, guardado, atraso, proxima, falta: Math.max(0, _cent(total - guardado)), acabou: venc >= datas.length };
 }
 
+// Segunda-feira da semana desse dia
+export function segundaDe(iso) {
+  const [y, m, d] = iso.split('-').map(Number), dt = new Date(y, m - 1, d);
+  dt.setDate(d - (dt.getDay() + 6) % 7);
+  return _iso(dt);
+}
+// (29/12/2026, Élton) Meta criada (ou reiniciada) depois do dia de guardar, numa semana em que já entrou
+// dinheiro no cofre: essa semana conta, e o aviso sai mesmo com depósito parcial. Sem nada guardado na
+// semana, começa na próxima. Só de 28/12 em diante, pra não criar falta em semana antiga.
+export function comecoReal(p, guardado) {
+  if (!p || p.base || p.ini < '2026-12-28') return p;
+  const seg = segundaDe(p.ini), [y, m, d] = seg.split('-').map(Number), prox = _iso(new Date(y, m - 1, d + 7));
+  const dia = _iso(new Date(y, m - 1, d + (p.dia + 6) % 7));
+  if (dia >= p.ini || _cent(guardado(seg) - guardado(prox)) <= 0) return p;
+  return { ...p, ini: seg, ja: _cent((p.ja || 0) - guardado(seg) + guardado(p.ini)) };
+}
+
 // Quanto por semana pra chegar na meta (arredonda pra cima no centavo: nunca falta no fim)
 export function porSemana(meta, ja, plano) {
   const n = datasDoPlano(plano).length;
@@ -91,8 +108,8 @@ export async function atualizarLembretes(planos, movs, hoje = _iso(new Date())) 
     .gte('day', hoje).eq('done', false).like('title', 'Separar R$ % pro cofrinho %').order('day').limit(500);
   if (error) throw error;
   let n = 0;
-  for (const [nome, p] of Object.entries(planos)) {
-    const s = situacao(p, guardadoNoCofre(movs, nome, p.ini), hoje);
+  for (const [nome, salvo] of Object.entries(planos)) {
+    const p = comecoReal(salvo, d => guardadoNoCofre(movs, nome, d)), s = situacao(p, guardadoNoCofre(movs, nome, p.ini), hoje);
     for (const t of textosDosLembretes(data || [], nome, p, s, hoje)) { await updateDayTask(t.day, t.id, { title: t.title, desc: t.desc }); n++; }
   }
   return n;
@@ -128,7 +145,7 @@ export async function aoEntrar(uid = '') {
   const vivos = Object.fromEntries(Object.entries(planos).filter(([, p]) => p.fim >= hoje && p.ini <= hoje));
   if (!Object.keys(vivos).length) return;
   const [MP, TX] = await Promise.all([import('./mp-conexao.js'), import('./transacoes.js')]);
-  const ini = Object.values(vivos).map(p => p.ini).sort()[0];
+  const ini = segundaDe(Object.values(vivos).map(p => p.ini).sort()[0]);
   const movs = (await TX.lerTransacoes(ini, hoje)).map(t => TX.paraMovimento(t).item);
   if (await MP.mpConectado()) {
     for (let [y, m] = ini.split('-').map(Number); `${y}-${String(m).padStart(2, '0')}` <= hoje.slice(0, 7); m++ > 11 && (m = 1, y++)) {

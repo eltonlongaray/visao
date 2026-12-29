@@ -211,7 +211,7 @@ async function _carregarPeriodo() {
   const pedido = _p, erros = [];
   const hojeMes = diaISO(new Date()).slice(0, 7), mesRef = _mesDaSemana(_p);
   // Pro saldo: do mês mais antigo (período ou data em que informou o saldo) até hoje
-  const desde = [_p.ini.slice(0, 7), ...Object.values(_planos()).map(p => p.ini.slice(0, 7)), ...Object.values(_saldos).map(s => String(s.em || '').slice(0, 7)).filter(Boolean)].sort()[0];
+  const desde = [_p.ini.slice(0, 7), ...Object.values(_planos()).map(p => PC.segundaDe(p.ini).slice(0, 7)), ...Object.values(_saldos).map(s => String(s.em || '').slice(0, 7)).filter(Boolean)].sort()[0];
   // (11/12) O gráfico mostra 2 períodos antes e 2 depois: busca os meses deles também
   // (14/12) + 1 período antes: ganho da Uber da semana anterior cai na segunda do 1º período
   const doGrafico = [andar(_p, -3), ..._periodosGrafico(_p)].flatMap(mesesDo);
@@ -1020,6 +1020,8 @@ function _graficoHtml() {
 let _planoAberto = '';
 const _planos = () => _rx?.planos_cofre || {};
 const _planoDe = nome => Object.keys(_planos()).find(n => PC.normal(n) === PC.normal(nome)) || '';
+// O plano com o começo certo (meta criada no meio da semana em que já guardou)
+const _planoReal = nome => PC.comecoReal(_planos()[_planoDe(nome)], d => PC.guardadoNoCofre(_j.todos, nome, d));
 const NOVO_PLANO = '__novo';
 const _noMp = nome => _conectado && (_j?.todos || []).some(i => !i.manual && i.tipo === 'cofre' && PC.normal(i.cofre) === PC.normal(nome));
 const _guardouHoje = nome => PC.guardadoNoCofre(_j.todos, nome, diaISO(new Date()));
@@ -1027,13 +1029,13 @@ const _emReal = v => v ? Number(v).toFixed(2).replace('.', ',') : '';
 // O que já tem no cofre. Meta nova: sem os depósitos de hoje (eles contam pro plano que começa hoje)
 function _jaNoCofre(nome) {
   if (nome === NOVO_PLANO) return 0;
-  const p = _planos()[_planoDe(nome)], hj = _guardouHoje(nome);
+  const p = _planoReal(nome), hj = _guardouHoje(nome);
   if (p) return Math.max(0, (p.ja || 0) + PC.guardadoNoCofre(_j.todos, nome, p.ini));
   const k = Object.keys(_sal?.atual || {}).find(c => c.startsWith('cofre:') && PC.normal(c.slice(6)) === PC.normal(nome));
   return k ? Math.max(0, _sal.atual[k] - hj) : 0;
 }
 function _planoFormHtml(nome) {
-  const p = _planos()[_planoDe(nome)] || {}, dia = p.dia ?? 1, ja = _jaNoCofre(nome), novo = nome === NOVO_PLANO;
+  const p = _planoReal(nome) || {}, dia = p.dia ?? 1, ja = _jaNoCofre(nome), novo = nome === NOVO_PLANO;
   const meta = p.valor ? p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total : 0;
   return `<form class="cf-saldo-form cf-plano-form" data-cf-plano-salvar="${_esc(nome)}">
       ${novo ? `<label><span>Pra que é esse cofrinho?</span><input class="rx-nome" name="nome" maxlength="50" placeholder="Ex.: Viagem, IPVA, Reserva" autocomplete="off" required></label>` : ''}
@@ -1056,18 +1058,19 @@ function _lerPlano(f) {
   if (!(meta > 0)) return { erro: 'Diga quanto quer juntar' };
   if (ja >= meta) return { erro: 'Você já tem esse valor guardado. Coloque uma meta maior.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fim) || fim < hoje) return { erro: 'Escolha até quando, de hoje em diante' };
-  const nome = f.dataset.cfPlanoSalvar, velho = _planos()[_planoDe(nome)], ini = velho ? f.ini.value : hoje;
+  const nome = f.dataset.cfPlanoSalvar, velho = _planoReal(nome), ini = velho ? f.ini.value : hoje;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ini) || (ini > hoje && ini !== velho.ini)) return { erro: 'Escolha o dia em que começou, até hoje' };
   if (ini < `${hoje.slice(0, 4) - 5}${hoje.slice(4)}`) return { erro: 'O começo pode ser de até 5 anos atrás' };
   const novo = { meta, ja, dia: Number(f.dia.value), ini, fim, lembrar: f.lembrar.checked }, n = PC.datasDoPlano({ ...novo, ini: ini > hoje ? ini : hoje }).length;
   if (!n) return { erro: 'Esse dia da semana não aparece até essa data' };
   if (n > 260) return { erro: 'Escolha uma data de até 5 anos' };
-  if (!velho) return { p: { ...novo, valor: PC.porSemana(meta, ja, novo) }, n };
+  const guardado = d => PC.guardadoNoCofre(_j.todos, nome, d), pronto = q => { const p = PC.comecoReal(q, guardado); return { p, n, s: PC.situacao(p, guardado(p.ini), hoje) }; };
+  if (!velho) return pronto({ ...novo, valor: PC.porSemana(meta, ja, novo) });
   // (29/12, Élton) Editar guarda o começo e o que faltou. Mudou o começo: precisa dos depósitos desde lá
   if (ini !== velho.ini && (_j.cortado || _j.erros.length)) return { erro: 'Não deu pra ler todos os depósitos agora. Tente mudar o começo daqui a pouco.' };
-  if (ini.slice(0, 7) < _j.desde) return { buscar: ini.slice(0, 7) };
-  const guardado = d => PC.guardadoNoCofre(_j.todos, nome, d), p = PC.editarPlano(velho, { ...novo, tem: ja }, guardado, hoje);
-  return { p, n, s: PC.situacao(p, guardado(p.ini), hoje) };
+  const mesIni = PC.segundaDe(ini).slice(0, 7);
+  if (mesIni < _j.desde) return { buscar: mesIni };
+  return pronto(PC.editarPlano(velho, { ...novo, tem: ja }, guardado, hoje));
 }
 // "Começou em" num mês que a tela ainda não buscou: busca os depósitos de lá
 let _planoDesde = '';
@@ -1102,7 +1105,7 @@ function _abrirPlano(nome) {
 }
 function _planoHtml(nome) {
   if (_planoAberto === nome) return _planoFormHtml(nome);
-  const p = _planos()[_planoDe(nome)];
+  const p = _planoReal(nome);
   const guardei = _noMp(nome) ? '' : `<button class="cf-saldo-bt cf-conta-nova" data-cf-guardei="${_esc(nome)}" type="button">＋ Guardei nesse cofrinho</button>${_conectado ? '<small class="mp-nota">Se guardou no Mercado Pago, não precisa registrar: entra sozinho.</small>' : ''}`;
   if (!p) return `<button class="cf-saldo-bt cf-conta-nova" data-cf-plano="${_esc(nome)}" type="button">🎯 Colocar uma meta</button>${guardei}`;
   const s = PC.situacao(p, PC.guardadoNoCofre(_j.todos, nome, p.ini), diaISO(new Date()));
@@ -1948,7 +1951,7 @@ async function _clique(e) {
   if (hs) { if (_hist?.nome === hs.dataset.cfHist) { _hist = null; _pintarLista(); } else _abrirHist(hs.dataset.cfHist); return; }
   const gd = e.target.closest('[data-cf-guardei]');
   if (gd) {
-    const nome = gd.dataset.cfGuardei, p = _planos()[_planoDe(nome)];
+    const nome = gd.dataset.cfGuardei, p = _planoReal(nome);
     const s = p && PC.situacao(p, PC.guardadoNoCofre(_j.todos, nome, p.ini), diaISO(new Date()));
     _abrirForm('transf', null, { descricao: `Guardei: ${nome}`, destino: 'cofre:' + nome, valor: s?.proxima?.valor });
     return;

@@ -348,7 +348,8 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 2. Mude o valor, o prazo ou o dia da semana. Embaixo aparece quanto fica por semana e se faltou algo.
 3. Toque em [[Salvar]].
 - Mudar a meta não reinicia a conta: o que já guardou e o que faltou continuam. O valor novo vale das próximas semanas em diante.
-- [[Começou em]] é o dia em que a meta começou. Se aparece "Em dia" mas faltou guardar antes dessa data, ponha o dia certo ali.
+- [[Começou em]] é o dia em que a meta começou. Se estiver errado, ponha o dia certo ali.
+- Meta criada depois do dia de guardar: se já entrou dinheiro no cofrinho nessa semana, ela conta e o aviso mostra o que faltou. Se não entrou nada, começa na próxima semana.
 - [[📋 Histórico]] mostra tudo que entrou e saiu do cofrinho.
 - Na visão de [[Mês]], a [[Meta do mês: guardar 20%]] soma reserva e investimento.
 ## Na hora de investir
