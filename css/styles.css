@@ -10369,8 +10369,27 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 /* (12/12, Élton) Ajustar / Informar saldo viraram botões */
 .cf-saldo-bt { background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.45); color: #f59e0b; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 10px; cursor: pointer; margin-left: 10px; white-space: nowrap; }
 .cf-saldo-bt:active { transform: scale(.97); }
-#cf-ov .cf-excluir-bts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-#cf-ov .cf-excluir-bts button { width: 100%; min-height: 46px; margin: 0; }
+/* (29/12/2026) Cartão do cofrinho: Saldo e Meta como campos, igual ao Registrar Transação */
+#cf-ov .cf-bts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+#cf-ov .cf-bts button { width: 100%; min-height: 46px; margin: 0; }
+#cf-ov .cf-cofre-acoes button { min-height: 42px; }
+#cf-ov .cf-campos { margin: 4px 0 0; }
+#cf-ov .cf-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#cf-ov .cf-duo.cf-um { grid-template-columns: 1fr; }
+#cf-ov .cf-duo > * { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#cf-ov .cf-cofre .cf-lbl, #cf-ov .cf-plano-form > span, #cf-ov .cf-plano-form label:not(.cf-plano-lembrar) > span { font-size: 15px; font-weight: 700; color: var(--text); }
+#cf-ov .cf-plano-form span > small { font-weight: 400; color: var(--muted); }
+#cf-ov .cf-duo .rx-valor, #cf-ov .cf-duo .cf-campo { flex: none; width: 100%; height: 46px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+#cf-ov .cf-duo .cf-campo { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; cursor: pointer; }
+#cf-ov .cf-duo .cf-campo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cf-ov .cf-duo .cf-campo-vazio { color: var(--muted); }
+#cf-ov .cf-duo .cf-campo i { font-style: normal; color: #f59e0b; }
+#cf-ov .cf-duo .cf-campo.aberto, #cf-ov .cf-duo .rx-valor:focus { border-color: #f59e0b; outline: none; }
+#cf-ov .cf-campos-pe { display: none; padding-top: 8px; }
+#cf-ov .cf-campos.aberto .cf-campos-pe { display: block; }
+#cf-ov .cf-campos-pe .mt-link-mini { display: block; margin: 0 auto; padding: 12px 0 0; }
+#cf-ov .cf-cofre .cf-lim { border-top: 0; padding: 4px 0 0; cursor: default; }
+#cf-ov .cf-cofre .cf-conta-nova { margin: 2px 0 0; min-height: 42px; }
 .cf-conta-nova { margin: 10px 0 12px; width: 100%; padding: 9px 12px; }
 .cf-bancos { margin: 6px 0 8px; }
 

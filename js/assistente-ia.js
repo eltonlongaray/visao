@@ -7470,12 +7470,12 @@ const _RE_COFRE = /^(?:(?:pet|falcon|por favor|pode|quero|preciso)[\s,]+)*(?:exc
 async function tentarCofrinho(text) {
   const m = _RE_COFRE.exec(String(text || '').trim());
   if (!m) return undefined;
-  if (document.getElementById('cf-ov')) return 'No cartão do cofrinho, toca em <b>🗑️ Excluir cofrinho</b>.';
+  if (document.getElementById('cf-ov')) return 'No cartão do cofrinho, toca em <b>🗑️ Excluir</b>.';
   let achou;
   try { const c = await import('./controle-financeiro.js'); achou = await c.abrirControle({ aba: 'cofres', excluir: m[1] }); }
   catch (e) { return `Não consegui abrir os Cofrinhos agora 😕 ${_esc(e.message || '')}`; }
   return achou ? `Abri o cofrinho <b>${_esc(achou)}</b>. Confere e toca em <b>Excluir</b>.`
-    : `Abri os teus Cofrinhos${m[1] ? `, mas não achei um só com o nome <b>${_esc(m[1])}</b>` : ''}. No cartão dele, toca em <b>🗑️ Excluir cofrinho</b>.`;
+    : `Abri os teus Cofrinhos${m[1] ? `, mas não achei um só com o nome <b>${_esc(m[1])}</b>` : ''}. No cartão dele, toca em <b>🗑️ Excluir</b>.`;
 }
 async function tentarFinancas(text) {
   const p = PFI.lerRegistro(PR.semPedido(text));

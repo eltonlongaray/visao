@@ -322,9 +322,9 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Rendimento e regras mudam. Confira no app do Mercado Pago antes de falar de porcentagem. Esta parte foi conferida em dezembro de 2026.
 ## Ver o saldo dos cofrinhos se atualizando
 1. Conecte o Mercado Pago e abra a aba [[Cofrinhos]]. Os que tiveram movimento aparecem sozinhos.
-2. Em cada um, toque em [[＋ Informar saldo]] e ponha quanto tem agora. É uma vez só.
+2. Em cada um, toque no campo [[Saldo]], ponha quanto tem agora e toque em [[Salvar]]. É uma vez só.
 3. Dali pra frente, cada valor guardado ou tirado no Mercado Pago muda o saldo aqui.
-- O rendimento não vem pela conexão. Por isso o saldo daqui fica um pouco menor que o de lá. De vez em quando, toque em [[✏️ Ajustar]] e ponha o valor certo.
+- O rendimento não vem pela conexão. Por isso o saldo daqui fica um pouco menor que o de lá. De vez em quando, toque no campo [[Saldo]] e ponha o valor certo.
 ## Criar a reserva no Falcon
 1. No Controle financeiro, abra [[Raio-X]] e veja o valor sugerido da reserva.
 2. Vá na aba [[Cofrinhos]] e toque em [[🎯 Novo cofrinho com meta]].
@@ -345,7 +345,7 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Pra tirar, use [[＋ Guardar ou resgatar]]. Guardar e resgatar não é ganho nem gasto.
 - Guardou menos que a meta da semana? No dia seguinte ao dia de guardar, o cofrinho mostra "⏳ Faltou R$ X até aqui" e quanto separar na próxima semana (o valor da semana mais o que faltou). O lembrete do Ritual muda junto. Quem guardou a mais antes fica adiantado, e o que sobrou cobre a semana.
 ## Mudar a meta de um cofrinho
-1. Na aba [[Cofrinhos]], toque na meta do cofrinho.
+1. Na aba [[Cofrinhos]], toque no campo [[Meta]] do cofrinho. É ali também que se põe a primeira meta.
 2. Mude o valor, o prazo ou o dia da semana. Embaixo aparece quanto fica por semana e se faltou algo.
 3. Toque em [[Salvar]].
 - Mudar a meta não reinicia a conta: o que já guardou e o que faltou continuam. O valor novo vale das próximas semanas em diante.
@@ -354,7 +354,7 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - [[📋 Histórico]] mostra tudo que entrou e saiu do cofrinho.
 - Na visão de [[Mês]], a [[Meta do mês: guardar 20%]] soma reserva e investimento.
 ## Excluir um cofrinho
-1. Na aba [[Cofrinhos]], no cartão dele, toque em [[🗑️ Excluir cofrinho]] e depois em [[Excluir]].
+1. Na aba [[Cofrinhos]], no cartão dele, toque em [[🗑️ Excluir]] e confirme em [[Excluir]].
 2. Errou? No fim da aba, abra [[Cofrinhos excluídos]] e toque em [[Mostrar de novo]]. A meta e o saldo voltam junto.
 - Sai do Falcon o cartão, a meta, o saldo e os lembretes. O dinheiro no banco e o histórico não mudam.
 - Se entrar ou sair dinheiro dele de novo, ou se criarem uma meta com o mesmo nome, ele volta a aparecer.

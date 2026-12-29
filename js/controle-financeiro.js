@@ -109,6 +109,12 @@ export async function abrirControle({ aba, excluir } = {}) {
   sc.addEventListener('change', _mudou);
   sc.addEventListener('input', _digitou);
   sc.addEventListener('submit', _salvar);
+  // Tocou no campo Saldo do cofrinho: Cancelar e Salvar aparecem embaixo dele
+  sc.addEventListener('focusin', e => {
+    const f = e.target.name === 'valor' && e.target.closest('.cf-campos'); if (!f) return;
+    sc.querySelectorAll('.cf-campos.aberto').forEach(x => { if (x !== f) { x.reset(); x.classList.remove('aberto'); } });
+    f.classList.add('aberto'); _saldoAberto = f.dataset.cfSaldoSalvar;
+  });
   _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = ''; _hist = null; _planoAberto = ''; _excluindo = '';
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
@@ -1049,7 +1055,7 @@ function _planoFormHtml(nome) {
       <label><span>Guardar em qual dia da semana?</span><select name="dia">${DIAS.map((d, i) => `<option value="${i}"${i === dia ? ' selected' : ''}>${d}</option>`).join('')}</select></label>
       <div class="cf-plano-conta" aria-live="polite">Diga quanto e até quando: o Falcon calcula o valor da semana.</div>
       <label class="cf-plano-lembrar"><input type="checkbox" name="lembrar"${p.valor && p.lembrar === false ? '' : ' checked'}><span>Me lembrar no Ritual toda semana</span></label>
-      <div class="rx-linha"><button class="btn-primary" type="submit">Salvar</button><button class="btn-secondary" data-cf-plano-x type="button" aria-label="Fechar">✕</button></div>
+      <div class="cf-bts"><button class="btn-secondary" data-cf-plano-x type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
       ${p.valor ? `<button class="mt-link-mini" data-cf-plano-tirar="${_esc(nome)}" type="button">Tirar essa meta</button>` : ''}
     </form>`;
 }
@@ -1104,24 +1110,39 @@ function _abrirPlano(nome) {
   datasDoFalcon(f); _contaDoPlano(f);
   f.addEventListener('input', () => _contaDoPlano(f)); f.addEventListener('change', () => _contaDoPlano(f));
 }
+// (29/12, Élton) Saldo e Meta como campos (título em cima, campo embaixo), igual ao Registrar Transação.
+// Tocar no Saldo já digita, e Cancelar/Salvar aparecem embaixo; tocar na Meta abre a meta no cartão.
+function _camposCofre(nome, comMeta) {
+  const k = 'cofre:' + nome, tem = k in _saldos, v = _sal?.atual[k] ?? (tem ? Number(_saldos[k].valor) : null), p = comMeta ? _planoReal(nome) : null;
+  const alvo = p && (p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total);
+  return `<form class="cf-campos${_saldoAberto === k ? ' aberto' : ''}" data-cf-saldo-salvar="${_esc(k)}" autocomplete="off">
+      <div class="cf-duo${comMeta ? '' : ' cf-um'}">
+        <label><span class="cf-lbl">Saldo</span><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${tem ? brl(v) : ''}" required></label>
+        ${comMeta ? `<div><span class="cf-lbl">Meta</span><button class="cf-campo${p ? '' : ' cf-campo-vazio'}${_planoAberto === nome ? ' aberto' : ''}" data-cf-plano="${_esc(nome)}" type="button" aria-label="Meta: ${p ? brl(alvo) : 'nenhuma'}" aria-expanded="${_planoAberto === nome}"><span>${p ? brl(alvo) : 'Sem meta'}</span><i>▾</i></button></div>` : ''}
+      </div>
+      <div class="cf-campos-pe"><small class="mp-nota">Ponha quanto tem agora. Daí pra frente o Falcon soma e desconta sozinho.</small>
+        <div class="cf-bts"><button class="btn-secondary" data-cf-saldo-x type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
+        ${tem ? `<button class="mt-link-mini" data-cf-saldo-tirar="${_esc(k)}" type="button">Parar de acompanhar esse saldo</button>` : ''}</div>
+    </form>`;
+}
 function _planoHtml(nome) {
   if (_planoAberto === nome) return _planoFormHtml(nome);
   const p = _planoReal(nome);
   const guardei = _noMp(nome) ? '' : `<button class="cf-saldo-bt cf-conta-nova" data-cf-guardei="${_esc(nome)}" type="button">＋ Guardei nesse cofrinho</button>${_conectado ? '<small class="mp-nota">Se guardou no Mercado Pago, não precisa registrar: entra sozinho.</small>' : ''}`;
-  if (!p) return `<button class="cf-saldo-bt cf-conta-nova" data-cf-plano="${_esc(nome)}" type="button">🎯 Colocar uma meta</button>${guardei}`;
+  if (!p) return guardei;
   const s = PC.situacao(p, PC.guardadoNoCofre(_j.todos, nome, p.ini), diaISO(new Date()));
   const tem = s.ja + s.guardado, alvo = s.ja + s.total, pct = alvo ? Math.max(0, Math.min(100, Math.round(tem / alvo * 100))) : 0;
   const quando = s.proxima ? `${DIAS[p.dia].toLowerCase()}, ${_dataBr(s.proxima.data)}` : '';
   const txt = !s.falta ? '✅ Meta completa!'
     : _j.cortado || _j.erros.length ? 'Não deu pra ler todos os depósitos agora. Puxa a tela pra baixo pra tentar de novo.'
-    : s.acabou ? `⏳ O prazo terminou e ainda faltam ${PC.reais(s.falta)}. Toque pra escolher outra data.`
+    : s.acabou ? `⏳ O prazo terminou e ainda faltam ${PC.reais(s.falta)}. Toque na Meta pra escolher outra data.`
     : s.atraso ? `⏳ Faltou ${PC.reais(s.atraso)} até aqui. ${s.proxima ? `Pra compensar, separa ${PC.reais(s.proxima.valor)} na ${quando}.` : ''}`
     : `✅ Em dia. Próximo: ${PC.reais(s.proxima.valor)}, ${quando}.`;
-  return `<button class="cf-lim cf-plano${s.atraso ? ' cf-lim-perto' : ''}" data-cf-plano="${_esc(nome)}" type="button">
-      <span class="cf-lim-top"><span>🎯 ${PC.reais(p.valor)} por semana, até ${_dataBr(p.fim)}</span><b>${PC.reais(tem)} <small>de ${PC.reais(alvo)}</small></b></span>
+  return `<div class="cf-lim cf-plano${s.atraso ? ' cf-lim-perto' : ''}">
+      <span class="cf-lim-top"><span>🎯 ${PC.reais(p.valor)} por semana, até ${_dataBr(p.fim)}</span><b>${pct}%</b></span>
       <span class="cf-lim-barra"><i style="width:${pct}%"></i></span>
       <small class="cf-lim-txt">${txt}</small>
-    </button>${guardei}`;
+    </div>${guardei}`;
 }
 // (26/12/2026, Élton) 📋 Histórico do cofrinho: o que entrou e o que saiu. Abre com 3 meses; o botão busca mais 3.
 let _hist = null;   // { nome, de: 'AAAA-MM', itens, carregando, erro, cortado }
@@ -1146,15 +1167,14 @@ async function _abrirHist(nome, mais = false) {
 }
 function _histHtml(nome) {
   const h = _hist?.nome === nome ? _hist : null;
-  const bt = `<button class="cf-saldo-bt cf-conta-nova" data-cf-hist="${_esc(nome)}" type="button" aria-expanded="${!!h}">📋 Histórico ${h ? '▴' : '▾'}</button>`;
-  if (!h) return bt;
+  if (!h) return '';
   const linha = ({ i, v }) => {
     const t = i.manual, oque = v > 0 ? 'Aporte' : t?.tipo === 'gasto' ? 'Pagamento' : 'Resgate';
     const [y, m, d] = String(i.data).slice(0, 10).split('-');
     return `<div class="cf-hist"><span><b>${oque}</b><small>${d}/${m}/${y} · ${t ? _esc(t.descricao) : 'Mercado Pago'}</small></span><b class="${v > 0 ? 'mp-v-mais' : ''}">${v > 0 ? '+' : '−'}${brl(Math.abs(v))}</b></div>`;
   };
   const desde = `${MESES[+h.de.slice(5, 7) - 1].toLowerCase()} de ${h.de.slice(0, 4)}`;
-  return `${bt}<div class="cf-hist-lista">
+  return `<div class="cf-hist-lista">
       ${h.erro ? '<small class="mp-nota">Não deu pra carregar agora. Feche e abra o histórico de novo.</small>'
     : h.itens.length ? h.itens.map(linha).join('') : h.carregando ? '' : `<small class="mp-nota">Nada entrou nem saiu desde ${desde}.</small>`}
       ${h.cortado ? '<small class="mp-nota">Teve mês com movimento demais: pode faltar algum registro.</small>' : ''}
@@ -1206,12 +1226,12 @@ async function _mudarOculto(nome, esconder) {
   _sal = _calcSaldos(_j.todos); _pintarLista();
 }
 function _excluirHtml(nome) {
-  if (_excluindo !== nome) return `<button class="cf-saldo-bt cf-conta-nova" data-cf-excluir="${_esc(nome)}" type="button">🗑️ Excluir cofrinho</button>`;
+  if (_excluindo !== nome) return `<button class="cf-saldo-bt" data-cf-excluir="${_esc(nome)}" type="button">🗑️ Excluir</button>`;
   const v = _sal?.atual['cofre:' + nome];
   return `<div class="cf-saldo-form cf-excluir" role="group" aria-label="Excluir cofrinho">
       <span><b>Excluir esse cofrinho do Falcon?</b></span>
       <small class="mp-nota">${v > 0.005 ? `O Falcon ainda conta ${brl(v)} nele. ` : ''}A meta, o saldo e os lembretes dele saem daqui. O dinheiro no banco e o histórico não mudam. Se entrar ou sair dinheiro dele de novo, ele volta a aparecer.</small>
-      <div class="cf-excluir-bts"><button class="btn-secondary" data-cf-excluir-x type="button">Cancelar</button><button class="btn-danger" data-cf-excluir-sim="${_esc(nome)}" type="button">Excluir</button></div>
+      <div class="cf-bts"><button class="btn-secondary" data-cf-excluir-x type="button">Cancelar</button><button class="btn-danger" data-cf-excluir-sim="${_esc(nome)}" type="button">Excluir</button></div>
     </div>`;
 }
 function _ocultosHtml() {
@@ -1237,13 +1257,14 @@ function _abaCofres() {
     ${_novoPlanoHtml()}
     <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar num cofre</button>${_ocultosHtml()}`;
   const card = nome => {
-    const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) }, k = 'cofre:' + nome;
+    const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) };
     return `<div class="mp-cofre cf-cofre">
         <div class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small>${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small></div>
-        ${_saldoLinha(k, 'Saldo')}
+        ${_camposCofre(nome, !c.conta)}
         ${c.conta ? '' : _planoHtml(nome)}
+        <div class="cf-bts cf-cofre-acoes"><button class="cf-saldo-bt" data-cf-hist="${_esc(nome)}" type="button" aria-expanded="${_hist?.nome === nome}">📋 Histórico ${_hist?.nome === nome ? '▴' : '▾'}</button>${_excluindo === nome ? '' : _excluirHtml(nome)}</div>
         ${_histHtml(nome)}
-        ${_excluirHtml(nome)}
+        ${_excluindo === nome ? _excluirHtml(nome) : ''}
       </div>`;
   };
   const todos = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -2016,7 +2037,7 @@ async function _clique(e) {
     await _salvarPlano(nome, null); _planoAberto = ''; _pintarLista(); await PC.acertarLembretes(nome, null, undefined, [nome, ...Object.keys(_planos())]); showToast('Meta tirada.', 'success'); } catch (er) { showToast(er.message, 'error'); } return; }
   if (e.target.closest('[data-cf-plano-x]')) { _planoAberto = ''; _pintarLista(); return; }
   const pl = e.target.closest('[data-cf-plano]');
-  if (pl) { _abrirPlano(pl.dataset.cfPlano); return; }
+  if (pl) { if (_planoAberto === pl.dataset.cfPlano) { _planoAberto = ''; _pintarLista(); } else _abrirPlano(pl.dataset.cfPlano); return; }
   const hm = e.target.closest('[data-cf-hist-mais]');
   if (hm) { _abrirHist(hm.dataset.cfHistMais, true); return; }
   const hs = e.target.closest('[data-cf-hist]');
