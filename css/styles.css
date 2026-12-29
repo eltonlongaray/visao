@@ -10369,6 +10369,8 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 /* (12/12, Élton) Ajustar / Informar saldo viraram botões */
 .cf-saldo-bt { background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.45); color: #f59e0b; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 10px; cursor: pointer; margin-left: 10px; white-space: nowrap; }
 .cf-saldo-bt:active { transform: scale(.97); }
+#cf-ov .cf-excluir-bts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+#cf-ov .cf-excluir-bts button { width: 100%; min-height: 46px; margin: 0; }
 .cf-conta-nova { margin: 10px 0 12px; width: 100%; padding: 9px 12px; }
 .cf-bancos { margin: 6px 0 8px; }
 

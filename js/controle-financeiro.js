@@ -1211,7 +1211,7 @@ function _excluirHtml(nome) {
   return `<div class="cf-saldo-form cf-excluir" role="group" aria-label="Excluir cofrinho">
       <span><b>Excluir esse cofrinho do Falcon?</b></span>
       <small class="mp-nota">${v > 0.005 ? `O Falcon ainda conta ${brl(v)} nele. ` : ''}A meta, o saldo e os lembretes dele saem daqui. O dinheiro no banco e o histórico não mudam. Se entrar ou sair dinheiro dele de novo, ele volta a aparecer.</small>
-      <div class="rx-linha"><button class="btn-primary" data-cf-excluir-sim="${_esc(nome)}" type="button">Excluir</button><button class="btn-secondary" data-cf-excluir-x type="button" aria-label="Fechar">✕</button></div>
+      <div class="cf-excluir-bts"><button class="btn-secondary" data-cf-excluir-x type="button">Cancelar</button><button class="btn-danger" data-cf-excluir-sim="${_esc(nome)}" type="button">Excluir</button></div>
     </div>`;
 }
 function _ocultosHtml() {
