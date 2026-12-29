@@ -43,7 +43,7 @@ const _num = v => { const s = String(v ?? '').replace(/[^\d,.-]/g, ''); if (!s) 
 // (11/12, Élton) Botão verde com 3 setinhas: pra cima com a folha fechada, pra baixo aberta
 // (12/12, Élton) Cards que abrem e fecham pra baixo (Ganhos e gastos aberto, Saldo nas contas fechado)
 const _DOBRA_PADRAO = { uberP: true, uber: false, graf: true, saldo: false, lim: false };
-function _dobraAberta(k) { try { const v = localStorage.getItem('falcon_cf_dobra_' + k); return v == null ? _DOBRA_PADRAO[k] : v === '1'; } catch (_) { return _DOBRA_PADRAO[k]; } }
+function _dobraAberta(k, padrao = _DOBRA_PADRAO[k]) { try { const v = localStorage.getItem('falcon_cf_dobra_' + k); return v == null ? padrao : v === '1'; } catch (_) { return padrao; } }
 const _dobraTopo = (k, titulo, valor = '') => `<button class="cf-dobra-top" data-cf-dobra="${k}" type="button" aria-expanded="${_dobraAberta(k)}"><span class="mp-res-tit">${titulo}</span>${valor}<i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(_dobraAberta(k))}</i></button>`;
 const _setas = cima => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"${cima ? '' : ' style="transform:rotate(180deg)"'}><path d="M6 9l6-5 6 5M6 15l6-5 6 5M6 21l6-5 6 5"/></svg>`;
 const SVG_VOLTAR = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 19l-7-7 7-7"/></svg>';
@@ -1110,39 +1110,42 @@ function _abrirPlano(nome) {
   datasDoFalcon(f); _contaDoPlano(f);
   f.addEventListener('input', () => _contaDoPlano(f)); f.addEventListener('change', () => _contaDoPlano(f));
 }
-// (29/12, Élton) Saldo e Meta como campos (título em cima, campo embaixo), igual ao Registrar Transação.
-// Tocar no Saldo já digita, e Cancelar/Salvar aparecem embaixo; tocar na Meta abre a meta no cartão.
-function _camposCofre(nome, comMeta) {
-  const k = 'cofre:' + nome, tem = k in _saldos, v = _sal?.atual[k] ?? (tem ? Number(_saldos[k].valor) : null), p = comMeta ? _planoReal(nome) : null;
-  const alvo = p && (p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total);
+// (29/12, Élton) Saldo como campo (título em cima, campo embaixo), igual ao Registrar Transação.
+// Tocar nele já digita, e Cancelar/Salvar aparecem embaixo.
+function _saldoCampo(nome) {
+  const k = 'cofre:' + nome, tem = k in _saldos, v = _sal?.atual[k] ?? (tem ? Number(_saldos[k].valor) : null);
   return `<form class="cf-campos${_saldoAberto === k ? ' aberto' : ''}" data-cf-saldo-salvar="${_esc(k)}" autocomplete="off">
-      <div class="cf-duo${comMeta ? '' : ' cf-um'}">
-        <label><span class="cf-lbl">Saldo</span><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${tem ? brl(v) : ''}" required></label>
-        ${comMeta ? `<div><span class="cf-lbl">Meta</span><button class="cf-campo${p ? '' : ' cf-campo-vazio'}${_planoAberto === nome ? ' aberto' : ''}" data-cf-plano="${_esc(nome)}" type="button" aria-label="Meta: ${p ? brl(alvo) : 'nenhuma'}" aria-expanded="${_planoAberto === nome}"><span>${p ? brl(alvo) : 'Sem meta'}</span><i>▾</i></button></div>` : ''}
-      </div>
+      <label class="cf-campo-saldo"><span class="cf-lbl">Saldo</span><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${tem ? brl(v) : ''}" required></label>
       <div class="cf-campos-pe"><small class="mp-nota">Ponha quanto tem agora. Daí pra frente o Falcon soma e desconta sozinho.</small>
         <div class="cf-bts"><button class="btn-secondary" data-cf-saldo-x type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
         ${tem ? `<button class="mt-link-mini" data-cf-saldo-tirar="${_esc(k)}" type="button">Parar de acompanhar esse saldo</button>` : ''}</div>
     </form>`;
 }
+// (29/12, Élton) Meta = bloco retrátil de borda cinza, sempre no cartão (igual às respostas e mensagens da Mentoria).
+// Com meta nasce aberto e lembra se a pessoa fechou; sem meta, tocar já abre os campos pra criar.
+function _metaBloco(nome) {
+  const p = _planoReal(nome), editando = _planoAberto === nome, k = 'meta:' + nome, aberto = editando || (!!p && _dobraAberta(k, true));
+  const alvo = p && (p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total);
+  return `<div class="cf-meta-bloco">
+      <button class="cf-dobra-top" ${p ? `data-cf-dobra="${_esc(k)}"` : `data-cf-plano="${_esc(nome)}"`} type="button" aria-expanded="${aberto}"><span class="cf-lbl">🎯 Meta</span>${p ? `<b>${brl(alvo)}</b>` : '<small>Sem meta</small>'}<i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(aberto)}</i></button>
+      <div class="cf-dobra-corpo"${aberto ? '' : ' hidden'}>${editando ? _planoFormHtml(nome) : p ? _planoHtml(nome) : ''}</div>
+    </div>${editando || _noMp(nome) ? '' : `<button class="cf-saldo-bt cf-conta-nova" data-cf-guardei="${_esc(nome)}" type="button">＋ Guardei nesse cofrinho</button>${_conectado ? '<small class="mp-nota">Se guardou no Mercado Pago, não precisa registrar: entra sozinho.</small>' : ''}`}`;
+}
 function _planoHtml(nome) {
-  if (_planoAberto === nome) return _planoFormHtml(nome);
   const p = _planoReal(nome);
-  const guardei = _noMp(nome) ? '' : `<button class="cf-saldo-bt cf-conta-nova" data-cf-guardei="${_esc(nome)}" type="button">＋ Guardei nesse cofrinho</button>${_conectado ? '<small class="mp-nota">Se guardou no Mercado Pago, não precisa registrar: entra sozinho.</small>' : ''}`;
-  if (!p) return guardei;
   const s = PC.situacao(p, PC.guardadoNoCofre(_j.todos, nome, p.ini), diaISO(new Date()));
   const tem = s.ja + s.guardado, alvo = s.ja + s.total, pct = alvo ? Math.max(0, Math.min(100, Math.round(tem / alvo * 100))) : 0;
   const quando = s.proxima ? `${DIAS[p.dia].toLowerCase()}, ${_dataBr(s.proxima.data)}` : '';
   const txt = !s.falta ? '✅ Meta completa!'
     : _j.cortado || _j.erros.length ? 'Não deu pra ler todos os depósitos agora. Puxa a tela pra baixo pra tentar de novo.'
-    : s.acabou ? `⏳ O prazo terminou e ainda faltam ${PC.reais(s.falta)}. Toque na Meta pra escolher outra data.`
+    : s.acabou ? `⏳ O prazo terminou e ainda faltam ${PC.reais(s.falta)}. Toque em Editar pra escolher outra data.`
     : s.atraso ? `⏳ Faltou ${PC.reais(s.atraso)} até aqui. ${s.proxima ? `Pra compensar, separa ${PC.reais(s.proxima.valor)} na ${quando}.` : ''}`
     : `✅ Em dia. Próximo: ${PC.reais(s.proxima.valor)}, ${quando}.`;
   return `<div class="cf-lim cf-plano${s.atraso ? ' cf-lim-perto' : ''}">
-      <span class="cf-lim-top"><span>🎯 ${PC.reais(p.valor)} por semana, até ${_dataBr(p.fim)}</span><b>${pct}%</b></span>
+      <span class="cf-lim-top"><span>${PC.reais(p.valor)} por semana, até ${_dataBr(p.fim)}</span><b>${pct}%</b></span>
       <span class="cf-lim-barra"><i style="width:${pct}%"></i></span>
       <small class="cf-lim-txt">${txt}</small>
-    </div>${guardei}`;
+    </div><button class="cf-saldo-bt cf-meta-editar" data-cf-plano="${_esc(nome)}" type="button">✏️ Editar</button>`;
 }
 // (26/12/2026, Élton) 📋 Histórico do cofrinho: o que entrou e o que saiu. Abre com 3 meses; o botão busca mais 3.
 let _hist = null;   // { nome, de: 'AAAA-MM', itens, carregando, erro, cortado }
@@ -1260,8 +1263,8 @@ function _abaCofres() {
     const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) };
     return `<div class="mp-cofre cf-cofre">
         <div class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small>${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small></div>
-        ${_camposCofre(nome, !c.conta)}
-        ${c.conta ? '' : _planoHtml(nome)}
+        ${_saldoCampo(nome)}
+        ${c.conta ? '' : _metaBloco(nome)}
         <div class="cf-bts cf-cofre-acoes"><button class="cf-saldo-bt" data-cf-hist="${_esc(nome)}" type="button" aria-expanded="${_hist?.nome === nome}">📋 Histórico ${_hist?.nome === nome ? '▴' : '▾'}</button>${_excluindo === nome ? '' : _excluirHtml(nome)}</div>
         ${_histHtml(nome)}
         ${_excluindo === nome ? _excluirHtml(nome) : ''}
