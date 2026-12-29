@@ -109,22 +109,16 @@ export async function salvarRegistro({ medidas, gorduraPct, fotos, data, maisNov
 }
 
 // Completa uma medição salva sem tudo (medidas que faltavam e fotos depois).
-export async function atualizarRegistro(id, { medidas, gorduraPct, fotos }) {
+// `data` = muda também o dia (✏️ Editar do Histórico, só admin).
+export async function atualizarRegistro(id, { medidas, gorduraPct, fotos, data, maisNova = true }) {
   const linha = { gordura_pct: gorduraPct ?? null, fotos: fotos && Object.keys(fotos).length ? fotos : null };
+  if (data) linha.data = data;
   for (const c of CAMPOS) linha[c] = _num(medidas?.[c]);
   const { data: row, error } = await supabase
     .from('corpo_registros').update(linha).eq('id', id).select(_SEL).single();
   if (error) throw new Error(error.message);
   if (!row) throw new Error('Não achei essa medição pra completar');
-  if (_num(medidas?.peso)) { try { await setProfile({ pesoKg: _num(medidas.peso) }); } catch {} }
-  return row;
-}
-
-// Troca só o dia da medição (29/12: a tela só oferece isso pro admin).
-export async function mudarDataRegistro(id, data) {
-  const { data: row, error } = await supabase
-    .from('corpo_registros').update({ data }).eq('id', id).select(_SEL).single();
-  if (error) throw new Error(error.message);
+  if (maisNova && _num(medidas?.peso)) { try { await setProfile({ pesoKg: _num(medidas.peso) }); } catch {} }
   return row;
 }
 
