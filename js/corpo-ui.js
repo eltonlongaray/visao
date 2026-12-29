@@ -10,6 +10,7 @@ import {
 } from './corpo.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { getProfile } from './banco-dados.js';
+import { openDatePicker, dataBr } from './seletor-data.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -59,10 +60,13 @@ let ehAdmin = false;   // admin ignora a trava de 30 dias (pra testar à vontade
 let registros = [];
 let urls = new Map();       // path -> signed url
 let novo = null;            // { medidas:{}, fotos:{lado:{blob,previa}|{path,previa}}, id? }
+let edit = null;            // ✏️ Editar do Histórico (só admin): { id, data, medidas }
 let carregado = false;
 
 const box = () => document.getElementById('cp-inline');
 const br = (n) => String(n).replace('.', ',');
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const porData = (l) => [...l].sort((a, b) => String(b.data).localeCompare(String(a.data)));   // mais nova primeiro
 
 // Do % de gordura + peso saem os kg de gordura e de massa magra (e o % magra).
 function composicao(peso, bf) {
@@ -161,7 +165,8 @@ function desenhar() {
   if (completar) {
     if (!novo || novo.id !== registros[0].id) novo = abrirParaCompletar(registros[0]);
   } else if (pode) {
-    if (!novo) novo = { medidas: {}, fotos: {} };
+    // com id = sobra de uma medição que saiu do mês (admin mudou a data dela)
+    if (!novo || novo.id) novo = { medidas: {}, fotos: {} };
     // Puxa o peso do perfil como sugestão (a pessoa não atualiza em 2 lugares —
     // salvar a medição também grava o peso no perfil).
     if (novo.medidas.peso == null && dados.pesoKg) novo.medidas.peso = dados.pesoKg;
@@ -474,8 +479,11 @@ function formHtml(trava = null) {
     const dt = new Date(novo.data + 'T00:00:00').toLocaleDateString([], { day: '2-digit', month: 'short' });
     return `<div class="cp-completar">📝 Medição de <b>${dt}</b> salva${faltam ? `, faltam <b>${faltam} ${faltam === 1 ? 'foto' : 'fotos'}</b>` : ''}. Completa aqui quando puder.</div>`;
   })() : '';
+  // Só o admin escolhe o dia da medição nova (Élton, 29/12). As salvas mudam no Histórico.
+  const dataNova = ehAdmin && !trava && !novo?.id
+    ? `<div class="cp-data-nova"><span>Data da medição</span><button type="button" class="cp-data-bt" data-data-nova>📅 ${dataBr(novo.data || hojeISO())}</button></div>` : '';
   return `
-    ${completar}
+    ${completar}${dataNova}
     <div class="cp-form-corpo">
       <div class="cp-medidas">
         ${medidasVis.map(m => m.par ? `
@@ -563,6 +571,25 @@ function bloqueadoHtml() {
     ${ehAdmin ? '<button type="button" class="cp-admin-nova" data-admin-nova>Nova medição (teste, só admin)</button>' : ''}`;
 }
 
+// Leva a tela até o card aberto pra editar
+function irPraEdicao() { document.querySelector('#cp-inline .cp-ed')?.closest('.cp-reg')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+
+function edicaoHtml() {
+  const campo = (k, lbl, un, ph = '0') => `<span class="cp-campo-in">${lbl ? `<small>${lbl}</small>` : ''}
+    <input type="number" inputmode="decimal" step="0.1" min="0" data-edm="${k}" value="${edit.medidas[k] ?? ''}" placeholder="${ph}" /><em>${un}</em></span>`;
+  return `<div class="cp-ed">
+    <div class="cp-data-nova"><span>Data da medição</span><button type="button" class="cp-data-bt" data-ed-data>📅 ${dataBr(edit.data)}</button></div>
+    <div class="cp-ed-grade">${medidasDoSexo().map(m => m.par
+      ? `<div class="cp-campo cp-ed-par"><span class="cp-campo-lbl">${nomeMedida(m)}</span><span class="cp-campo-par">${campo(LADO_ESQ(m.k), 'E', m.un, edit.medidas[m.k] ?? '0')}${campo(LADO_DIR(m.k), 'D', m.un, edit.medidas[m.k] ?? '0')}</span></div>`
+      : `<label class="cp-campo"><span class="cp-campo-lbl">${nomeMedida(m)}</span>${campo(m.k, '', m.un)}</label>`).join('')}</div>
+    <div class="cp-ed-bts">
+      <button type="button" class="btn-secondary" data-ed-cancelar>Cancelar</button>
+      <button type="button" class="btn-primary" data-ed-salvar>Salvar</button>
+    </div>
+    <button type="button" class="cp-ed-excluir" data-apagar="${edit.id}">🗑️ Excluir medição</button>
+  </div>`;
+}
+
 function historicoHtml() {
   if (!registros.length) return '';
   const linhas = registros.map(r => {
@@ -572,8 +599,10 @@ function historicoHtml() {
       <div class="cp-reg" data-reg="${r.id}">
         <div class="cp-reg-cab">
           <span class="cp-reg-data">${dt}</span>
-          <button class="cp-reg-x" data-apagar="${r.id}" aria-label="Apagar">🗑</button>
+          ${ehAdmin ? (edit?.id === r.id ? '' : `<button type="button" class="cp-data-bt" data-editar="${r.id}">✏️ Editar</button>`)
+            : `<button class="cp-reg-x" data-apagar="${r.id}" aria-label="Apagar">🗑</button>`}
         </div>
+        ${ehAdmin && edit?.id === r.id ? edicaoHtml() : `
         ${r.gordura_pct != null ? `<div class="cp-reg-comp">🔬 ${textoComposicao(r.peso, r.gordura_pct)}</div>` : ''}
         <div class="cp-reg-medidas">
           ${medidasDoSexo().filter(m => r[m.k] != null).map(m => {
@@ -582,7 +611,7 @@ function historicoHtml() {
             if (e != null && d != null) return `<span>${lbl}: <b>E ${br(e)} · D ${br(d)}${m.un}</b></span>`;
             return `<span>${lbl}: <b>${br(r[m.k])}${m.un}</b></span>`;
           }).join('')}
-        </div>
+        </div>`}
         ${fotos.length ? `<div class="cp-reg-fotos">${fotos.map(p => urls.get(p)
           ? `<img src="${esc(urls.get(p))}" alt="foto" loading="lazy" />` : '').join('')}</div>` : ''}
       </div>`;
@@ -615,6 +644,25 @@ export function ligarComposicao() {
     const ap = e.target.closest('[data-apagar]');
     if (ap) { await apagarUI(ap.dataset.apagar); return; }
 
+    const ed = e.target.closest('[data-editar]');
+    if (ed) {
+      const r = registros.find(x => x.id === ed.dataset.editar);
+      if (r) { const a = abrirParaCompletar(r); edit = { id: r.id, data: r.data, medidas: a.medidas }; desenhar(); irPraEdicao(); }
+      return;
+    }
+    if (e.target.closest('[data-ed-cancelar]')) { edit = null; desenhar(); return; }
+    if (e.target.closest('[data-ed-salvar]')) { await salvarEdicao(); return; }
+    if (e.target.closest('[data-ed-data]')) {
+      const alvo = edit, v = await escolherData(edit?.data);
+      if (v && alvo && alvo === edit) { edit.data = v; desenhar(); }
+      return;
+    }
+    if (e.target.closest('[data-data-nova]')) {
+      const alvo = novo, v = await escolherData(novo?.data || hojeISO());
+      if (v && alvo && alvo === novo) { novo.data = v; desenhar(); }
+      return;
+    }
+
     const slot = e.target.closest('[data-foto]');
     if (slot) {
       ladoAtivo = slot.dataset.foto;
@@ -631,6 +679,8 @@ export function ligarComposicao() {
   });
 
   document.addEventListener('input', (e) => {
+    const ie = e.target.closest('#cp-inline [data-edm]');
+    if (ie && edit) { const n = parseFloat(ie.value); edit.medidas[ie.dataset.edm] = Number.isFinite(n) ? n : null; return; }
     const inp = e.target.closest('#cp-inline [data-medida]');
     if (!inp || !novo) return;
     const v = inp.value.trim();
@@ -650,22 +700,64 @@ export function ligarComposicao() {
   });
 }
 
+// Data da medição (só admin). Medição não acontece no futuro.
+async function escolherData(atual) {
+  if (!ehAdmin) return null;
+  const v = await openDatePicker(atual, { title: 'Data da medição' });
+  if (v && v > hojeISO()) { showToast('Escolhe hoje ou um dia que já passou.', 'info'); return null; }
+  return v;
+}
+// ✏️ Editar do Histórico (só admin): medidas e data. As fotos ficam como estão.
+async function salvarEdicao() {
+  const r = registros.find(x => x.id === edit?.id); if (!r) return;
+  const btn = document.querySelector('#cp-inline [data-ed-salvar]');
+  const med = juntarLados(edit.medidas, r);
+  if (!MEDIDAS.some(m => med[m.k] != null)) { showToast('Preencha pelo menos uma medida.', 'info'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
+  try {
+    const pct = faltaBase() ? r.gordura_pct
+      : gorduraNavy({ sexo: dados.sexo, alturaCm: dados.alturaCm, pescoco: med.pescoco, cintura: med.cintura, quadril: med.quadril });
+    const data = edit.data;
+    const row = await atualizarRegistro(r.id, { medidas: med, gorduraPct: pct, fotos: r.fotos, data, maisNova: !registros.some(x => x.id !== r.id && x.data > data) });
+    registros = porData(registros.map(x => (x.id === r.id ? row : x)));
+    if (novo?.id === r.id) novo = null;   // reabre com os valores novos
+    edit = null;
+    desenhar();
+    showToast('✅ Medição corrigida!', 'success');
+  } catch (e) {
+    showToast('Não deu pra salvar: ' + e.message, 'error');
+    if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; }
+  }
+}
+
 async function apagarUI(id) {
   const ok = await confirmModal({ title: 'Apagar esta medição?', message: 'A medição e as fotos dela serão removidas.', confirmText: 'Apagar', cancelText: 'Manter', danger: true });
   if (!ok) return;
-  registros = registros.filter(r => r.id !== id); desenhar();
-  try { await apagarRegistro(id); } catch (e) { showToast(e.message, 'error'); }
+  const antes = registros;
+  registros = registros.filter(r => r.id !== id);
+  if (edit?.id === id) edit = null;
+  if (novo?.id === id) novo = null;
+  desenhar();
+  try { await apagarRegistro(id); } catch (e) { registros = antes; desenhar(); showToast('Não deu pra excluir: ' + e.message, 'error'); }
+}
+
+// A coluna sem lado guarda o maior dos dois. `antes` = como estava salvo: se a
+// pessoa apagou os dois lados que existiam, o valor sem lado sai também.
+function juntarLados(medidas, antes = null) {
+  const med = { ...medidas };
+  for (const m of MEDIDAS.filter(x => x.par)) {
+    const e = med[LADO_ESQ(m.k)], d = med[LADO_DIR(m.k)];
+    if (e != null || d != null) med[m.k] = Math.max(e ?? -Infinity, d ?? -Infinity);
+    else if (antes && (antes[LADO_ESQ(m.k)] != null || antes[LADO_DIR(m.k)] != null)) med[m.k] = null;
+  }
+  return med;
 }
 
 async function salvar() {
   const btn = document.querySelector('#cp-inline [data-salvar]');
   // Salva o que tiver (Élton, 19/10): as fotos e o resto das medidas dá pra
   // completar depois, enquanto a medição do mês está aberta.
-  const med = { ...novo.medidas };
-  for (const m of MEDIDAS.filter(x => x.par)) {
-    const e = med[LADO_ESQ(m.k)], d = med[LADO_DIR(m.k)];
-    if (e != null || d != null) med[m.k] = Math.max(e ?? -Infinity, d ?? -Infinity);
-  }
+  const med = juntarLados(novo.medidas);
   const temAlgo = MEDIDAS.some(m => med[m.k] != null) || LADOS.some(l => novo.fotos[l.k]);
   if (!temAlgo) { showToast('Preencha pelo menos uma medida ou tire uma foto.', 'info'); return; }
   if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
@@ -682,8 +774,9 @@ async function salvar() {
       row = await atualizarRegistro(novo.id, { medidas: med, gorduraPct: pct, fotos });
       registros = registros.map(r => (r.id === row.id ? row : r));
     } else {
-      row = await salvarRegistro({ medidas: med, gorduraPct: pct, fotos });
-      registros.unshift(row);
+      const data = ehAdmin ? novo.data : undefined;
+      row = await salvarRegistro({ medidas: med, gorduraPct: pct, fotos, data, maisNova: !data || !registros.some(r => r.data > data) });
+      registros = porData([row, ...registros]);
     }
     await assinar();
     novo = null; adminNova = false;

@@ -95,7 +95,8 @@ export async function carregarRegistros() {
 // Salva uma medição. `medidas` = { peso, pescoco, ... }, `fotos` = objeto com as 6
 // fotos { frente_cima, lado_cima, costas_cima, frente_baixo, lado_baixo, costas_baixo }
 // (paths já subidos), guardado na coluna jsonb `fotos`. gorduraPct calculado no cliente.
-export async function salvarRegistro({ medidas, gorduraPct, fotos, data }) {
+// `maisNova: false` = medição com data antiga: não mexe no peso atual do perfil.
+export async function salvarRegistro({ medidas, gorduraPct, fotos, data, maisNova = true }) {
   const limpo = fotos && Object.keys(fotos).length ? fotos : null;
   const linha = { user_id: _uid(), data: data || undefined, gordura_pct: gorduraPct ?? null, fotos: limpo };
   for (const c of CAMPOS) linha[c] = _num(medidas?.[c]);
@@ -103,19 +104,21 @@ export async function salvarRegistro({ medidas, gorduraPct, fotos, data }) {
     .from('corpo_registros').insert(linha).select(_SEL).single();
   if (error) throw new Error(error.message);
   // peso mais recente vira o peso do perfil (pra meta de água acompanhar)
-  if (_num(medidas?.peso)) { try { await setProfile({ pesoKg: _num(medidas.peso) }); } catch {} }
+  if (maisNova && _num(medidas?.peso)) { try { await setProfile({ pesoKg: _num(medidas.peso) }); } catch {} }
   return row;
 }
 
 // Completa uma medição salva sem tudo (medidas que faltavam e fotos depois).
-export async function atualizarRegistro(id, { medidas, gorduraPct, fotos }) {
+// `data` = muda também o dia (✏️ Editar do Histórico, só admin).
+export async function atualizarRegistro(id, { medidas, gorduraPct, fotos, data, maisNova = true }) {
   const linha = { gordura_pct: gorduraPct ?? null, fotos: fotos && Object.keys(fotos).length ? fotos : null };
+  if (data) linha.data = data;
   for (const c of CAMPOS) linha[c] = _num(medidas?.[c]);
   const { data: row, error } = await supabase
     .from('corpo_registros').update(linha).eq('id', id).select(_SEL).single();
   if (error) throw new Error(error.message);
   if (!row) throw new Error('Não achei essa medição pra completar');
-  if (_num(medidas?.peso)) { try { await setProfile({ pesoKg: _num(medidas.peso) }); } catch {} }
+  if (maisNova && _num(medidas?.peso)) { try { await setProfile({ pesoKg: _num(medidas.peso) }); } catch {} }
   return row;
 }
 

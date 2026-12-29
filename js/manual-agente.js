@@ -188,6 +188,7 @@ Mostra os resultados. É uma tela de consulta: os números vêm do Ritual, dos d
 ## Registrar medidas
 - É uma medição por mês. Antes disso o botão fica travado com a próxima data.
 - Precisa de sexo e altura, que ficam em Ajustes › Meu perfil.
+- A data da medição é a do dia em que foi salva. Só a conta de administrador do app vê [[✏️ Editar]] em cada medição do histórico, pra corrigir medidas e data ou usar [[🗑️ Excluir medição]], e escolhe o dia de uma medição nova. As outras contas excluem pela lixeira.
 - Quem mede e tira as fotos é a pessoa. O agente só digita os números que ela passar.
 - O registro do treino do dia acontece no Ritual, ao marcar a atividade de treino como feita.
 
