@@ -199,6 +199,13 @@ export async function renderAjustes(app) {
 
         <!-- Ações rápidas (fixas — cada uma tem só uma opção) -->
         <section class="ajustes-section">
+          <button class="ajustes-row clickable" id="manualBtn" data-route="/manual">
+            <div class="ajustes-row-main">
+              <div class="ajustes-row-title">📖 Manual de agente pessoal</div>
+              <div class="ajustes-row-sub">O que o Falcon faz e como mexer, pra tua IA ler</div>
+            </div>
+            <span class="ajustes-row-arrow">›</span>
+          </button>
           ${row('restartTourBtn', t('ajustes.tutorial.title'), t('ajustes.tutorial.sub'))}
           <div class="ajustes-row" id="rowBio">
             <div class="ajustes-row-main">

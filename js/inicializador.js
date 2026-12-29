@@ -30,7 +30,8 @@ import { renderFinanceiro } from './screens/tela-financeiro.js';
 import { renderTermos } from './screens/tela-termos.js';
 import { renderPrivacidade } from './screens/tela-privacidade.js';
 import { renderLegalConsent } from './screens/tela-aceite-legal.js';
-import { renderAjustes } from './screens/tela-ajustes.js';
+import { renderAjustes } from './screens/tela-ajustes.js?v=20261229a';
+import { renderManual } from './screens/tela-manual.js?v=20261229a';
 import * as biometric from './biometria.js';
 import { showLock, hideLock, initAutoLock, isLocked } from './bloqueio.js';
 import { showToast } from './aviso-tela.js';
@@ -38,7 +39,7 @@ import { playAlert } from './sons.js';
 import { hasTerms } from './lgpd-consentimentos.js';
 import { guardarConviteDoLink } from './desafios-sala.js';
 import { ligarPuxarAtualizar } from './puxar-atualizar.js';
-import { initPet, showPet, hidePet } from './assistente-ia.js?v=20261228a';
+import { initPet, showPet, hidePet } from './assistente-ia.js?v=20261229a';
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -61,6 +62,7 @@ registerRoute('/termos', renderTermos);
 registerRoute('/privacidade', renderPrivacidade);
 registerRoute('/aceite', renderLegalConsent);
 registerRoute('/ajustes', renderAjustes);
+registerRoute('/manual', renderManual);   // 📖 manual de agente pessoal (abre sem login: é só texto do app)
 
 
 // ── AVISO DE MIGRAÇÃO DE ENDEREÇO ──────────────────────────────
@@ -193,7 +195,7 @@ setTimeout(() => {
 }, 3000);
 
 // Rotas livres (acessíveis sem login E sem aceite)
-const PUBLIC_ROUTES = ['#/login', '#/signup', '#/termos', '#/privacidade'];
+const PUBLIC_ROUTES = ['#/login', '#/signup', '#/termos', '#/privacidade', '#/manual'];
 
 let lastUid = null;
 onAuthStateChanged(auth, async (user) => {
@@ -240,7 +242,7 @@ onAuthStateChanged(auth, async (user) => {
   globalThis._visaoAuth = { auth };
 
   // ── Aceite OK: vai pra modalidade (ou pro deep-link de notificação, se houver) ──
-  const deepLink = location.hash.startsWith('#/ritual') ? location.hash.slice(1) : null;
+  const deepLink = (location.hash.startsWith('#/ritual') || location.hash === '#/manual') ? location.hash.slice(1) : null;
   navigate(deepLink || '/modalidade');
   showPet();
   subscribeToPush(); // registra push subscription no Worker (se configurado)

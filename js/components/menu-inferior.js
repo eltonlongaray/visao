@@ -97,7 +97,12 @@ function atualizarRotulos() {
 function mostrarConformeRota() {
   if (!cinturao) return;
   const rota = '#' + (location.hash || '#/login').slice(1).split('?')[0];
-  cinturao.style.display = TABS.some(t => t.route === rota) ? '' : 'none';
+  const idx = TABS.findIndex(t => t.route === rota);
+  const estavaSumido = cinturao.style.display === 'none';
+  cinturao.style.display = idx >= 0 ? '' : 'none';
+  // Escondido, o navegador zera a rolagem da fita. Sem recolocar, ela parava na
+  // primeira aba e levava pra Home quem voltava do Manual, dos Termos ou da Privacidade.
+  if (estavaSumido && idx >= 0) controle?.por(idx);
 }
 if (typeof window !== 'undefined') window.addEventListener('hashchange', mostrarConformeRota);
 
@@ -276,6 +281,7 @@ function wireBelt(track) {
   // Leva a aba `idxTab` ao centro rolando. Escolhe a volta mais próxima da
   // posição atual pra fita girar o mínimo possível.
   const irPara = (idxTab) => {
+    if (!track.clientWidth) return;   // escondido: o por() coloca quando ele reaparecer
     const voltaMaisPerto = Math.round((track.scrollLeft / ITEM_W - idxTab) / CICLO) * CICLO + idxTab;
     calar();                       // foi o app que mandou rolar, não o usuário
     rolarAte(posDe(voltaMaisPerto));
@@ -310,5 +316,13 @@ function wireBelt(track) {
     }, 220);
   }, { passive: true });
 
-  return { irPara };
+  // Põe a aba no centro na hora, sem animar, sem som e sem navegar
+  const por = (idxTab) => {
+    atual = CENTRO * CICLO + idxTab;
+    calar();
+    track.scrollLeft = posDe(atual);
+    pintarLente();
+  };
+
+  return { irPara, por };
 }
