@@ -229,9 +229,27 @@ Caminho: Home › Organização Financeira › [[Controle financeiro]]. No alto,
 7. Toque em [[Salvar]].
 - Categorias de gasto: {{gastos}}.
 - [[🔁 Repetir todo mês]] lança sozinho no mesmo dia dos próximos meses.
-- Com o Mercado Pago conectado, o que passa por ele entra sozinho. Registre só o que não aparece, pra não contar duas vezes.
+- Com o Mercado Pago conectado, não registre o que passa por ele: entra sozinho e contaria duas vezes.
 - Guardar em cofrinho, pôr no negócio e investir é transferência, não é gasto.
 - Pra corrigir, toque na transação e depois em [[✏️ Editar]].
+## Conectar o Mercado Pago
+Serve pra o extrato se montar sozinho: Pix recebido, compras, Pix enviado e cofrinhos de lá aparecem no Controle financeiro. O Falcon não tira nem transfere dinheiro, e a conexão não tem custo.
+1. No Controle financeiro, abra a aba [[Transações]] e desça até o fim.
+2. Em [[Conecte o Mercado Pago]], toque em [[⚡ Conectar]].
+3. Abre a página do Mercado Pago. A pessoa entra na conta dela e autoriza. O agente não digita senha nem código.
+4. O Falcon abre de novo com o aviso [[Mercado Pago conectado!]].
+- É a mesma conexão da Rifa: conectou num lugar, vale nos dois. Na Rifa, o Falcon também gera a cobrança Pix que o participante paga.
+- Pix enviado pra outro banco pode demorar algumas horas pra aparecer.
+- Pra desligar, use [[Desconectar]] no mesmo lugar, só com o "sim" da pessoa. O extrato para de atualizar e as rifas param de confirmar sozinhas. O que foi registrado à mão continua.
+## Dizer o que é cada movimento do Mercado Pago
+O valor entra sozinho, mas às vezes o Falcon não sabe do que se trata. Esses ficam com ❔ na aba [[Transações]].
+1. Toque no movimento pra ele abrir.
+2. Se saiu dinheiro, responda [[O que foi?]] com a categoria. Se for do negócio, diga qual.
+3. Se veio de outra conta da pessoa, responda [[O que é?]]: uma renda, só transferência ou devolução de aporte.
+4. Se alguém pagou, escolha a renda em [[De qual renda?]]. A setinha ao lado do valor manda pro negócio certo, e na Loja já abre a venda preenchida.
+5. Se quiser, mude o nome e a descrição e toque em [[Salvar]].
+- Gasto fixo com nome próprio fica memorizado: o próximo igual já vem marcado. Pra desfazer, toque em [[Esquecer]].
+- Se não souber o que é, pergunte pra pessoa. Não chute.
 ## Outras funções
 - [[＋ Novo limite]]: valor máximo no mês pra um grupo ou um gasto.
 - [[＋ Informar saldo]]: quanto tem em cada conta agora.
@@ -299,11 +317,46 @@ Pra quem vende mentoria. Caminho: Home › Ferramentas › Negócios › Mentori
 - [[📄 Gerar relatório]]: mostra o que foi entregue e o que falta.
 
 # 📣 Campanhas | js/anuncios.js js/campanha-fases.js js/campanha-mentor.js js/campanha-textos.js
-Resultado dos anúncios da Meta (Facebook, Instagram) e do Google. Caminho: Home › Ferramentas › Negócios › [[Todas as campanhas]].
-- Mostra investido, cliques e contatos de cada campanha, no período escolhido.
-- [[De quem é essa campanha]] liga a campanha ao negócio ou ao cliente certo.
-- [[＋ Registrar recarga]] anota o dinheiro colocado no Google e mostra o saldo.
-- O Falcon só lê os números. Criar, pausar ou pagar anúncio é na Meta e no Google.
+Mostra num lugar só o resultado dos anúncios da Meta (Facebook, Instagram e WhatsApp) e do Google: quanto foi investido e quantos contatos chegaram.
+O Falcon só lê. Criar, mudar, pausar ou pagar anúncio é na Meta e no Google, e quem paga é o cartão que está lá.
+## Onde fica
+- Todas juntas: Home › Ferramentas › Negócios › [[Todas as campanhas]].
+- De um negócio só: abra o negócio e toque em [[Campanhas]].
+- De um cliente só: abra o cliente dentro do negócio e toque em [[Campanhas]].
+- [[Minhas campanhas]] são dos negócios da pessoa. [[Mentorados]] são as que ela cuida pra outra pessoa.
+## Conectar a Meta ou o Google
+1. Em [[Todas as campanhas]], toque em [[Contas conectadas]].
+2. Na Meta ou no Google, toque no botão de conectar.
+3. A pessoa entra na conta dela e autoriza. A caixinha da permissão dos anúncios tem que ficar marcada. O agente não digita senha.
+4. O Falcon volta com o aviso [[Conta de anúncios conectada!]].
+- Se aparecer "O Google não verificou este app", é a pessoa que decide seguir: "Avançado" e depois "Acessar Estilo Falcon".
+- Na Meta, cada portfólio empresarial é uma conexão. Pra somar outro, toque em [[＋ Conectar outro portfólio]].
+- Se a conexão cair, aparece um aviso no alto. Toque nele e conecte de novo.
+- [[Desconectar]] só com o "sim" da pessoa. O Falcon para de ver os números, mas os anúncios continuam rodando e gastando.
+## Ler uma campanha
+1. Escolha o período no alto: [[Hoje]], [[7 dias]], [[Este mês]] ou [[Mês passado]].
+2. Toque na campanha.
+- [[Investido]]: quanto o anúncio gastou.
+- [[Pessoas que viram]] ou [[Vezes que apareceu]]: quem viu, ou quantas vezes foi mostrado.
+- [[Cliques]]: quem tocou no anúncio.
+- [[Contatos]]: quem chamou, se cadastrou ou fez a ação que o anúncio pede. É o número que mais importa.
+- A frase com 💡 diz quanto custou cada contato.
+- [[Onde apareceu]]: gasto em cada rede. Só na Meta.
+- [[O que está escrito no anúncio]] e [[Buscas bloqueadas]]: só no Google.
+- O Google manda os números 1 vez por dia. O gasto de hoje pode ainda não estar lá.
+## Dizer de quem é
+1. Abra a campanha e toque em [[De quem é essa campanha]].
+2. Escolha um mentorado ou um negócio da pessoa.
+3. Se a conta inteira for dele, marque a opção que vale pra todas as campanhas da conta.
+4. Toque em [[Salvar]].
+- Ligou a um mentorado? Ele pode passar a ver essa campanha no Falcon dele. Confirme com a pessoa antes.
+## Do anúncio até quem pagou
+Aparece na campanha do Google ligada a um cliente que usa a Agenda Online.
+- Mostra quantos entraram na página, abriram a agenda, marcaram e pagaram.
+- [[O que mudou e no que deu]]: escreva o que mudou no anúncio ou na página e toque em [[➕ Anotar mudança]]. O Falcon compara o antes e o depois.
+- [[Saldo no Google]]: até que dia o dinheiro dura. Ele depende das recargas anotadas em [[＋ Registrar recarga]]. Isso só anota, não paga.
+- [[📄 Gerar relatório (PDF)]]: resumo pra mandar pro cliente. Só envie com o "sim" da pessoa.
+- [[De onde vieram suas clientes]]: compara Google, Instagram, WhatsApp e link direto.
 
 # 🎟️ Rifa | js/rifas-ui.js js/rifas.js js/rifa-publica.js js/rifa-publica-dados.js js/rifa-lite.js
 Rifa com link público: cada um escolhe o número e paga por Pix. Caminho: Home › Ferramentas › [[Rifa Solidária]].
