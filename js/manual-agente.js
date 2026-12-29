@@ -278,10 +278,12 @@ A reserva cobre imprevisto: ficar sem renda, doença, conserto urgente. O valor 
 - Usou a reserva? Repor ela vem antes de voltar a investir.
 ## Como organizar os cofrinhos
 O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do Mercado Pago.
-- Conta fixa: ponha o dia do vencimento no nome, como "Internet - Dia 10". Separar o dinheiro já conta como gasto fixo, e pagar com ele não conta de novo. Esse se cria no Mercado Pago ou em [[＋ Guardar ou resgatar]], não no cofrinho com meta.
-- Reserva: use a palavra "Reserva" no nome, como "Reserva de Segurança". Entra na meta de guardar 20% no mês.
+- Conta fixa: ponha "Dia" e o vencimento no nome, como "Internet - Dia 10". Sem o "Dia", o Falcon não sabe que é conta. Vale pra parcela de cartão também. Separar o dinheiro já conta como gasto fixo, e pagar com ele não conta de novo. Esse se cria no Mercado Pago ou em [[＋ Guardar ou resgatar]], não no cofrinho com meta.
+- Reserva: use a palavra "Reserva" só no que é pra ficar guardado, como "Reserva de Segurança". Entra na meta de guardar 20% no mês. "Reserva de Roupas" também entraria, e isso é gasto: chame só de "Roupas".
 - Investimento: use CDB, Tesouro, LCI, LCA ou Investimento no nome. Também entra na meta de 20%.
 - Objetivo ou gasto futuro: qualquer outro nome, como "Viagem" ou "Roupas". Não entra na meta de 20%.
+- Dica: ponha no nome quanto separar por semana, como "Internet - Dia 10 $25". Na hora de guardar, a pessoa já sabe o valor.
+- Conta de uma vez por ano, como IPVA e seguro: divida o valor pelas semanas que faltam e use um cofrinho com meta.
 - Quem recebe por semana divide cada conta fixa em 4 e separa uma parte por semana. Quem recebe por quinzena separa metade em cada uma.
 - Um cofrinho pra cada destino. Tudo misturado faz a reserva sumir sem a pessoa perceber.
 ## Criar a reserva no Falcon
@@ -292,6 +294,12 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 5. Escolha até quando, no máximo 5 anos, e o dia da semana. O Falcon mostra quanto guardar por semana.
 6. Se não couber no que sobra, aumente o prazo. Se for longe demais, comece com uma meta menor, como 1 mês de gastos.
 7. Deixe marcado [[Me lembrar no Ritual toda semana]] e toque em [[Salvar]].
+## Conferir os cofrinhos da pessoa
+1. Veja quais contas vencem nos próximos dias e compare o guardado com o valor da conta.
+2. Avise o que não vai dar, começando pelo vencimento mais perto.
+3. Olhe se algum nome está no tipo errado e sugira a troca.
+4. Compare a reserva de segurança com o valor sugerido no [[Raio-X]].
+- Só aponte. Mudar nome, guardar ou tirar dinheiro é com a pessoa.
 ## Guardar, tirar e acompanhar
 - A meta não move dinheiro. A pessoa guarda no banco e registra em [[＋ Guardei nesse cofrinho]].
 - Se o cofrinho é do Mercado Pago conectado, não registre: entra sozinho.
