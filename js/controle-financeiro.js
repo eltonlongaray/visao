@@ -78,7 +78,7 @@ let _saldoAberto = '';                       // conta com o "informar saldo" abe
 const _todas = () => ({ ..._marcas, ..._virt });
 
 // === BLOCO 2: CARREGAR ===
-export async function abrirControle({ aba } = {}) {
+export async function abrirControle({ aba, excluir } = {}) {
   if (document.getElementById('cf-ov')) return;
   _ov = document.createElement('div');
   _ov.className = 'modal-overlay'; _ov.id = 'cf-ov';
@@ -109,12 +109,13 @@ export async function abrirControle({ aba } = {}) {
   sc.addEventListener('change', _mudou);
   sc.addEventListener('input', _digitou);
   sc.addEventListener('submit', _salvar);
-  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = ''; _hist = null; _planoAberto = '';
+  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = ''; _hist = null; _planoAberto = ''; _excluindo = '';
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
   await _carregarBase();
   await _gerarRepetidas();
   await _carregarPeriodo();
+  if (excluir && _ov) return _pedirExcluir(excluir);
 }
 
 // === (12/12, Élton) 🔁 Repetir todo mês ===
@@ -1172,14 +1173,69 @@ async function _salvarPlano(nome, plano) {
   _rx = await MP.mexerDados(d => { const ps = { ...(d.planos_cofre || {}) }; if (velho) delete ps[velho]; if (plano) ps[nome] = plano; d.planos_cofre = ps; });
 }
 
+// === (29/12, Élton) 🗑️ Excluir cofrinho ===
+// O nome vem do histórico, então excluir = esconder: fin_raiox.dados.cofres_ocultos = { [nome]: { em, saldo?, plano? } }
+// (saldo e plano guardados pra poder trazer de volta). Movimento novo, meta ou saldo novo fazem ele aparecer de novo.
+let _excluindo = '';
+const _ocultos = () => _rx?.cofres_ocultos || {};
+const _ocultoDe = nome => Object.keys(_ocultos()).find(n => PC.normal(n) === PC.normal(nome)) || '';
+function _estaOculto(nome) {
+  const o = _ocultos()[_ocultoDe(nome)]; if (!o) return false;
+  if (_planoDe(nome) || Object.keys(_saldos).some(c => PC.normal(c) === PC.normal('cofre:' + nome))) return false;
+  const alvo = 'cofre:' + PC.normal(nome), em = Date.parse(o.em);
+  return !(_j?.todos || []).some(i => Date.parse(i.manual?.created_at || i.data) > em && _efeitos(i).some(([c]) => PC.normal(c) === alvo));
+}
+async function _mudarOculto(nome, esconder) {
+  const igual = n => PC.normal(n) === PC.normal(nome), k = c => c.startsWith('cofre:') && igual(c.slice(6));
+  _rx = await MP.mexerDados(d => {
+    const ps = { ...(d.planos_cofre || {}) }, ss = { ...(d.saldos || {}) }, os = { ...(d.cofres_ocultos || {}) };
+    const kp = Object.keys(ps).find(igual), ks = Object.keys(ss).find(k), ko = Object.keys(os).find(igual);
+    if (esconder) {
+      if (ko) delete os[ko];
+      os[nome] = { em: new Date().toISOString(), ...(ks ? { saldo: ss[ks] } : {}), ...(kp ? { plano: ps[kp] } : {}) };
+      if (kp) delete ps[kp]; if (ks) delete ss[ks];
+    } else if (ko) {
+      if (os[ko].plano && !kp) ps[nome] = os[ko].plano;
+      if (os[ko].saldo && !ks) ss['cofre:' + nome] = os[ko].saldo;
+      delete os[ko];
+    }
+    d.planos_cofre = ps; d.saldos = ss; d.cofres_ocultos = os;
+  });
+  _saldos = _rx.saldos || {}; _excluindo = ''; _planoAberto = ''; _saldoAberto = '';
+  if (_hist?.nome === nome) _hist = null;
+  _sal = _calcSaldos(_j.todos); _pintarLista();
+}
+function _excluirHtml(nome) {
+  if (_excluindo !== nome) return `<button class="cf-saldo-bt cf-conta-nova" data-cf-excluir="${_esc(nome)}" type="button">🗑️ Excluir cofrinho</button>`;
+  const v = _sal?.atual['cofre:' + nome];
+  return `<div class="cf-saldo-form cf-excluir" role="group" aria-label="Excluir cofrinho">
+      <span><b>Excluir esse cofrinho do Falcon?</b></span>
+      <small class="mp-nota">${v > 0.005 ? `O Falcon ainda conta ${brl(v)} nele. ` : ''}A meta, o saldo e os lembretes dele saem daqui. O dinheiro no banco e o histórico não mudam. Se entrar ou sair dinheiro dele de novo, ele volta a aparecer.</small>
+      <div class="rx-linha"><button class="btn-primary" data-cf-excluir-sim="${_esc(nome)}" type="button">Excluir</button><button class="btn-secondary" data-cf-excluir-x type="button" aria-label="Fechar">✕</button></div>
+    </div>`;
+}
+function _ocultosHtml() {
+  const ns = Object.keys(_ocultos()).filter(_estaOculto).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return ns.length ? `<details class="mp-res cf-ocultos"><summary>🗑️ Cofrinhos excluídos (${ns.length})</summary>${ns.map(n => `<div class="cf-saldo"><span>${_esc(n)}</span><button class="cf-saldo-bt" data-cf-voltar-cofre="${_esc(n)}" type="button">Mostrar de novo</button></div>`).join('')}</details>` : '';
+}
+// O Pet pediu pra excluir: abre a confirmação no cartão. Devolve o nome achado (ou '')
+function _pedirExcluir(pedido) {
+  const alvo = PC.normal(pedido), ns = _cofres(), achou = ns.filter(n => PC.normal(n) === alvo), parte = achou.length ? achou : ns.filter(n => PC.normal(n).includes(alvo));
+  if (parte.length !== 1) return '';
+  _excluindo = parte[0]; _pintarLista();
+  _ov.querySelector('.cf-excluir')?.scrollIntoView({ block: 'center' });
+  return parte[0];
+}
+
 // 🐷 Cofrinhos: saldo de cada cofre + o que guardou e resgatou no período (guardar verde, resgatar branco)
 function _abaCofres() {
   const r = _resumo(), nomes = new Set([...Object.keys(r.cofres), ..._usadas.cofres, ...Object.keys(_saldos).filter(c => c.startsWith('cofre:')).map(c => c.slice(6))]);
   for (const i of _j.todos) if (i.tipo === 'cofre' && i.cofre) nomes.add(i.cofre);
   for (const n of Object.keys(_planos())) if (![...nomes].some(x => PC.normal(x) === PC.normal(n))) nomes.add(n);
+  for (const n of [...nomes]) if (_estaOculto(n)) nomes.delete(n);
   if (!nomes.size) return `<div class="ag-vazio">Nenhum cofrinho ainda. Crie um com meta aqui embaixo e registre o que for guardando. Se o Mercado Pago estiver conectado, os cofrinhos de lá aparecem sozinhos.</div>
     ${_novoPlanoHtml()}
-    <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar num cofre</button>`;
+    <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar num cofre</button>${_ocultosHtml()}`;
   const card = nome => {
     const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) }, k = 'cofre:' + nome;
     return `<div class="mp-cofre cf-cofre">
@@ -1187,6 +1243,7 @@ function _abaCofres() {
         ${_saldoLinha(k, 'Saldo')}
         ${c.conta ? '' : _planoHtml(nome)}
         ${_histHtml(nome)}
+        ${_excluirHtml(nome)}
       </div>`;
   };
   const todos = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -1195,7 +1252,7 @@ function _abaCofres() {
     ${_novoPlanoHtml()}
     ${reservas.length ? `<div class="mp-res"><div class="mp-res-tit">Reservas e objetivos</div>${reservas.map(card).join('')}</div>` : ''}
     ${contas.length ? `<div class="mp-res"><div class="mp-res-tit">Contas do mês <small>(o que você separa já conta como gasto fixo; pagar com ele não conta de novo)</small></div>${contas.map(card).join('')}</div>` : ''}
-    <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar ou resgatar</button>`;
+    <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar ou resgatar</button>${_ocultosHtml()}`;
 }
 
 function _mpHtml() {
@@ -1453,7 +1510,7 @@ function _cofres() {
   const doMp = (_j?.todos || []).filter(i => i.tipo === 'cofre' && i.cofre).map(i => i.cofre);
   // (26/12) + os que só têm saldo ou meta: cofrinho novo já aparece no Registrar Transação
   const doSaldo = Object.keys(_saldos).filter(c => c.startsWith('cofre:')).map(c => c.slice(6)), vistos = new Set();
-  return [..._usadas.cofres, ...doMp, ...doSaldo, ...Object.keys(_planos())].filter(n => !vistos.has(PC.normal(n)) && vistos.add(PC.normal(n))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return [..._usadas.cofres, ...doMp, ...doSaldo, ...Object.keys(_planos())].filter(n => !_estaOculto(n) && !vistos.has(PC.normal(n)) && vistos.add(PC.normal(n))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 // (11/12, Élton) Nada de select padrão do celular no registrar: tudo vira botão.
 // O valor escolhido vai num campo escondido com o mesmo nome (o FormData lê igual).
@@ -1938,6 +1995,21 @@ async function _clique(e) {
     return;
   }
   if (e.target.closest('[data-cf-saldo-x]')) { _saldoAberto = ''; _pintarLista(); return; }
+  const ex = e.target.closest('[data-cf-excluir]');
+  if (ex) { _excluindo = ex.dataset.cfExcluir; _pintarLista(); return; }
+  if (e.target.closest('[data-cf-excluir-x]')) { _excluindo = ''; _pintarLista(); return; }
+  const exs = e.target.closest('[data-cf-excluir-sim]'), vc = e.target.closest('[data-cf-voltar-cofre]');
+  if (exs || vc) {
+    const nome = exs ? exs.dataset.cfExcluirSim : vc.dataset.cfVoltarCofre, planos = Object.keys(_planos());
+    (exs || vc).disabled = true;
+    try { await _mudarOculto(nome, !!exs); }
+    catch (er) { (exs || vc).disabled = false; showToast(`Não salvou: ${er.message}`, 'error'); return; }
+    try { await PC.acertarLembretes(nome, exs ? null : _planos()[_planoDe(nome)] || null, undefined, [nome, ...planos]); }
+    catch (_) { showToast(`${exs ? 'Cofrinho excluído' : 'Cofrinho de volta'}, mas os lembretes do Ritual não mudaram.`, 'error'); return; }
+    showToast(exs ? 'Cofrinho excluído ✓' : 'Cofrinho de volta ✓', 'success');
+    if (_ov && vc) _carregarPeriodo();   // meta de volta pode precisar de meses mais antigos
+    return;
+  }
   const plt = e.target.closest('[data-cf-plano-tirar]');
   if (plt) { try { const nome = plt.dataset.cfPlanoTirar;
     if (!await confirmModal({ title: 'Tirar essa meta?', message: 'Os lembretes dela que ainda não foram feitos saem do Ritual. O dinheiro e o que já foi registrado não mudam.', confirmText: 'Tirar', chainedFlow: true })) return;

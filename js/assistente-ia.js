@@ -875,6 +875,7 @@ async function dispatchCommand(text) {
     if (reply === undefined && typeof text !== 'function' && conversaAtiva()) reply = await continuarConversa(semChamado(text));
     // Ficha de treino ("põe supino na ficha de segunda"): antes do card de treino
     // aberto, que pegaria o exercício como correção dele
+    if (reply === undefined && typeof text !== 'function') { const r = await tentarCofrinho(semChamado(text)); if (r !== undefined) reply = r; }
     if (reply === undefined && typeof text !== 'function') { const r = await tentarFicha(semChamado(text)); if (r !== undefined) reply = r; }
     // "Quantas séries de barra fixa?" → "3": completa o exercício (treino falado)
     if (reply === undefined && typeof text !== 'function' && _faltaSeries) { const r = await tentarSeriesQueFaltaram(semChamado(text)); if (r !== undefined) reply = r; }
@@ -7464,6 +7465,18 @@ async function _rendaDepois() { _rendaCache = { t: 0, f: null }; try { (await im
 // Controle financeiro já preenchido (Pessoal/Negócio, Reinvestimento/Aporte, valor e nome).
 // O pop-up é a confirmação: a pessoa confere e toca em Registrar.
 // ═══════════════════════════════════════════════════════════════
+// (29/12, Élton) "exclui o cofrinho Viagem": abre os Cofrinhos com a confirmação no cartão
+const _RE_COFRE = /^(?:(?:pet|falcon|por favor|pode|quero|preciso)[\s,]+)*(?:exclu\w*|apag\w*|remov\w*|delet\w*|ocult\w*|escond\w*)\s+(?:(?:o|esse|este|meu)\s+){0,2}(?:cofrinho|cofre)\b\s*(?:duplicado\s*)?(?:(?:de nome|chamado)\s+)?["“”']?(.*?)["“”'.!?\s]*$/i;
+async function tentarCofrinho(text) {
+  const m = _RE_COFRE.exec(String(text || '').trim());
+  if (!m) return undefined;
+  if (document.getElementById('cf-ov')) return 'No cartão do cofrinho, toca em <b>🗑️ Excluir cofrinho</b>.';
+  let achou;
+  try { const c = await import('./controle-financeiro.js'); achou = await c.abrirControle({ aba: 'cofres', excluir: m[1] }); }
+  catch (e) { return `Não consegui abrir os Cofrinhos agora 😕 ${_esc(e.message || '')}`; }
+  return achou ? `Abri o cofrinho <b>${_esc(achou)}</b>. Confere e toca em <b>Excluir</b>.`
+    : `Abri os teus Cofrinhos${m[1] ? `, mas não achei um só com o nome <b>${_esc(m[1])}</b>` : ''}. No cartão dele, toca em <b>🗑️ Excluir cofrinho</b>.`;
+}
 async function tentarFinancas(text) {
   const p = PFI.lerRegistro(PR.semPedido(text));
   if (!p) return undefined;

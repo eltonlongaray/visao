@@ -67,6 +67,7 @@ O olho de falcão que flutua no canto da tela é o Pet. Ele entende português c
 - Ficha de treino: "o que eu treino hoje?", "põe supino 4x10 com 40 kg na ficha de segunda", "tira o supino da ficha de segunda", "copia a ficha de segunda pra quinta".
 - Contas: "todo mês pago a luz dia 10 e a água dia 15".
 - Dinheiro: "gastei 40 de gasolina no Next", "recebi 150 de freela". Ele abre o registro preenchido pra conferir e salvar.
+- Cofrinho: "exclui o cofrinho Viagem". Ele abre o cartão com a confirmação.
 - Negócio: "quem eu atendo na quinta?", "quanto já entrou na rifa?", "coloca a Joana como cliente na agência".
 - Desafio: "em que posição eu tô no desafio da leitura?".
 - Ajustes: "muda pro tema claro", "abre o desempenho", "abre o manual".
@@ -352,6 +353,12 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Meta criada depois do dia de guardar: se já entrou dinheiro no cofrinho nessa semana, ela conta e o aviso mostra o que faltou. Se não entrou nada, começa na próxima semana.
 - [[📋 Histórico]] mostra tudo que entrou e saiu do cofrinho.
 - Na visão de [[Mês]], a [[Meta do mês: guardar 20%]] soma reserva e investimento.
+## Excluir um cofrinho
+1. Na aba [[Cofrinhos]], no cartão dele, toque em [[🗑️ Excluir cofrinho]] e depois em [[Excluir]].
+2. Errou? No fim da aba, abra [[Cofrinhos excluídos]] e toque em [[Mostrar de novo]]. A meta e o saldo voltam junto.
+- Sai do Falcon o cartão, a meta, o saldo e os lembretes. O dinheiro no banco e o histórico não mudam.
+- Se entrar ou sair dinheiro dele de novo, ou se criarem uma meta com o mesmo nome, ele volta a aparecer.
+- Confirme com a pessoa antes de excluir.
 ## Na hora de investir
 - Confirme com a pessoa: contas em dia, sem dívida cara e reserva completa. Se faltar algo, diga o que falta antes.
 - No [[Raio-X]], anote em [[📈 Investimentos]] quanto ela põe por mês. Não é gasto, mas sai do que sobra.

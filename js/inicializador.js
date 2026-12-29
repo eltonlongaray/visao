@@ -31,7 +31,7 @@ import { renderTermos } from './screens/tela-termos.js';
 import { renderPrivacidade } from './screens/tela-privacidade.js';
 import { renderLegalConsent } from './screens/tela-aceite-legal.js';
 import { renderAjustes } from './screens/tela-ajustes.js?v=20261229a';
-import { renderManual } from './screens/tela-manual.js?v=20261229a';
+import { renderManual } from './screens/tela-manual.js?v=20261229b';
 import * as biometric from './biometria.js';
 import { showLock, hideLock, initAutoLock, isLocked } from './bloqueio.js';
 import { showToast } from './aviso-tela.js';
@@ -39,7 +39,7 @@ import { playAlert } from './sons.js';
 import { hasTerms } from './lgpd-consentimentos.js';
 import { guardarConviteDoLink } from './desafios-sala.js';
 import { ligarPuxarAtualizar } from './puxar-atualizar.js';
-import { initPet, showPet, hidePet } from './assistente-ia.js?v=20261229a';
+import { initPet, showPet, hidePet } from './assistente-ia.js?v=20261229b';
 
 
 // ═══════════════════════════════════════════════════════════════
