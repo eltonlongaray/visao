@@ -2,8 +2,10 @@
 // (26/12/2026, Élton) Plano do cofrinho: guardar um valor toda semana. Se uma semana falhar,
 // o que faltou soma na próxima. Conta pelo que entrou DE VERDADE no cofre (Mercado Pago ou na
 // mão), não pelo check da tarefa. Fica em fin_raiox.dados.planos_cofre:
-//   { [nome do cofre]: { valor, dia: 0-6 (0 = domingo), ini, fim, meta?, ja?, lembrar? } }   (datas AAAA-MM-DD)
+//   { [nome do cofre]: { valor, dia: 0-6 (0 = domingo), ini, fim, meta?, ja?, lembrar?, base? } }   (datas AAAA-MM-DD)
 //   meta = quanto quer juntar no total · ja = o que já tinha lá quando o plano começou
+//   base = { desde, devia, feitas }: a meta mudou no dia `desde`; até ali devia ter guardado `devia`
+//   em `feitas` semanas. O valor novo só vale de `desde` em diante (29/12, Élton: editar não reinicia)
 // BLOCO 1 — CONTA (pura, sem banco: testes/plano-cofre)
 // BLOCO 2 — LEMBRETES DO RITUAL ("Separar R$ X pro cofrinho Y")
 // BLOCO 3 — AO ENTRAR NO APP
@@ -29,8 +31,9 @@ export function guardadoNoCofre(movs, nome, ini) {
 }
 // atraso = o que devia estar lá até ontem e não está · proxima = { data, valor } já com o atraso somado
 export function situacao(p, guardado, hoje) {
-  const datas = datasDoPlano(p), ja = _cent(p.ja), total = p.meta ? Math.max(0, _cent(p.meta - ja)) : _cent(datas.length * p.valor);
-  const ate = n => Math.min(total, _cent(n * p.valor));   // a última semana pode ser menor, pra fechar certo
+  const b = p.base, antes = b?.feitas || 0, datas = datasDoPlano(b ? { ...p, ini: b.desde } : p);
+  const ja = _cent(p.ja), total = p.meta ? Math.max(0, _cent(p.meta - ja)) : _cent(datas.length * p.valor);
+  const ate = n => Math.min(total, _cent((b?.devia || 0) + n * p.valor));   // a última semana pode ser menor, pra fechar certo
   const venc = datas.filter(d => d < hoje).length;
   const atraso = Math.max(0, _cent(ate(venc) - guardado));
   let proxima = null;
@@ -39,13 +42,32 @@ export function situacao(p, guardado, hoje) {
     if (falta > 0) { proxima = { data: datas[k], valor: falta }; break; }
   }
   const daSemana = d => { const k = datas.indexOf(d); return _cent(ate(k + 1) - ate(k)); };
-  return { datas, total, ja, daSemana, guardado, atraso, proxima, falta: Math.max(0, _cent(total - guardado)), acabou: venc >= datas.length };
+  return { datas, antes, venc, devia: ate(venc), total, ja, daSemana, guardado, atraso, proxima, falta: Math.max(0, _cent(total - guardado)), acabou: venc >= datas.length };
 }
 
 // Quanto por semana pra chegar na meta (arredonda pra cima no centavo: nunca falta no fim)
 export function porSemana(meta, ja, plano) {
   const n = datasDoPlano(plano).length;
   return n ? Math.ceil(Math.round(Math.max(0, meta - ja) * 1000 / n) / 10) / 100 : 0;
+}
+
+// (29/12/2026, Élton) Editar a meta não reinicia o cronograma: o início, o que já guardou e o que
+// faltou continuam. novo = { meta, tem, dia, ini, fim, lembrar } (tem = quanto tem no cofre agora)
+// guardado = função (data) → quanto entrou no cofre desde essa data
+export function editarPlano(velho, novo, guardado, hoje) {
+  const { meta, tem, dia, ini, fim, lembrar } = novo, g = _cent(guardado(ini)), sv = situacao(velho, _cent(guardado(velho.ini)), hoje);
+  const p = { meta, ja: _cent(tem - g), dia, ini, fim, lembrar }, igual = (a, b) => Math.abs(a - b) < 0.005;
+  const mesmo = dia === velho.dia && fim === velho.fim && igual(meta, velho.meta || sv.ja + sv.total) && igual(tem, sv.ja + sv.guardado);
+  if (ini !== velho.ini || ini >= hoje) {   // corrigiu o começo: conta tudo de novo a partir dele, com o mesmo valor se ele fechar a meta
+    p.valor = mesmo && datasDoPlano(p).length * velho.valor >= meta - p.ja - 0.005 ? velho.valor : porSemana(meta, p.ja, p);
+    return p;
+  }
+  if (mesmo) return { ...p, valor: velho.valor, ...(velho.base ? { base: velho.base } : {}) };
+  // Prazo já tinha acabado: o que falta se divide pelas semanas novas, não vira atraso
+  const devia = Math.max(0, Math.min(sv.devia, _cent(meta - p.ja), velho.fim < hoje ? g : Infinity));
+  p.base = { desde: hoje, devia: _cent(devia), feitas: sv.antes + sv.venc };
+  p.valor = porSemana(meta, p.ja + devia, { ...p, ini: hoje }) || velho.valor;
+  return p;
 }
 
 // === BLOCO 2: LEMBRETES DO RITUAL ===
@@ -58,7 +80,7 @@ export function textosDosLembretes(tarefas, nome, p, s, hoje) {
     if (!m || t.done || t.day < hoje || normal(m[1]) !== normal(nome) || !s.datas.includes(t.day)) continue;
     const ehProx = s.proxima?.data === t.day, semana = s.daSemana(t.day), extra = ehProx ? _cent(s.proxima.valor - semana) : 0;
     const title = `Separar ${reais(ehProx ? s.proxima.valor : semana)} pro cofrinho ${nome}`;
-    const desc = `${s.datas.indexOf(t.day) + 1} de ${s.datas.length} (total ${reais(s.total)})` + (extra > 0 ? ` · ${reais(semana)} de hoje + ${reais(extra)} que faltou antes` : '');
+    const desc = `${s.antes + s.datas.indexOf(t.day) + 1} de ${s.antes + s.datas.length} (total ${reais(s.total)})` + (extra > 0 ? ` · ${reais(semana)} de hoje + ${reais(extra)} que faltou antes` : '');
     if (title !== t.title || desc !== (t.description || '')) mudar.push({ id: t.id, day: t.day, title, desc });
   }
   return mudar;
@@ -90,7 +112,7 @@ export async function acertarLembretes(nome, plano, hoje = _iso(new Date())) {
   // kind 'task' de propósito: compromisso com horário ocupa a vaga no link da Agenda Online
   for (const d of datas) {
     if (meus.some(t => t.day === d)) continue;
-    await addDayTask(d, { title: `Separar ${reais(s.daSemana(d))} pro cofrinho ${nome}`, desc: `${s.datas.indexOf(d) + 1} de ${s.datas.length} (total ${reais(s.total)})`,
+    await addDayTask(d, { title: `Separar ${reais(s.daSemana(d))} pro cofrinho ${nome}`, desc: `${s.antes + s.datas.indexOf(d) + 1} de ${s.antes + s.datas.length} (total ${reais(s.total)})`,
       icon: '🐷', kind: 'task', startTime: '09:00', categoryId: null, reminderEnabled: true, done: false, order: 99 });
   }
 }

@@ -28,4 +28,22 @@ const sm = P.situacao(m, 0, '2026-12-26');
 assert.deepEqual([sm.total, sm.daSemana('2026-12-28'), sm.daSemana('2027-01-11')], [800, 266.67, 266.66]);
 assert.deepEqual(P.situacao(m, 266.67, '2027-01-05').proxima, { data: '2027-01-11', valor: 533.33 });
 assert.equal(P.situacao(m, 800, '2027-01-05').falta, 0);
+// (29/12) Editar não reinicia. Exemplo: 116,77 no cofre, 66,61 guardado na semana, meta de 175 por semana
+const H = '2026-12-29', G = { '2026-12-28': 66.61 }, g = d => Object.entries(G).reduce((a, [k, v]) => a + (k >= d ? v : 0), 0);
+const reiniciado = { meta: 116.77 + 175 * 8, ja: 116.77, dia: 1, ini: H, fim: '2027-02-22', valor: 175, lembrar: true };
+assert.equal(P.situacao(reiniciado, g(H), H).atraso, 0);                                    // o defeito: "Em dia"
+const novo = { ...reiniciado, tem: 116.77 }, certo = P.editarPlano(reiniciado, { ...novo, ini: '2026-12-28' }, g, H);
+const sc = P.situacao(certo, g(certo.ini), H);
+assert.deepEqual([certo.valor, certo.ja, sc.atraso, sc.proxima], [175, 50.16, 108.39, { data: '2027-01-04', valor: 283.39 }]);
+assert.deepEqual(P.editarPlano(certo, { ...certo, tem: 116.77, lembrar: false }, g, H), { ...certo, lembrar: false });   // salvar sem mudar
+const maior = P.editarPlano(certo, { ...certo, tem: 116.77, meta: certo.meta + 400 }, g, H), sM = P.situacao(maior, g(maior.ini), H);
+assert.deepEqual([maior.ini, maior.ja, sM.atraso], ['2026-12-28', 50.16, 108.39]);          // meta nova: o que faltou continua igual
+assert.ok(maior.valor > 175 && Math.abs(sM.proxima.valor - maior.valor - 108.39) < 0.011);
+const tot = sM.datas.reduce((a, d) => a + sM.daSemana(d), 0) + sM.devia; assert.ok(Math.abs(tot - sM.total) < 0.011);   // fecha a meta
+const duas = P.editarPlano(maior, { ...maior, tem: 116.77, fim: '2027-03-29' }, g, H), s2 = P.situacao(duas, g(duas.ini), H);
+assert.deepEqual([s2.atraso, s2.antes, duas.valor < maior.valor], [108.39, 1, true]);       // editar duas vezes
+const sexta = P.editarPlano({ ...certo, ini: '2026-12-29' }, { ...certo, ini: '2026-12-29', dia: 5, tem: 100, meta: certo.meta }, () => 0, '2027-01-02');
+assert.equal(P.situacao(sexta, 0, '2027-01-02').atraso, 0);                                 // trocar o dia não cria falta
+const venceu = P.editarPlano(certo, { ...certo, tem: 116.77, fim: '2027-06-28' }, g, '2027-03-02');
+assert.equal(P.situacao(venceu, 66.61, '2027-03-02').atraso, 0);                            // prazo acabou e escolheu outro
 console.log('plano-cofre: tudo certo');

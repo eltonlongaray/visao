@@ -242,7 +242,7 @@ async function _carregarPeriodo() {
   const m = _todas();
   const itens = todos.filter(i => { const d = dataEfetiva(i, m); return d >= _p.ini && d <= _p.fim; });
   const mesItens = _p.tipo === 'semana' ? todos.filter(i => dataEfetiva(i, m).slice(0, 7) === mesRef) : null;
-  _j = { itens, mesItens, mesRef, todos, cortado: mpResp.some(j => j.total > (j.itens || []).length), erros };
+  _j = { itens, mesItens, mesRef, todos, desde, cortado: mpResp.some(j => j.total > (j.itens || []).length), erros };
   _sal = _calcSaldos(todos);
   lista.classList.remove('cf-carregando');
   _pintarLista();
@@ -1024,11 +1024,11 @@ const NOVO_PLANO = '__novo';
 const _noMp = nome => _conectado && (_j?.todos || []).some(i => !i.manual && i.tipo === 'cofre' && PC.normal(i.cofre) === PC.normal(nome));
 const _guardouHoje = nome => PC.guardadoNoCofre(_j.todos, nome, diaISO(new Date()));
 const _emReal = v => v ? Number(v).toFixed(2).replace('.', ',') : '';
-// O que já tem no cofre, sem os depósitos de hoje (eles contam pro plano que começa hoje)
+// O que já tem no cofre. Meta nova: sem os depósitos de hoje (eles contam pro plano que começa hoje)
 function _jaNoCofre(nome) {
   if (nome === NOVO_PLANO) return 0;
   const p = _planos()[_planoDe(nome)], hj = _guardouHoje(nome);
-  if (p) return Math.max(0, (p.ja || 0) + PC.guardadoNoCofre(_j.todos, nome, p.ini) - (p.ini <= diaISO(new Date()) ? hj : 0));
+  if (p) return Math.max(0, (p.ja || 0) + PC.guardadoNoCofre(_j.todos, nome, p.ini));
   const k = Object.keys(_sal?.atual || {}).find(c => c.startsWith('cofre:') && PC.normal(c.slice(6)) === PC.normal(nome));
   return k ? Math.max(0, _sal.atual[k] - hj) : 0;
 }
@@ -1038,7 +1038,9 @@ function _planoFormHtml(nome) {
   return `<form class="cf-saldo-form cf-plano-form" data-cf-plano-salvar="${_esc(nome)}">
       ${novo ? `<label><span>Pra que é esse cofrinho?</span><input class="rx-nome" name="nome" maxlength="50" placeholder="Ex.: Viagem, IPVA, Reserva" autocomplete="off" required></label>` : ''}
       <label><span>Quanto quer juntar?</span><input class="rx-valor" name="meta" inputmode="decimal" placeholder="R$ 0,00" value="${_emReal(meta)}" required></label>
-      <label><span>Quanto já tem guardado nele?${!novo && _guardouHoje(nome) ? ' <small>(sem contar o que guardou hoje)</small>' : ''}</span><input class="rx-valor" name="ja" inputmode="decimal" placeholder="R$ 0,00" value="${_emReal(ja)}"></label>
+      <label><span>Quanto já tem guardado nele?${!novo && !p.valor && _guardouHoje(nome) ? ' <small>(sem contar o que guardou hoje)</small>' : ''}</span><input class="rx-valor" name="ja" inputmode="decimal" placeholder="R$ 0,00" value="${_emReal(ja)}"></label>
+      ${p.valor ? `<span>Começou em <small>(o Falcon conta as semanas a partir daqui)</small></span>
+      <input type="date" name="ini" value="${_esc(p.ini)}" aria-label="Começou em">` : ''}
       <span>Até quando?</span>
       <input type="date" name="fim" value="${_esc(p.fim || '')}" aria-label="Até quando">
       <label><span>Guardar em qual dia da semana?</span><select name="dia">${DIAS.map((d, i) => `<option value="${i}"${i === dia ? ' selected' : ''}>${d}</option>`).join('')}</select></label>
@@ -1054,15 +1056,43 @@ function _lerPlano(f) {
   if (!(meta > 0)) return { erro: 'Diga quanto quer juntar' };
   if (ja >= meta) return { erro: 'Você já tem esse valor guardado. Coloque uma meta maior.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fim) || fim < hoje) return { erro: 'Escolha até quando, de hoje em diante' };
-  const p = { meta, ja, dia: Number(f.dia.value), ini: hoje, fim, lembrar: f.lembrar.checked }, n = PC.datasDoPlano(p).length;
+  const nome = f.dataset.cfPlanoSalvar, velho = _planos()[_planoDe(nome)], ini = velho ? f.ini.value : hoje;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ini) || (ini > hoje && ini !== velho.ini)) return { erro: 'Escolha o dia em que começou, até hoje' };
+  if (ini < `${hoje.slice(0, 4) - 5}${hoje.slice(4)}`) return { erro: 'O começo pode ser de até 5 anos atrás' };
+  const novo = { meta, ja, dia: Number(f.dia.value), ini, fim, lembrar: f.lembrar.checked }, n = PC.datasDoPlano({ ...novo, ini: ini > hoje ? ini : hoje }).length;
   if (!n) return { erro: 'Esse dia da semana não aparece até essa data' };
   if (n > 260) return { erro: 'Escolha uma data de até 5 anos' };
-  p.valor = PC.porSemana(meta, ja, p);
-  return { p, n };
+  if (!velho) return { p: { ...novo, valor: PC.porSemana(meta, ja, novo) }, n };
+  // (29/12, Élton) Editar guarda o começo e o que faltou. Mudou o começo: precisa dos depósitos desde lá
+  if (ini !== velho.ini && (_j.cortado || _j.erros.length)) return { erro: 'Não deu pra ler todos os depósitos agora. Tente mudar o começo daqui a pouco.' };
+  if (ini.slice(0, 7) < _j.desde) return { buscar: ini.slice(0, 7) };
+  const guardado = d => PC.guardadoNoCofre(_j.todos, nome, d), p = PC.editarPlano(velho, { ...novo, tem: ja }, guardado, hoje);
+  return { p, n, s: PC.situacao(p, guardado(p.ini), hoje) };
+}
+// "Começou em" num mês que a tela ainda não buscou: busca os depósitos de lá
+let _planoDesde = '';
+async function _buscarDesde(f, mes) {
+  _planoDesde = mes;
+  f.querySelector('.cf-plano-conta').textContent = 'Buscando os depósitos desde lá…';
+  const hojeMes = diaISO(new Date()).slice(0, 7), meses = _mesesEntre(mes, hojeMes);
+  try {
+    const [mp, man] = await Promise.all([
+      _conectado ? Promise.all(meses.map(async m => _cacheMp[m] ||= await MP.lerRecebimentos(m))) : [],
+      Promise.all(meses.map(async m => _cacheMan[m] ||= await lerTransacoes(`${m}-01`, _fimMes(m)))),
+    ]);
+    const tem = new Set(_j.todos.map(i => i.id));
+    _j.todos.push(...[...mp.flatMap(j => j.itens || []), ...man.flat().map(t => paraMovimento(t).item)].filter(i => i.tipo === 'cofre' && !tem.has(i.id) && tem.add(i.id)));
+    if (mp.some(j => j.total > (j.itens || []).length)) _j.cortado = true;
+    _j.desde = mes;
+  } catch (_) { if (f.isConnected) f.querySelector('.cf-plano-conta').textContent = 'Não deu pra buscar os depósitos. Escolha a data de novo.'; return; }
+  finally { _planoDesde = ''; }
+  if (f.isConnected) _contaDoPlano(f);
 }
 function _contaDoPlano(f) {
-  const { p, n } = _lerPlano(f), el = f.querySelector('.cf-plano-conta');
-  el.innerHTML = p ? `Guardar <b>${brl(p.valor)}</b> por semana, ${n} ${n === 1 ? 'vez' : 'vezes'}.` : 'Diga quanto e até quando: o Falcon calcula o valor da semana.';
+  const { p, n, s, buscar } = _lerPlano(f), el = f.querySelector('.cf-plano-conta');
+  if (buscar) { if (_planoDesde !== buscar) _buscarDesde(f, buscar); return; }
+  const faltou = s?.atraso && s.proxima ? `<br>⏳ Faltou <b>${brl(s.atraso)}</b> até aqui: na ${DIAS[p.dia].toLowerCase()}, ${_dataBr(s.proxima.data)}, separa <b>${brl(s.proxima.valor)}</b>.` : '';
+  el.innerHTML = p ? `Guardar <b>${brl(p.valor)}</b> por semana, ${n} ${n === 1 ? 'vez' : 'vezes'}.${faltou}` : 'Diga quanto e até quando: o Falcon calcula o valor da semana.';
 }
 function _abrirPlano(nome) {
   _planoAberto = nome; _pintarLista();
@@ -2126,8 +2156,8 @@ async function _salvar(e) {
   const fp = e.target.closest('[data-cf-plano-salvar]');
   if (fp) {
     e.preventDefault();
-    const { p, erro } = _lerPlano(fp);
-    if (erro) return showToast(erro, 'error');
+    const { p, erro, buscar } = _lerPlano(fp);
+    if (erro || buscar) return showToast(erro || 'Buscando os depósitos. Tente salvar de novo em instantes.', 'error');
     const alvo = fp.dataset.cfPlanoSalvar, novo = alvo === NOVO_PLANO, nome = novo ? fp.nome.value.replace(/\s+/g, ' ').trim() : alvo;
     if (!nome) return showToast('Diga pra que é o cofrinho', 'error');
     if (novo && MP.ehCofreDeConta(nome)) return showToast('Tire o "dia" do nome: esse formato é das contas do mês', 'error');

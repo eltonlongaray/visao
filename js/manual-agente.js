@@ -342,7 +342,13 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - A meta não move dinheiro. A pessoa guarda no banco e registra em [[＋ Guardei nesse cofrinho]].
 - Se o cofrinho é do Mercado Pago conectado, não registre: entra sozinho.
 - Pra tirar, use [[＋ Guardar ou resgatar]]. Guardar e resgatar não é ganho nem gasto.
-- Faltou uma semana? O que faltou soma na próxima.
+- Guardou menos que a meta da semana? No dia seguinte ao dia de guardar, o cofrinho mostra "⏳ Faltou R$ X até aqui" e quanto separar na próxima semana (o valor da semana mais o que faltou). O lembrete do Ritual muda junto. Quem guardou a mais antes fica adiantado, e o que sobrou cobre a semana.
+## Mudar a meta de um cofrinho
+1. Na aba [[Cofrinhos]], toque na meta do cofrinho.
+2. Mude o valor, o prazo ou o dia da semana. Embaixo aparece quanto fica por semana e se faltou algo.
+3. Toque em [[Salvar]].
+- Mudar a meta não reinicia a conta: o que já guardou e o que faltou continuam. O valor novo vale das próximas semanas em diante.
+- [[Começou em]] é o dia em que a meta começou. Se aparece "Em dia" mas faltou guardar antes dessa data, ponha o dia certo ali.
 - [[📋 Histórico]] mostra tudo que entrou e saiu do cofrinho.
 - Na visão de [[Mês]], a [[Meta do mês: guardar 20%]] soma reserva e investimento.
 ## Na hora de investir
