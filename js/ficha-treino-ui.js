@@ -11,6 +11,7 @@ import { confirmModal, showToast } from './aviso-tela.js';
 import { GRUPOS_MUS } from './perfil-treino-ui.js';
 import { MODALIDADES, editorExercicios, constanciaPorMusculo } from './treino-registro.js';
 import { DIAS, ORDEM, getFicha, temTreino, salvarDias } from './ficha-treino.js';
+import { pintarMentor } from './mentor-treino-ui.js';
 
 const CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -45,10 +46,14 @@ function desenhar() {
   _raiz.innerHTML = `
     <div class="tr-q">O que tu pratica?</div>
     <div class="pt-chips ft-mods">${MODALIDADES.filter(m => m.k !== 'outro').map(m => `<button type="button" class="pt-chip ${_mod === m.k ? 'sel' : ''}" data-ft-mod="${m.k}">${m.ic} ${m.nome}</button>`).join('')}</div>
+    <div id="ft-mentor"></div>
     <div id="ft-corpo"></div>`;
   _raiz.querySelectorAll('[data-ft-mod]').forEach(b => b.onclick = () => { _mod = b.dataset.ftMod; try { localStorage.setItem(_MK, _mod); } catch { /* só não lembra */ } desenhar(); });
-  if (_mod === 'musculacao') desenharFicha(); else desenharOutra();
+  if (_mod === 'musculacao') { mentor(); desenharFicha(); } else desenharOutra();
 }
+
+// 🧠 Lê o perfil de novo: a data em que cada dia entrou na ficha é gravada junto com ela
+const mentor = () => pintarMentor(_raiz?.querySelector('#ft-mentor'));
 
 // As outras modalidades não têm ficha: mostra quantas vezes a pessoa registrou
 async function desenharOutra() {
@@ -147,6 +152,7 @@ async function gravarAgora() {
     _falhou = true;
   }
   _gravando--; estado();
+  if (!_gravando && !_falhou && !Object.keys(_pendentes).length && _mod === 'musculacao') mentor();
 }
 function estado() {
   const el = _raiz?.querySelector('.ft-estado');

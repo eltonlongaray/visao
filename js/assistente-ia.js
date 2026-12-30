@@ -70,7 +70,7 @@ import * as PAJ from './pet-ajustes.js?v=20261103a';
 import * as PKB from './pet-kanban.js?v=20261129a';
 import * as PRD from './pet-renda.js?v=20261211d';
 import * as PFI from './pet-financas.js?v=20261212a';
-import * as PFT from './pet-ficha.js?v=20261229a';
+import * as PFT from './pet-ficha.js?v=20261230a';
 import * as FT from './ficha-treino.js';
 import { anotarNoDiario } from './pet-diario.js?v=20261007a';
 
@@ -6790,10 +6790,14 @@ async function idealParaAtividade(x) {
 
 // "Como tá meu treino?", "faz quanto tempo que não treino perna?": constância
 // de cada músculo, pelo que foi registrado ao marcar a atividade física (26/10)
-const RE_TREINO = /\b(como (?:t[aá]|est[aá]|anda|vai|t[aá] indo|est[aá] indo)\s+(?:o\s+)?(?:meu|minha|o)\s+(?:treino|muscula[çc][ãa]o|academia)|que m[uú]sculos? (?:falta|t[oô] devendo|n[aã]o treinei)|(?:faz )?quant[oa]s? (?:tempo|semanas?|dias) (?:que )?(?:eu )?n[aã]o treino)/i;
+const RE_TREINO = /\b(como (?:t[aá]|est[aá]|anda|vai|t[aá] indo|est[aá] indo)\s+(?:o\s+)?(?:meu|minha|o)\s+(?:treino|muscula[çc][ãa]o|academia)|que m[uú]sculos? (?:falta|t[oô] devendo|n[aã]o treinei)|(?:faz )?quant[oa]s? (?:tempo|semanas?|dias) (?:que )?(?:eu )?n[aã]o treino|mentor d[eo] treino|dicas? (?:de|do|pro|para o) (?:meu )?treino|o que (?:eu )?(?:posso|devo|preciso) melhorar no (?:meu )?treino|carga (?:t[aá] |est[aá] )?parada|(?:que|qual|quais) treinos? (?:eu )?(?:faltei|perdi|faltou))/i;
 async function tentarTreino(text) {
   if (!RE_TREINO.test(text)) return undefined;
-  try { return TRN.textoTreino(await TRN.constanciaPorMusculo()); }
+  try {
+    // 🧠 O mentor (ficha x feito, carga parada) vem antes da constância de cada músculo
+    const [mentor, c] = await Promise.all([import('./mentor-treino-ui.js').then(m => m.textoMentor()), TRN.constanciaPorMusculo()]);
+    return mentor + (c.registros ? '<br><br>' + TRN.textoTreino(c) : '');
+  }
   catch (e) { console.warn('[pet-treino]', e); return 'Não consegui ver teu treino agora. Tenta de novo daqui a pouco.'; }
 }
 

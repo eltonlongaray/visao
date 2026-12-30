@@ -10663,6 +10663,9 @@ body:has(.mn-ov) #visao-pet { display: none; }   /* o falcão flutuante cobriria
 .ft-mods { margin-bottom: 10px; }
 .ft-card { margin-top: 10px; padding: 12px 14px; border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent); border-left: 4px solid #f59e0b; border-radius: 14px; background: var(--card); }
 .ft-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; font-size: 16px; color: var(--text); }
+.mtr-top { margin: 0 -14px 10px; padding: 0 14px 10px; border-bottom: 1px solid var(--border); font-size: 16px; color: var(--text); }
+.mtr-res { font-size: 13px; color: var(--muted); }
+.mtr-dica { display: flex; gap: 8px; margin-top: 10px; font-size: 14px; line-height: 1.45; color: var(--text); }
 .ft-estado { font-size: 12px; font-weight: 600; color: var(--muted); }
 .ft-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
 .ft-dia { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 0 7px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
