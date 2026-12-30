@@ -7772,13 +7772,13 @@ body.sem-rolagem { overflow: hidden; }
 /* Agenda Online e Rifa Solidária abrem em TELA CHEIA, igual à Caixa de
    Ferramentas — não como popup centralizado. Sobrescreve o .modal-overlay
    (grid/place-items:center + 20px padding) e o .ag-modal (max-width 480). */
-#agenda-ov, #rifas-ov, #objetivos-ov, #fi-ver-ov, #fi-sessao-ov, #renda-ov, #mentoria-ov { padding: 0; place-items: stretch; }
-#agenda-ov .ag-modal, #rifas-ov .ag-modal, #objetivos-ov .ag-modal, #fi-ver-ov .ag-modal, #fi-sessao-ov .ag-modal, #renda-ov .ag-modal, #mentoria-ov .ag-modal {
+#agenda-ov, #mapas-ov, #rifas-ov, #objetivos-ov, #fi-ver-ov, #fi-sessao-ov, #renda-ov, #mentoria-ov { padding: 0; place-items: stretch; }
+#agenda-ov .ag-modal, #mapas-ov .ag-modal, #rifas-ov .ag-modal, #objetivos-ov .ag-modal, #fi-ver-ov .ag-modal, #fi-sessao-ov .ag-modal, #renda-ov .ag-modal, #mentoria-ov .ag-modal {
   width: 100%; max-width: 100%;
   height: 100vh; height: 100dvh; max-height: 100dvh;
   border: 0; border-radius: 0;
 }
-#agenda-ov .ag-corpo, #rifas-ov .ag-corpo, #objetivos-ov .ag-corpo, #fi-ver-ov .ag-corpo, #fi-sessao-ov .ag-corpo, #renda-ov .ag-corpo, #mentoria-ov .ag-corpo {
+#agenda-ov .ag-corpo, #mapas-ov .ag-corpo, #rifas-ov .ag-corpo, #objetivos-ov .ag-corpo, #fi-ver-ov .ag-corpo, #fi-sessao-ov .ag-corpo, #renda-ov .ag-corpo, #mentoria-ov .ag-corpo {
   height: 100vh; height: 100dvh; max-height: 100dvh;
 }
 .ag-load, .ag-erro { padding: 40px 24px; text-align: center; color: var(--muted); line-height: 1.5; }
@@ -10681,3 +10681,37 @@ body:has(.mn-ov) #visao-pet { display: none; }   /* o falcão flutuante cobriria
 .ft-bt.ft-limpar { border-color: #ef4444; background: rgba(239,68,68,.1); color: #ef4444; }
 .tr-ficha { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent); border-left: 4px solid #f59e0b; border-radius: 12px; font-size: 13px; line-height: 1.35; color: var(--text); }
 .tr-ficha .pt-chip { flex: none; }
+
+/* ═══ 🗺️ MAPAS DE AÇÃO (só adm, js/mapas-acao.js) ═══ */
+.mpa-larg { width: 100%; margin: 0 0 14px; }
+.mpa-item { display: block; width: 100%; text-align: left; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px; font-family: inherit; cursor: pointer; }
+.mpa-item b, .mpa-item span, .mpa-item small { display: block; overflow-wrap: anywhere; }
+.mpa-item b { font-size: 16px; }
+.mpa-item span { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.mpa-item small { font-size: 13px; margin-top: 8px; }
+.mpa-dica { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0 0 12px; }
+.mpa-sit { font-weight: 700; font-size: 14px; margin: 0 0 12px; }
+.mpa-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.mpa-duo button { margin: 0; padding: 12px 8px; font-size: 14px; }
+.mpa-tit { font-size: 17px; font-weight: 800; margin: 22px 0 10px; }
+.mpa-etapa { border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+.mpa-andar { font-size: 14px; font-weight: 800; color: var(--accent); margin: 20px 0 8px; }
+.mpa-etapa summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mpa-etapa summary::-webkit-details-marker { display: none; }
+.mpa-etapa summary::after { content: '▾'; color: var(--muted); }
+.mpa-etapa[open] summary::after { content: '▴'; }
+.mpa-etapa summary b, .mpa-etapa summary small { display: block; overflow-wrap: anywhere; }
+.mpa-etapa summary b { font-size: 15px; }
+.mpa-etapa summary small { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.mpa-etapa-top { display: flex; justify-content: flex-end; gap: 6px; margin: 10px 0; }
+.mpa-etapa-top button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 16px; cursor: pointer; }
+.mpa-etapa-top button:disabled { opacity: .3; cursor: default; }
+.mpa-dif { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 4px 0; }
+.mpa-dif input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.mpa-colar { border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+.mpa-colar summary { font-weight: 700; cursor: pointer; }
+.mpa-colar[open] summary { margin-bottom: 10px; }
+.mpa-colar .mpa-larg { margin: 0; }
+.mpa-apagar { display: block; margin: 8px auto 0; padding: 12px; background: none; border: 0; color: var(--red, #f87171); font: 600 14px inherit; font-family: inherit; cursor: pointer; }
+.mpa-pe { padding: 10px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+.mpa-pe .btn-primary { width: 100%; margin: 0; }
