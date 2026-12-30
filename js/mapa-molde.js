@@ -10,6 +10,8 @@ export const MOLDE_CASTELO = `
 Andar: O Terreno: de onde tu parte
 Resumo: Antes de levantar parede, a gente mede o terreno: quanto entra hoje, quanto sobra e quantas horas por semana tu tem de verdade pra construir. A meta sai desses números, e cada etapa daqui pra frente existe pra chegar nela.
 Modelo:
+Teu momento:
+Por onde começar:
 Hoje:
 Meta em 6 meses:
 Horas por semana pra construir:
