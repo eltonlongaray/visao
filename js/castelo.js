@@ -15,6 +15,8 @@ export const meuId = () => auth.currentUser?.uid || null;
 // "Rótulo: conteúdo" por linha. Volta [[rótulo, conteúdo]]; linha sem dois-pontos fica sem rótulo.
 export const linhasModelo = e => String(e.modelo || '').split('\n').map(l => l.trim()).filter(Boolean)
   .map(l => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : ['', l]; });
+// O que o mapa diz em cada campo do modelo: { rótulo: texto }
+export const guiaDe = e => Object.fromEntries(linhasModelo({ modelo: e.guia }).filter(([r, v]) => r && v));
 export const juntarModelo = linhas => linhas.map(([r, v]) => { const t = String(v || '').replace(/\s*\n\s*/g, ' ').trim(); return r ? `${r}:${t ? ' ' + t : ''}` : t; }).filter(Boolean).join('\n');
 // O material de apoio vem depois da linha "Material de apoio:"; "> Assunto" abre um bloco
 export function partesEtapa(e) {
@@ -30,7 +32,6 @@ export function partesEtapa(e) {
 // === BLOCO 2: O MEU CASTELO ===
 const CAMPOS = 'dono, nome, negocio, etapas, mapa_id, grupo, mudado_em';
 export const lerCastelo = async dono => _ok(await supabase.from('castelos').select(CAMPOS).eq('dono', dono).maybeSingle());
-export const criarCastelo = async (nome, etapas) => _ok(await supabase.from('castelos').insert({ nome, etapas }).select(CAMPOS).single());
 export const salvarCastelo = async d => _ok(await supabase.from('castelos').update({ ...d, mudado_em: new Date().toISOString() }).eq('dono', meuId()).select('dono').single());
 // Aceita o link inteiro do mapa ou só o código. Volta 'ok', 'nao_pago', 'nao_achei' ou 'outra_conta'
 export const codigoDoMapa = t => { const s = String(t || '').trim(), m = s.match(/[?&]c=([\w-]+)/); return m ? m[1] : /^[\w-]+$/.test(s) ? s : ''; };

@@ -390,10 +390,12 @@ Caminho: Home › Ferramentas › [[Negócios]]. Cada card é um negócio da pes
 # 🏰 Meu castelo | js/castelo.js js/castelo-ui.js
 (construir o negócio etapa por etapa, com ajuda do mentor)
 O castelo organiza o negócio que a pessoa já tem, de baixo pra cima, em 20 etapas: ponto de partida, marca, mecanismo de vendas, posicionamento, produtos, financeiro e jornada de vendas. Caminho: Home › Ferramentas › [[Meu castelo]].
-1. Na primeira vez a tela explica quem vê o castelo e pergunta como começar. Só a pessoa escolhe: [[Começar com meu mapa]] ou [[Começar em branco]].
-2. Quem tem o mapa de ação cola o link dele. Quem começou em branco e pegou o mapa depois abre [[Já tenho meu mapa de ação]] no fim do castelo, cola o link e toca em [[Trazer meu mapa]]. O castelo vem preenchido, com o material de cada etapa em [[Como fazer, mastigado]].
-3. Toque em [[Continuar de onde parei]] pra abrir a etapa da vez.
-4. Preencha os campos do modelo, siga [[O que fazer]] e toque em [[Marcar como pronta]]. O texto salva sozinho.
+1. O castelo vem com o mapa de ação. Na primeira vez, cole o link do mapa. Só a pessoa toca em [[Entendi, começar meu castelo]], porque ali diz quem vê o castelo. Quem não tem mapa começa em [[Fazer meu diagnóstico]].
+2. Toque em [[Continuar de onde parei]] pra abrir a etapa da vez.
+3. Leia [[O que fazer]] e, se tiver, [[Como fazer, mastigado]].
+4. Preencha os campos com as palavras da pessoa. O castelo começa em branco: o que aparece em [[🗺️ No mapa:]] é o guia, não a resposta pronta.
+5. Toque em [[Marcar como pronta]]. O texto salva sozinho.
+- O mapa mudou? Abra [[Atualizar com o meu mapa]] no fim do castelo. O que já foi escrito continua.
 - Travou? Escreva em [[Tua dúvida]] e toque em [[Mandar dúvida]]. A resposta aparece na mesma etapa, com aviso no card.
 - Faça na ordem. Pergunte à pessoa o que for só dela; não invente cliente, preço nem resultado.
 - O castelo é visto pelo Élton e, se a pessoa estiver num grupo, pelo mentor do grupo. Finanças, saúde e rotina não aparecem pra eles.
@@ -436,7 +438,7 @@ Pra quem atende com hora marcada. Caminho: Home › Ferramentas › Negócios �
 ## Mandar mensagem
 - No perfil do cliente há mensagens prontas. Escolha a situação, confira o texto e só envie com o "sim" da pessoa.
 
-# 🎓 Mentoria | js/mentoria-ui.js js/mentoria.js js/mentoria-funil.js js/mentoria-relatorio.js js/mentoria-form.js
+# 🎓 Mentoria | js/mentoria-ui.js js/mentoria.js js/mentoria-funil.js js/mentoria-relatorio.js js/mentoria-form.js js/mapas-acao.js js/mapa-molde.js
 (interessados, alunas, mensagens e relatório de quem vende mentoria)
 Pra quem vende mentoria. Caminho: Home › Ferramentas › Negócios › Mentoria.
 - [[Leads]] e [[Negociando]]: quem ainda está decidindo. [[Alunas]]: quem pagou, com aulas e relatório.
@@ -444,6 +446,8 @@ Pra quem vende mentoria. Caminho: Home › Ferramentas › Negócios › Mentori
 - [[💬 Mensagens prontas]]: textos por etapa. Troque o que está entre colchetes.
 - [[🔁 Paga em permuta]]: controla mentoria paga em serviço, quantos foram feitos e quanto falta.
 - [[📄 Gerar relatório]]: mostra o que foi entregue e o que falta.
+- [[🗺️ Mapas de ação]]: aparece só pro administrador. Toque em [[＋ Novo mapa]], preencha o cliente e toque em cada etapa: o mapa já abre com o castelo inteiro na ordem certa (terreno, identidade de marca, mecanismo de vendas, posicionamento, produtos, financeiro e jornada de vendas), e falta só o modelo daquele negócio. O caixa rápido (ir direto no high ticket) e a recorrência são opcionais: se o cliente não precisa, tire a etapa no ✕. Cada etapa tem também o material de apoio (explicação, perguntas prontas, frases e mensagens), que o cliente abre em "Como fazer, mastigado". Ele vem do [[🏰 Molde do castelo]]: abra, cole o texto em [[Colar o mapa inteiro]], toque em [[Separar em etapas]] e em [[Salvar molde]]. Mapa novo já nasce com o material, e num mapa antigo use [[Puxar o material de apoio]]. Dá pra usar [[Copiar o castelo em branco]], preencher fora e trazer de volta em [[Colar o mapa inteiro]] e [[Separar em etapas]]. Toque em [[Salvar mapa]] (pode ser pela metade). Com todas as etapas prontas, [[Mandar no WhatsApp]] ou [[Copiar link]]. O passo a passo abre pro cliente quando o pagamento entra ou com [[Marcar como pago]].
+- [[🏰 Castelos]]: aparece só pro administrador. Mostra todos os castelos, a etapa de cada pessoa, quem parou e as dúvidas novas, que ficam no alto. Toque na pessoa pra ler o castelo, usar [[Mandar resposta]] e escolher o grupo. Em [[👥 Grupos]] se cria o grupo e se escolhe o mentor.
 
 # 📣 Campanhas | js/anuncios.js js/campanha-fases.js js/campanha-mentor.js js/campanha-textos.js
 (conectar a Meta e o Google e entender o resultado dos anúncios)
@@ -502,7 +506,7 @@ Rifa com link público: cada um escolhe o número e paga por Pix. Caminho: Home 
 - Só marque como pago depois que a pessoa viu o dinheiro na conta. Comprovante pode ser falso.
 - [[🎲 Sortear]] é com a pessoa. O agente não sorteia nem refaz sorteio.
 
-# ⚙️ Ajustes | js/screens/tela-ajustes.js js/screens/tela-manual.js js/manual-agente.js js/feedback.js js/contato-perfil.js js/biometria.js js/bloqueio.js js/modal-biometria.js js/notificacoes.js js/excluir-conta.js js/modal-dados-saude.js js/lgpd-consentimentos.js js/mapas-acao.js js/mapa-molde.js
+# ⚙️ Ajustes | js/screens/tela-ajustes.js js/screens/tela-manual.js js/manual-agente.js js/feedback.js js/contato-perfil.js js/biometria.js js/bloqueio.js js/modal-biometria.js js/notificacoes.js js/excluir-conta.js js/modal-dados-saude.js js/lgpd-consentimentos.js
 (perfil, avisos, dados da conta e este manual)
 - [[👤 Meu perfil]]: foto, nome, apelido, nascimento, sexo, altura, peso e WhatsApp. Toque em [[Salvar]] no fim.
 - [[💬 Sugerir melhoria]]: manda uma ideia pro time do Falcon.
@@ -511,8 +515,6 @@ Rifa com link público: cada um escolhe o número e paga por Pix. Caminho: Home 
 - [[📖 Manual de agente pessoal]]: este manual.
 - [[Rever tutorial de boas-vindas]]: passa pelo app de novo, do começo.
 - [[Bloqueio biométrico]]: só a pessoa liga ou desliga.
-- [[🗺️ Mapas de ação]]: aparece só pro administrador. Toque em [[＋ Novo mapa]], preencha o cliente e toque em cada etapa: o mapa já abre com o castelo inteiro na ordem certa (terreno, identidade de marca, mecanismo de vendas, posicionamento, produtos, financeiro e jornada de vendas), e falta só o modelo daquele negócio. O caixa rápido (ir direto no high ticket) e a recorrência são opcionais: se o cliente não precisa, tire a etapa no ✕. Cada etapa tem também o material de apoio (explicação, perguntas prontas, frases e mensagens), que o cliente abre em "Como fazer, mastigado". Ele vem do [[🏰 Molde do castelo]]: abra, cole o texto em [[Colar o mapa inteiro]], toque em [[Separar em etapas]] e em [[Salvar molde]]. Mapa novo já nasce com o material, e num mapa antigo use [[Puxar o material de apoio]]. Dá pra usar [[Copiar o castelo em branco]], preencher fora e trazer de volta em [[Colar o mapa inteiro]] e [[Separar em etapas]]. Toque em [[Salvar mapa]] (pode ser pela metade). Com todas as etapas prontas, [[Mandar no WhatsApp]] ou [[Copiar link]]. O passo a passo abre pro cliente quando o pagamento entra ou com [[Marcar como pago]].
-- [[🏰 Castelos]]: aparece só pro administrador. Mostra todos os castelos, a etapa de cada pessoa, quem parou e as dúvidas novas, que ficam no alto. Toque na pessoa pra ler o castelo, usar [[Mandar resposta]] e escolher o grupo. Em [[👥 Grupos]] se cria o grupo e se escolhe o mentor.
 - [[Forçar atualização]]: use quando o app parecer velho ou travado. Os dados continuam salvos.
 - [[Excluir minha conta]]: apaga tudo pra sempre. O agente nunca toca aqui.
 

@@ -3,7 +3,7 @@
 -- Rodar no SQL Editor do Supabase, depois do sql/mapas-acao.sql. Pode rodar de novo sem problema.
 --   • Cada pessoa lê e escreve só o castelo dela.
 --   • Acompanha (lê e responde dúvida, sem mudar o castelo): o adm, todos; o mentor de um grupo, só o grupo dele.
---   • O material de apoio só entra por um mapa pago (castelo_puxar_mapa).
+--   • O castelo só nasce de um mapa pago (castelo_puxar_mapa), e começa do zero.
 -- ════════════════════════════════════════════════════════════════
 
 -- ── 1) TABELAS ──────────────────────────────────────────────────
@@ -18,7 +18,7 @@ create table if not exists public.castelos (
   dono       uuid primary key default auth.uid() references auth.users(id) on delete cascade,
   nome       text not null default '',
   negocio    text not null default '',
-  etapas     jsonb not null default '[]'::jsonb,   -- igual à do mapa + pronta (data em que a pessoa marcou)
+  etapas     jsonb not null default '[]'::jsonb,   -- a do mapa + guia (o que o mapa diz), modelo (o que a pessoa escreve) e pronta (quando marcou)
   mapa_id    uuid references public.mapas_acao(id) on delete set null,
   grupo      uuid references public.castelo_grupos(id) on delete set null,
   aviso_em   timestamptz not null default now(),   -- quando leu o aviso de quem vê o castelo
@@ -66,13 +66,11 @@ create policy "castelo_grupos_mentor" on public.castelo_grupos for select to aut
 
 -- A pessoa não escolhe grupo nem mapa: essas colunas só mudam pelas funções abaixo
 grant select on public.castelos to authenticated;
-grant insert (nome, negocio, etapas) on public.castelos to authenticated;
 grant update (nome, negocio, etapas, mudado_em) on public.castelos to authenticated;
 drop policy if exists "castelos_ver" on public.castelos;
 create policy "castelos_ver" on public.castelos for select to authenticated
   using (dono = auth.uid() or public.castelo_acompanho(dono));
-drop policy if exists "castelos_criar" on public.castelos;
-create policy "castelos_criar" on public.castelos for insert to authenticated with check (dono = auth.uid());
+drop policy if exists "castelos_criar" on public.castelos;   -- castelo só nasce de um mapa pago
 drop policy if exists "castelos_mudar" on public.castelos;
 create policy "castelos_mudar" on public.castelos for update to authenticated
   using (dono = auth.uid()) with check (dono = auth.uid());
@@ -87,7 +85,15 @@ create policy "castelo_recados_mandar" on public.castelo_recados for insert to a
   with check (autor = auth.uid() and case when do_mentor then public.castelo_acompanho(dono) else dono = auth.uid() end);
 
 -- ── 4) FUNÇÕES ──────────────────────────────────────────────────
--- Traz o mapa pago pro castelo de quem está com o app aberto. O que já estava marcado como pronto continua.
+-- Só os rótulos do modelo ("Cores:"): a pessoa constrói com as palavras dela
+create or replace function public.castelo_em_branco(p text)
+returns text language sql immutable as $$
+  select coalesce(string_agg(btrim(split_part(l, ':', 1)) || ':', E'\n' order by i), '')
+  from regexp_split_to_table(coalesce(p, ''), '\n') with ordinality t(l, i) where position(':' in l) > 1;
+$$;
+
+-- Traz o mapa pago pro castelo de quem está com o app aberto. O castelo começa do zero:
+-- o que está no mapa vira guia, e o que a pessoa já escreveu e marcou como pronto continua.
 create or replace function public.castelo_puxar_mapa(p_codigo text)
 returns text language plpgsql security definer set search_path = public as $$
 declare m public.mapas_acao; eu uuid := auth.uid(); velhas jsonb; novas jsonb;
@@ -99,10 +105,11 @@ begin
   if m.pago_em is null then return 'nao_pago'; end if;
   if m.castelo_de is not null and m.castelo_de <> eu then return 'outra_conta'; end if;
   select etapas into velhas from public.castelos where dono = eu;
-  select jsonb_agg(e || jsonb_build_object('pronta', (
-      select v->>'pronta' from jsonb_array_elements(coalesce(velhas, '[]'::jsonb)) v
-      where lower(btrim(v->>'titulo')) = lower(btrim(e->>'titulo')) limit 1)) order by i)
-    into novas from jsonb_array_elements(m.etapas) with ordinality t(e, i);
+  select jsonb_agg(t.e || jsonb_build_object('guia', coalesce(t.e->>'modelo', ''),
+      'modelo', coalesce(o.v->>'modelo', public.castelo_em_branco(t.e->>'modelo')), 'pronta', o.v->>'pronta') order by t.i)
+    into novas from jsonb_array_elements(m.etapas) with ordinality t(e, i)
+    left join lateral (select x.v from jsonb_array_elements(coalesce(velhas, '[]'::jsonb)) x(v)
+      where lower(btrim(x.v->>'titulo')) = lower(btrim(t.e->>'titulo')) limit 1) o on true;
   insert into public.castelos (dono, nome, negocio, etapas, mapa_id) values (eu, m.nome, m.negocio, novas, m.id)
   on conflict (dono) do update set etapas = excluded.etapas, mapa_id = excluded.mapa_id, mudado_em = now(),
     negocio = case when castelos.negocio = '' then excluded.negocio else castelos.negocio end;
@@ -151,7 +158,7 @@ returns jsonb language sql security definer stable set search_path = public as $
   from public.castelos c join public.castelo_grupos g on g.id = c.grupo where c.dono = auth.uid();
 $$;
 
-revoke all on function public.castelo_acompanho(uuid), public.castelo_puxar_mapa(text), public.castelo_li(uuid),
+revoke all on function public.castelo_em_branco(text), public.castelo_acompanho(uuid), public.castelo_puxar_mapa(text), public.castelo_li(uuid),
   public.castelo_por_grupo(uuid, uuid), public.castelo_quem_ve(), public.castelo_lista() from public, anon;
 grant execute on function public.castelo_acompanho(uuid), public.castelo_puxar_mapa(text), public.castelo_li(uuid),
   public.castelo_por_grupo(uuid, uuid), public.castelo_quem_ve(), public.castelo_lista() to authenticated;

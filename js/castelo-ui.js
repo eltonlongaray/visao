@@ -4,8 +4,9 @@
 //   BLOCO 2: o castelo aberto (o meu, pra preencher; o de outra pessoa, só pra ler e responder)
 //   BLOCO 3: primeira vez (aviso de quem vê) e puxar o mapa pago
 //   BLOCO 4: lista de quem acompanha e grupos
-// Abre por Ferramentas › 🏰 Meu castelo e, pro adm, Ajustes › Admin › 🏰 Castelos.
-// Dados: js/castelo.js · etapas em branco: js/mapa-molde.js
+// Abre por Ferramentas › 🏰 Meu castelo e, pro adm, Mentoria › 🏰 Castelos.
+// O castelo nasce de um mapa pago e começa do zero: o mapa aparece como guia embaixo de cada campo.
+// Dados: js/castelo.js
 // ─────────────────────────────────────────────────────────────
 import * as C from './castelo.js';
 import { showToast, confirmModal } from './aviso-tela.js';
@@ -42,6 +43,7 @@ function _erro(j, titulo, e, denovo) {
   j.corpo.innerHTML = `${_topo(titulo)}<div class="ag-erro">Não deu pra abrir.<br><small>${_faltaSql(e) ? 'Esta parte ainda não foi ligada no banco.' : _esc(e.message)}</small><br><br><button class="btn-primary" data-de-novo type="button">Tentar de novo</button></div>`;
   j.corpo.querySelector('[data-de-novo]').onclick = denovo;
 }
+const _guia = t => t ? `<p class="cst-guia"><b>🗺️ No mapa:</b> ${_esc(t)}</p>` : '';
 const _recado = (r, meu) => `<div class="cst-rec${r.do_mentor === meu ? ' meu' : ''}"><b>${r.do_mentor ? 'Mentor' : 'Dúvida'}</b><p>${_esc(r.texto)}</p><small>${_hora(r.criado_em)}</small></div>`;
 
 // === BLOCO 2: O CASTELO ABERTO ===
@@ -81,15 +83,16 @@ function _desenhar(j, c, recados, o) {
     return `${e.pronta ? `✅ Pronta em ${_dia(e.pronta)}` : '✏️ Por fazer'}${n ? ` · 💬 ${meu ? _pl(n, 'resposta nova', 'respostas novas') : _pl(n, 'dúvida nova', 'dúvidas novas')}` : n2 ? ` · 💬 ${n2}` : ''}`; };
   const resumo = () => { const f = prontas(), i = proxima();
     return `<b>${f} de ${_pl(L.length, 'etapa pronta', 'etapas prontas')}</b><div class="cst-barra"><i style="width:${L.length ? Math.round(f / L.length * 100) : 0}%"></i></div>${i < 0 ? '<span>🏰 Castelo de pé!</span>' : `<span>${meu ? 'Agora' : 'Está em'}: ${i + 1}. ${_esc(L[i].titulo)}</span>`}`; };
-  const modelo = (e, i) => { const l = C.linhasModelo(e); if (!l.length) return '';
-    return `<div class="cst-tit">${meu ? 'O teu modelo' : 'O modelo'}</div>${meu
-      ? l.map(([r, v], k) => `<label class="input-field"><div class="input-field-label">${_esc(r || 'Anotação')}</div><textarea data-linha="${i}-${k}" rows="1">${_esc(v)}</textarea></label>`).join('')
-      : `<dl class="cst-dl">${l.map(([r, v]) => `<div>${r ? `<dt>${_esc(r)}</dt>` : ''}<dd${v ? '' : ' class="vazio"'}>${_esc(v || 'Em branco')}</dd></div>`).join('')}</dl>`}`; };
+  const modelo = (e, i) => { const l = C.linhasModelo(e), g = C.guiaDe(e); if (!l.length) return '';
+    return `<div class="cst-tit">${meu ? 'Constrói com as tuas palavras' : 'O que a pessoa construiu'}</div>${meu
+      ? l.map(([r, v], k) => `<label class="input-field"><div class="input-field-label">${_esc(r || 'Anotação')}</div><textarea data-linha="${i}-${k}" rows="1" placeholder="Escreve aqui">${_esc(v)}</textarea></label>${_guia(g[r])}`).join('')
+      : `<dl class="cst-dl">${l.map(([r, v]) => `<div>${r ? `<dt>${_esc(r)}</dt>` : ''}<dd${v ? '' : ' class="vazio"'}>${_esc(v || 'Em branco')}</dd>${_guia(g[r])}</div>`).join('')}</dl>`}`; };
   const etapa = (e, i) => { const p = C.partesEtapa(e);
     return `${e.andar && e.andar !== L[i - 1]?.andar ? `<div class="mpa-andar">${_esc(e.andar)}</div>` : ''}<details class="mpa-etapa" data-i="${i}"><summary><span><b>${i + 1}. ${_esc(e.titulo)}</b><small data-sit>${sit(e)}</small></span></summary>
-      ${e.resumo ? `<p class="cst-resumo">${_esc(e.resumo)}</p>` : ''}${modelo(e, i)}
+      ${e.resumo ? `<p class="cst-resumo">${_esc(e.resumo)}</p>` : ''}
       ${p.fazer ? `<div class="cst-tit">O que fazer</div><div class="cst-texto">${_linhas(p.fazer)}</div>` : ''}
       ${p.blocos.length ? `<details class="cst-apoio"><summary>Como fazer, mastigado</summary>${p.blocos.map(b => `${b.titulo ? `<h4>${_esc(b.titulo)}</h4>` : ''}<div class="cst-texto">${_linhas(b.texto)}</div>`).join('')}</details>` : ''}
+      ${modelo(e, i)}
       <div class="cst-tit">${meu ? 'Dúvidas desta etapa' : 'Conversa desta etapa'}</div>
       <div data-conversa>${doEtapa(e).map(r => _recado(r, !meu)).join('')}</div>
       <label class="input-field"><div class="input-field-label">${meu ? 'Tua dúvida' : 'Tua resposta'}</div><textarea data-duvida rows="2" maxlength="2000" placeholder="${meu ? 'O que travou nesta etapa?' : 'Responde ou deixa um comentário'}"></textarea></label>
@@ -104,7 +107,7 @@ function _desenhar(j, c, recados, o) {
     ${meu ? `<label class="input-field"><div class="input-field-label">Teu negócio</div><input data-negocio value="${_esc(c.negocio)}" maxlength="120" placeholder="Ex.: Estúdio de sobrancelhas" autocomplete="off"></label>` : ''}
     ${!meu && o.ehAdm ? `<label class="input-field"><div class="input-field-label">Grupo</div><select data-por-grupo><option value="">Sem grupo</option>${o.grupos.map(g => `<option value="${g.id}"${g.id === c.grupo ? ' selected' : ''}>${_esc(g.nome)}</option>`).join('')}</select></label>` : ''}
     ${L.map(etapa).join('')}
-    ${meu ? `${_mapaHtml(c.mapa_id)}<p class="mpa-dica">🔒 ${quem}</p>` : ''}</div>
+    ${meu ? `${_mapaHtml}<p class="mpa-dica">🔒 ${quem}</p>` : ''}</div>
     ${meu ? '<div class="cst-salvo" data-salvo aria-live="polite">Salva sozinho</div>' : ''}`;
 
   // Gravar sozinho, um pouco depois da última letra
@@ -154,22 +157,17 @@ function _desenhar(j, c, recados, o) {
     try { await C.porNoGrupo(c.dono, ev.target.value); c.grupo = ev.target.value || null; showToast('Grupo salvo', 'success'); }
     catch (x) { ev.target.value = c.grupo || ''; showToast('Não salvou: ' + x.message, 'error'); }
   };
-  if (meu) _ligarMapa(corpo, async () => {
-    if (L.some(e => C.linhasModelo(e).some(([, v]) => v)) && !await confirmModal({ title: 'Trocar o que está no castelo?', message: 'O que tu escreveu nos modelos sai e entra o que está no mapa. As etapas prontas continuam prontas.', confirmText: 'Trocar' })) return false;
-    if (await grava()) return true;
-    showToast('Ainda tem coisa pra salvar. Confere a internet e tenta de novo.', 'error'); return false;
-  }, o.carregar);
+  if (meu) _ligarMapa(corpo, async () => await grava() || (showToast('Ainda tem coisa pra salvar. Confere a internet e tenta de novo.', 'error'), false), o.carregar);
   // Quem abriu já viu: a marca de novo some na próxima vez
   if (novos(recados)) C.marcarLidos(c.dono).catch(() => {});
   return grava;
 }
 
 // === BLOCO 3: PRIMEIRA VEZ E MAPA PAGO ===
-const _mapaHtml = tem => `<details class="mpa-colar" data-mapa><summary>${tem ? 'Meu mapa de ação está ligado ✅' : 'Já tenho meu mapa de ação'}</summary>
-  <p class="mpa-dica">${tem ? 'Se o teu mapa mudou, cola o link de novo pra atualizar.' : 'Cola o link do mapa que tu comprou. O castelo já vem preenchido, com o material de cada etapa.'}</p>
-  <label class="input-field"><div class="input-field-label">Link do mapa</div><input data-link placeholder="https://altasvendasai.github.io/mapa/?c=…" autocomplete="off"></label>
-  <button class="btn-secondary mpa-larg" data-puxar type="button">Trazer meu mapa</button></details>
-  ${tem ? '' : `<a class="btn-secondary mpa-larg cst-link" href="${DIAGNOSTICO}" target="_blank" rel="noopener">Quero um mapa: fazer o diagnóstico grátis</a>`}`;
+const _mapaHtml = `<details class="mpa-colar" data-mapa><summary>Atualizar com o meu mapa</summary>
+  <p class="mpa-dica">Se o teu mapa mudou, cola o link de novo. O que tu já escreveu continua.</p>
+  <label class="input-field"><div class="input-field-label">Link do mapa</div><input data-link placeholder="Cola o link que tu recebeu" autocomplete="off"></label>
+  <button class="btn-secondary mpa-larg" data-puxar type="button">Atualizar o castelo</button></details>`;
 const RESPOSTA = { nao_pago: 'Esse mapa ainda não foi pago.', nao_achei: 'Não achei esse mapa. Confere se o link está inteiro.', outra_conta: 'Esse mapa já está no castelo de outra conta.' };
 function _ligarMapa(corpo, antes, depois) {
   const b = corpo.querySelector('[data-puxar]');
@@ -187,28 +185,23 @@ function _ligarMapa(corpo, antes, depois) {
     b.disabled = false;
   };
 }
+const ANDARES = [['O Terreno', 'De onde tu parte e onde quer chegar'], ['A Fundação', 'Tua marca, o alicerce de tudo'], ['O Mecanismo', 'Por que compram de ti'], ['A Torre', 'Teu posicionamento'], ['O Tesouro', 'Teus produtos'], ['O Cofre', 'Teu financeiro'], ['A Bandeira', 'Do primeiro contato até a venda']];
+const MAPA_LINK = 'falcon_castelo_mapa';   // veio no link da página do mapa (js/inicializador.js)
+const _guardado = () => { try { return localStorage.getItem(MAPA_LINK) || ''; } catch { return ''; } };
 function _primeiraVez(j, carregar) {
   j.corpo.innerHTML = `${_topo('🏰 Meu castelo')}<div class="ag-scroll">
-    <p class="cst-abre">O teu negócio, construído de baixo pra cima.</p>
-    <p class="mpa-dica">São 20 etapas, do ponto de partida até a venda. Em cada uma tu preenche o que é só do teu negócio e marca quando ficar pronta.</p>
-    <div class="cst-aviso"><b>Quem vê o teu castelo</b><p>O Élton acompanha todos os castelos, pra te ajudar. Se tu entrar num grupo, o mentor do grupo também vê.</p><p>Eles veem o que tu escreve aqui e as etapas prontas. Tuas finanças, saúde e rotina continuam só tuas.</p></div>
-    <div class="mpa-tit">Como tu quer começar?</div>
-    <div class="cst-opcao"><b>🗺️ Tenho o mapa de ação</b><p>O castelo já vem preenchido pro teu negócio, com o material de cada etapa.</p>
-      <label class="input-field"><div class="input-field-label">Link do teu mapa</div><input data-link placeholder="Cola o link que tu recebeu" autocomplete="off"></label>
-      <button class="btn-primary mpa-larg" data-puxar type="button">Começar com meu mapa</button></div>
-    <div class="cst-opcao"><b>✏️ Ainda não tenho o mapa</b><p>O castelo começa em branco e tu preenche uma etapa por vez. Se pegar o mapa depois, é só trazer.</p>
-      <button class="btn-secondary mpa-larg" data-comecar type="button">Começar em branco</button>
-      <a class="cst-diag" href="${DIAGNOSTICO}" target="_blank" rel="noopener">Quero um mapa: fazer o diagnóstico grátis</a></div></div>`;
-  const b = j.corpo.querySelector('[data-comecar]');
-  b.onclick = async () => {
-    b.disabled = true; b.textContent = 'Preparando…';
-    try {
-      const [{ lerMapaColado }, { MOLDE_CASTELO }, p] = await Promise.all([import('./mapas-acao.js?v=20261230a'), import('./mapa-molde.js'), getProfile().catch(() => null)]);
-      const etapas = lerMapaColado(MOLDE_CASTELO).map(({ apoio, ...e }) => ({ ...e, pronta: null }));
-      await C.criarCastelo(String(p?.preferredName || p?.fullName || '').trim(), etapas); await carregar();
-    } catch (e) { b.disabled = false; b.textContent = 'Começar em branco'; showToast('Não deu: ' + e.message, 'error'); }
-  };
-  _ligarMapa(j.corpo, async () => true, carregar);
+    <p class="cst-abre">Nada de dica solta. Aqui tu constrói o teu negócio inteiro.</p>
+    <p class="mpa-dica">O mapa mostra o caminho. O castelo é onde tu constrói e guarda tudo, no lugar certo e na ordem certa.</p>
+    <div class="cst-torre">${ANDARES.map(([n, t], i) => `<div style="--i:${i}"><b>${n}</b><span>${t}</span></div>`).reverse().join('')}</div>
+    <p class="mpa-dica">Começa pelo terreno e sobe um andar por vez. São 20 etapas, cada uma com o que fazer e como saber que ficou pronta. No fim, o negócio está de pé, com todos os pilares firmes.</p>
+    <div class="cst-opcao"><b>🗺️ Começar com o meu mapa</b><p>O castelo vem com o mapa de ação. Cola o link que tu recebeu na compra.</p>
+      <label class="input-field"><div class="input-field-label">Link do teu mapa</div><input data-link placeholder="Cola o link aqui" autocomplete="off"></label>
+      <p class="cst-ve">🔒 O Élton vê o teu castelo, pra te ajudar. Se tu entrar num grupo, o mentor do grupo também vê. Tuas finanças, saúde e rotina continuam só tuas.</p>
+      <button class="btn-primary mpa-larg" data-puxar type="button">Entendi, começar meu castelo</button></div>
+    <div class="cst-opcao"><b>Ainda não tenho o mapa</b><p>Tudo começa pelo diagnóstico. É grátis e o resultado sai na hora.</p>
+      <a class="btn-secondary mpa-larg cst-link" href="${DIAGNOSTICO}" target="_blank" rel="noopener">Fazer meu diagnóstico</a></div></div>`;
+  const guardado = _guardado(); if (guardado) j.corpo.querySelector('[data-link]').value = guardado;
+  _ligarMapa(j.corpo, async () => true, () => { try { localStorage.removeItem(MAPA_LINK); } catch { /* sem storage */ } return carregar(); });
 }
 
 // === BLOCO 4: QUEM ACOMPANHA ===
@@ -232,8 +225,8 @@ export async function abrirCastelos() {
       <p class="mpa-sit">${_pl(lista.length, 'castelo', 'castelos')}${n ? ` · 💬 ${_pl(n, 'dúvida nova', 'dúvidas novas')}` : ''}</p>
       ${grupos.length && ehAdm ? `<label class="input-field"><div class="input-field-label">Mostrar</div><select data-filtro><option value="">Todos</option>${grupos.map(g => `<option value="${g.id}"${g.id === filtro ? ' selected' : ''}>${_esc(g.nome)}</option>`).join('')}<option value="-"${filtro === '-' ? ' selected' : ''}>Sem grupo</option></select></label>` : ''}
       ${vis.length ? vis.map(x => `<button class="mpa-item" type="button" data-dono="${x.dono}"><b>${_esc(x.nome || 'Sem nome')}</b><span>${_esc([x.negocio, nomeGrupo(x.grupo)].filter(Boolean).join(' · '))}</span>
-        <small>${x.proxima ? `${_esc(_curto(x.andar))}${x.andar ? ' · ' : ''}${x.prontas} de ${x.total} prontas` : '🏰 Castelo de pé'}</small><small>${_parado(x.mudado_em)}${x.com_mapa ? ' · 🗺️ Com mapa' : ''}</small>${x.novas ? `<small class="cst-nova">💬 ${_pl(x.novas, 'dúvida nova', 'dúvidas novas')}</small>` : ''}</button>`).join('')
-        : `<p class="mpa-dica">${lista.length ? 'Ninguém neste grupo ainda.' : 'Ninguém começou o castelo ainda. Quem abrir Ferramentas, Meu castelo aparece aqui.'}</p>`}
+        <small>${x.proxima ? `${_esc(_curto(x.andar))}${x.andar ? ' · ' : ''}${x.prontas} de ${x.total} prontas` : '🏰 Castelo de pé'}</small><small>${_parado(x.mudado_em)}</small>${x.novas ? `<small class="cst-nova">💬 ${_pl(x.novas, 'dúvida nova', 'dúvidas novas')}</small>` : ''}</button>`).join('')
+        : `<p class="mpa-dica">${lista.length ? 'Ninguém neste grupo ainda.' : 'Ninguém começou o castelo ainda. Quem compra o mapa e traz o link pro Falcon aparece aqui.'}</p>`}
       ${ehAdm ? '<button class="btn-secondary mpa-larg" data-grupos type="button">👥 Grupos</button>' : ''}</div>`;
     j.corpo.querySelector('.ag-scroll').scrollTop = rolar;
     if (j.corpo.querySelector('[data-filtro]')) j.corpo.querySelector('[data-filtro]').onchange = e => { filtro = e.target.value; desenhar(); };

@@ -12,6 +12,7 @@
 import { getLeads, salvarLead, criarLeadManual, apagarLead, carregarModelo, digitosDe, resumoPermuta, pessoasPermuta, porLembrete, tirarLembrete } from './mentoria.js';
 import { CAMINHOS, caminhoDe, colunaDe, acaoDe, prazoDe, pendentes, kanbanHtml, isoDia, somaDias, reuniaoTxt } from './mentoria-funil.js';
 import { getAgendaConfig } from './agenda.js';
+import { getProfile } from './banco-dados.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
 import { abrirRelatorio } from './mentoria-relatorio.js?v=14';
@@ -42,6 +43,7 @@ export function abrirRendaExtra() {
 // ═══════════════════════════════════════════════════════════════
 // BLOCO 2: ABRIR A MENTORIA
 // ═══════════════════════════════════════════════════════════════
+let _adm = false, _duvidas = 0;   // 🗺️ Mapas e 🏰 Castelos: só o adm (Élton, 30/12: tudo num lugar só)
 let _fonte = null;   // o card do negócio (pras 📣 Campanhas dele)
 export async function abrirMentoria(fonte = null) {
   _aberto = null; _fonte = fonte; _cam = null; _busca = '';
@@ -60,6 +62,13 @@ export async function abrirMentoria(fonte = null) {
     return;
   }
   desenhar();
+  try {
+    _adm = !!(await getProfile())?.isAdmin;
+    if (!_adm) return;
+    if (_corpo()) desenhar();
+    _duvidas = await import('./castelo.js').then(m => m.duvidasNovas());
+    if (_duvidas && _corpo()) desenhar();
+  } catch { /* sem a parte do adm, a mentoria segue igual */ }
 }
 const _corpo = () => document.querySelector('#mentoria-ov .mt-corpo');
 
@@ -125,6 +134,8 @@ function desenhar() {
     </div>
     <div class="ag-scroll">
       ${_fonte?.id ? '<button class="rd-agenda" data-camp-neg type="button"><span>📣 Campanhas</span><small>Os anúncios desse negócio</small><b>›</b></button>' : ''}
+      ${_adm ? `<button class="rd-agenda" data-mapas type="button"><span>🗺️ Mapas de ação</span><small>Escrever, mandar o link e ver quem pagou</small><b>›</b></button>
+      <button class="rd-agenda" data-castelos type="button"><span>🏰 Castelos</span><small>${_duvidas ? `💬 ${_duvidas} ${_duvidas > 1 ? 'dúvidas novas' : 'dúvida nova'}` : 'Em que etapa cada cliente está'}</small><b>›</b></button>` : ''}
       <div class="mt-stats">
         <div><b>${colegas.length}</b><small>Colegas</small></div>
         <div><b>${emAberto.length}</b><small>Leads</small></div>
@@ -505,6 +516,9 @@ function ligar(corpo) {
     _busca = busca.value; const pos = busca.selectionStart; desenhar();
     const nb = _corpo()?.querySelector('#mt-busca'); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); }
   };
+  const abre = (sel, f) => { const b = corpo.querySelector(sel); if (b) b.onclick = () => f().catch(() => showToast('Sem internet pra abrir', 'error')); };
+  abre('[data-mapas]', () => import('./mapas-acao.js?v=20261230a').then(m => m.abrirMapasAcao()));
+  abre('[data-castelos]', () => import('./castelo-ui.js?v=20261230b').then(m => m.abrirCastelos()));
   corpo.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => { _aberto = _aberto === b.dataset.abrir ? null : b.dataset.abrir; desenhar(); });
   corpo.querySelector('#mt-add')?.addEventListener('click', _adicionar);
   corpo.querySelectorAll('[data-planilha]').forEach(b => b.onclick = () => _planilha(b.dataset.planilha, b));
