@@ -3,7 +3,7 @@
 -- Rodar no SQL Editor do Supabase. Pode rodar de novo sem problema.
 --   • Só o adm lê e escreve a tabela.
 --   • O cliente abre pelo link único e passa pela função mapa_ver: sem pagar,
---     recebe só os títulos e metade do resumo. Pagou, recebe o passo a passo.
+--     recebe só os títulos, o andar e metade do resumo. Pagou, recebe o modelo e o passo a passo.
 -- ════════════════════════════════════════════════════════════════
 create table if not exists public.mapas_acao (
   id           uuid primary key default gen_random_uuid(),
@@ -11,7 +11,7 @@ create table if not exists public.mapas_acao (
   nome         text not null,
   negocio      text not null default '',
   whatsapp     text not null default '',
-  etapas       jsonb not null default '[]'::jsonb,   -- [{titulo, resumo, completo, dificil}]
+  etapas       jsonb not null default '[]'::jsonb,   -- [{titulo, andar, resumo, modelo, completo, dificil}]
   valor        numeric(10,2) not null default 97,
   payment_id   text,                                 -- Pix do Mercado Pago que está valendo
   pix_copia    text,
@@ -52,8 +52,8 @@ begin
   pago := m.pago_em is not null;
   return jsonb_build_object('nome', m.nome, 'negocio', m.negocio, 'pago', pago, 'etapas', (
     select jsonb_agg(case when pago
-      then jsonb_build_object('titulo', e->>'titulo', 'resumo', e->>'resumo', 'completo', e->>'completo', 'dificil', coalesce((e->>'dificil')::boolean, false))
-      else jsonb_build_object('titulo', e->>'titulo', 'previa', public.mapa_metade(e->>'resumo')) end order by i)
+      then jsonb_build_object('titulo', e->>'titulo', 'andar', e->>'andar', 'resumo', e->>'resumo', 'modelo', e->>'modelo', 'completo', e->>'completo', 'dificil', coalesce((e->>'dificil')::boolean, false))
+      else jsonb_build_object('titulo', e->>'titulo', 'andar', e->>'andar', 'previa', public.mapa_metade(e->>'resumo')) end order by i)
     from jsonb_array_elements(m.etapas) with ordinality t(e, i)));
 end $$;
 revoke all on function public.mapa_ver(text) from public;

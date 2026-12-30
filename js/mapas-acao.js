@@ -4,11 +4,13 @@
 //   BLOCO 1: dados (tabela mapas_acao, só o adm)   BLOCO 2: ler o mapa colado
 //   BLOCO 3: abrir e lista                         BLOCO 4: escrever o mapa
 //   BLOCO 5: ações (link, WhatsApp, pago, apagar)
+// Mapa novo já abre com o castelo inteiro (js/mapa-molde.js): a ordem é fixa, o "modelo" é de cada negócio.
 // SQL: sql/mapas-acao.sql · Pix: supabase/functions/mapa-pix · página do cliente: altasvendasai.github.io/mapa/
 // ─────────────────────────────────────────────────────────────
 import { supabase } from './config-supabase.js';
 import { showToast, confirmModal } from './aviso-tela.js';
 import { trapModalBack } from './modal-voltar.js';
+import { MOLDE_CASTELO } from './mapa-molde.js';
 
 // === BLOCO 1: DADOS ===
 const PAGINA = 'https://altasvendasai.github.io/mapa/?c=';
@@ -26,6 +28,7 @@ const VOLTAR = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stro
 
 // === BLOCO 2: LER O MAPA COLADO ===
 // Cada linha que começa com # (ou "Etapa 1:") abre uma etapa. "Resumo:" até a linha em branco ou "Passo a passo:" é o resumo.
+// "Andar: ..." diz a parte do castelo. "Modelo:" abre as linhas "Rótulo: conteúdo", que são só daquele negócio.
 // "(difícil)" no título liga o botão da mentoria.
 export function lerMapaColado(texto) {
   const etapas = []; let e = null, parte = 'resumo';
@@ -33,11 +36,14 @@ export function lerMapaColado(texto) {
     const l = crua.replace(/\*\*/g, '').trim();
     const t = l.match(/^#{1,4}\s*(?:etapa\s*\d+\s*[:.–—-]\s*)?(.+)$/i) || l.match(/^etapa\s*\d+\s*[:.–—-]\s*(.+)$/i);
     if (t) {
-      e = { titulo: t[1].replace(/\s*\(dif[ií]cil\)\s*/i, '').trim(), resumo: '', completo: '', dificil: /\(dif[ií]cil\)/i.test(t[1]) };
+      e = { titulo: t[1].replace(/\s*\(dif[ií]cil\)\s*/i, '').trim(), andar: '', resumo: '', modelo: '', completo: '', dificil: /\(dif[ií]cil\)/i.test(t[1]) };
       etapas.push(e); parte = 'resumo'; continue;
     }
     if (!e) continue;
     const r = l.match(/^resumo\s*:\s*(.*)$/i), p = l.match(/^passo a passo\s*:\s*(.*)$/i);
+    const a = l.match(/^andar\s*:\s*(.+)$/i), mo = l.match(/^modelo\s*:\s*(.*)$/i);
+    if (a && !e.andar) { e.andar = a[1]; continue; }
+    if (mo) { parte = 'modelo'; e.modelo = mo[1]; continue; }
     if (r) { parte = 'resumo'; e.resumo = r[1]; continue; }
     if (p) { parte = 'completo'; e.completo = p[1]; continue; }
     if (!l) { if (parte === 'resumo' && e.resumo) parte = 'completo'; continue; }
@@ -47,11 +53,15 @@ export function lerMapaColado(texto) {
   }
   return etapas.filter(x => x.titulo);
 }
+// Linhas do modelo que ainda estão só com o rótulo ("Cores:")
+const _vazias = e => String(e.modelo || '').split('\n').map(l => l.trim()).filter(l => /:$/.test(l));
+const _pronta = e => !!(e.titulo && e.resumo && e.completo) && !_vazias(e).length;
 
 // === BLOCO 3: ABRIR E LISTA ===
 let _mapas = [], _m = null, _corpo = null, _fechar = null, _antes = '';
 const _situacao = m => m.pago_em ? `✅ Pagou em ${_dia(m.pago_em)}${m.pago_como === 'manual' ? ' (tu marcou)' : ''}`
   : !m.etapas.length ? '✏️ Rascunho, sem etapas'
+  : !m.etapas.every(_pronta) ? `✏️ Rascunho: ${m.etapas.filter(_pronta).length} de ${m.etapas.length} etapas prontas`
   : m.aberto_em ? `👀 Abriu em ${_dia(m.aberto_em)}, não pagou` : '📨 Ainda não abriu o link';
 
 export async function abrirMapasAcao() {
@@ -81,19 +91,20 @@ function lista() {
       ${_mapas.length ? _mapas.map(m => `<button class="mpa-item" type="button" data-id="${m.id}"><b>${_esc(m.nome)}</b><span>${_esc(m.negocio)}</span><small>${_situacao(m)}</small></button>`).join('')
         : '<p class="mpa-dica">Cada cliente ganha um link só dele. Ele vê a prévia e o passo a passo abre quando pagar.</p>'}</div>`;
   _corpo.querySelector('[data-voltar]').onclick = () => _fechar();
-  _corpo.querySelector('[data-novo]').onclick = () => editar({ nome: '', negocio: '', whatsapp: '', etapas: [] });
+  _corpo.querySelector('[data-novo]').onclick = () => editar({ nome: '', negocio: '', whatsapp: '', etapas: lerMapaColado(MOLDE_CASTELO) });
   _corpo.querySelectorAll('[data-id]').forEach(b => b.onclick = () => editar(_mapas.find(m => m.id === b.dataset.id)));
 }
 
 // === BLOCO 4: ESCREVER O MAPA ===
 const _campo = (rotulo, k, v, extra = '') => `<label class="input-field"><div class="input-field-label">${rotulo}</div><input data-k="${k}" value="${_esc(v)}" ${extra}></label>`;
 const _area = (rotulo, k, v, dica, linhas) => `<label class="input-field"><div class="input-field-label">${rotulo}</div><textarea data-k="${k}" rows="${linhas}" placeholder="${_esc(dica)}">${_esc(v)}</textarea></label>`;
+const _falta = e => { const v = _vazias(e).length; return _pronta(e) ? '✅ Pronta' : v ? `✏️ Falta preencher ${v} ${v > 1 ? 'linhas' : 'linha'} do modelo` : '✏️ Falta título, resumo ou passo a passo'; };
 const _foto = () => JSON.stringify([_m.nome, _m.negocio, _m.whatsapp, _m.etapas]);
 
 function editar(m) {
   _m = JSON.parse(JSON.stringify(m)); _antes = _foto(); desenhar();
 }
-function desenhar(rolar = 0) {
+function desenhar(rolar = 0, abertas = []) {
   const m = _m, n = m.etapas.length;
   _corpo.innerHTML = `${_topo(m.id ? _esc(m.nome) : 'Novo mapa')}
     <div class="ag-scroll">
@@ -105,42 +116,52 @@ function desenhar(rolar = 0) {
       ${_campo('Negócio', 'negocio', m.negocio, 'placeholder="Ex.: Estúdio de sobrancelhas" autocomplete="off"')}
       ${_campo('WhatsApp com DDD', 'whatsapp', m.whatsapp, 'inputmode="tel" autocomplete="off"')}
       <div class="mpa-tit">Etapas do mapa</div>
-      ${m.etapas.map((e, i) => `<section class="mpa-etapa" data-i="${i}">
-        <div class="mpa-etapa-top"><b>Etapa ${i + 1}</b><span>
-          <button type="button" data-sobe aria-label="Subir a etapa ${i + 1}"${i ? '' : ' disabled'}>↑</button><button type="button" data-desce aria-label="Descer a etapa ${i + 1}"${i < n - 1 ? '' : ' disabled'}>↓</button><button type="button" data-tira aria-label="Tirar a etapa ${i + 1}">✕</button></span></div>
+      <p class="mpa-dica">A ordem e a lógica são as mesmas pra todo mundo. O que muda é o <b>modelo</b> de cada etapa.</p>
+      ${m.etapas.map((e, i) => `${e.andar && e.andar !== m.etapas[i - 1]?.andar ? `<div class="mpa-andar">${_esc(e.andar)}</div>` : ''}<details class="mpa-etapa" data-i="${i}"${abertas.includes(i) ? ' open' : ''}>
+        <summary><span><b>${i + 1}. ${_esc(e.titulo || 'Etapa nova')}</b><small data-falta>${_falta(e)}</small></span></summary>
+        <div class="mpa-etapa-top">
+          <button type="button" data-sobe aria-label="Subir a etapa ${i + 1}"${i ? '' : ' disabled'}>↑</button><button type="button" data-desce aria-label="Descer a etapa ${i + 1}"${i < n - 1 ? '' : ' disabled'}>↓</button><button type="button" data-tira aria-label="Tirar a etapa ${i + 1}">✕</button></div>
+        ${_area('Modelo deste negócio (só depois de pagar)', 'modelo', e.modelo, 'Rótulo: o que é só deste cliente', Math.max(6, String(e.modelo || '').split('\n').length + 3))}
         ${_campo('Título', 'titulo', e.titulo, 'autocomplete="off"')}
-        ${_area('Resumo (o cliente vê metade antes de pagar)', 'resumo', e.resumo, 'De 3 a 5 linhas, com conteúdo de verdade', 4)}
+        ${_campo('Andar do castelo', 'andar', e.andar, 'autocomplete="off"')}
+        ${_area('Resumo (o cliente vê metade antes de pagar)', 'resumo', e.resumo, 'De 3 a 5 linhas, com conteúdo de verdade', 6)}
         ${_area('Passo a passo (só depois de pagar)', 'completo', e.completo, '1. Primeiro passo\n2. Segundo passo\nPronto quando: …', 7)}
-        <label class="mpa-dif"><input type="checkbox" data-dif${e.dificil ? ' checked' : ''}> Etapa difícil: mostra o botão da mentoria</label></section>`).join('')}
+        <label class="mpa-dif"><input type="checkbox" data-dif${e.dificil ? ' checked' : ''}> Etapa difícil: mostra o botão da mentoria</label></details>`).join('')}
       <button class="btn-secondary mpa-larg" data-mais type="button">＋ Etapa</button>
-      <details class="mpa-colar"${n ? '' : ' open'}><summary>Colar o mapa inteiro</summary>
-        <p class="mpa-dica">Cada etapa começa com #. Escreve (difícil) no título pra ligar o botão da mentoria.</p>
-        <label class="input-field"><div class="input-field-label">Texto do mapa</div><textarea data-colado rows="8" placeholder="${_esc('# Título da etapa\nResumo: do que se trata\nPasso a passo:\n1. Primeiro passo\n2. Segundo passo')}"></textarea></label>
+      <details class="mpa-colar" data-colar${n ? '' : ' open'}><summary>Colar o mapa inteiro</summary>
+        <p class="mpa-dica">Copia o castelo, preenche fora daqui e cola pronto. Cada etapa começa com #. Escreve (difícil) no título pra ligar o botão da mentoria.</p>
+        <button class="btn-secondary mpa-larg" data-molde type="button">Copiar o castelo em branco</button>
+        <label class="input-field"><div class="input-field-label">Texto do mapa</div><textarea data-colado rows="8" placeholder="${_esc('# Título da etapa\nAndar: parte do castelo\nResumo: do que se trata\nModelo:\nRótulo: o que é só deste negócio\nPasso a passo:\n1. Primeiro passo\n2. Segundo passo')}"></textarea></label>
         <button class="btn-secondary mpa-larg" data-separar type="button">Separar em etapas</button></details>
       ${m.id ? '<button class="mpa-apagar" data-apagar type="button">Apagar mapa</button>' : ''}
     </div>
     <div class="mpa-pe"><button class="btn-primary" data-salvar type="button">Salvar mapa</button></div>`;
   const q = s => _corpo.querySelector(s), rolo = q('.ag-scroll'); rolo.scrollTop = rolar;
-  const troca = f => { f(); desenhar(rolo.scrollTop); };
+  const abre = () => [..._corpo.querySelectorAll('details[data-i][open]')].map(d => +d.dataset.i);
   _corpo.querySelectorAll('[data-k]').forEach(c => c.oninput = () => {
     const s = c.closest('[data-i]'); (s ? m.etapas[+s.dataset.i] : m)[c.dataset.k] = c.value;
+    if (s) s.querySelector('[data-falta]').textContent = _falta(m.etapas[+s.dataset.i]);
   });
   _corpo.querySelectorAll('[data-i]').forEach(s => {
-    const i = +s.dataset.i, muda = d => troca(() => { m.etapas.splice(i + d, 0, m.etapas.splice(i, 1)[0]); });
+    const i = +s.dataset.i, muda = d => { const ab = abre().map(x => x === i ? i + d : x === i + d ? i : x); m.etapas.splice(i + d, 0, m.etapas.splice(i, 1)[0]); desenhar(rolo.scrollTop, ab); };
     s.querySelector('[data-dif]').onchange = e => { m.etapas[i].dificil = e.target.checked; };
     s.querySelector('[data-sobe]').onclick = () => muda(-1);
     s.querySelector('[data-desce]').onclick = () => muda(1);
     s.querySelector('[data-tira]').onclick = async () => {
       const e = m.etapas[i];
       if ((e.titulo || e.resumo || e.completo) && !await confirmModal({ title: `Tirar a etapa ${i + 1}?`, message: 'Só vale depois que tu salvar o mapa.', confirmText: 'Tirar', danger: true })) return;
-      troca(() => m.etapas.splice(i, 1));
+      const ab = abre().filter(x => x !== i).map(x => x > i ? x - 1 : x); m.etapas.splice(i, 1); desenhar(rolo.scrollTop, ab);
     };
   });
   q('[data-voltar]').onclick = async () => {
     if (_foto() !== _antes && !await confirmModal({ title: 'Sair sem salvar?', message: 'O que tu mudou nesse mapa se perde.', confirmText: 'Sair', cancelText: 'Continuar aqui', danger: true })) return;
     lista();
   };
-  q('[data-mais]').onclick = () => { m.etapas.push({ titulo: '', resumo: '', completo: '', dificil: false }); desenhar(rolo.scrollTop); [..._corpo.querySelectorAll('.mpa-etapa')].pop().scrollIntoView(); };
+  q('[data-mais]').onclick = () => { m.etapas.push({ titulo: '', andar: m.etapas[n - 1]?.andar || '', resumo: '', modelo: '', completo: '', dificil: false }); desenhar(rolo.scrollTop, [...abre(), n]); [..._corpo.querySelectorAll('.mpa-etapa')].pop().scrollIntoView(); };
+  q('[data-molde]').onclick = async () => {
+    try { await navigator.clipboard.writeText(MOLDE_CASTELO); showToast('Castelo copiado', 'success'); }
+    catch { showToast('Não consegui copiar', 'error'); }
+  };
   q('[data-separar]').onclick = async () => {
     const novas = lerMapaColado(q('[data-colado]').value);
     if (!novas.length) return showToast('Não achei nenhuma etapa. Cada uma precisa começar com #.', 'error');
@@ -153,27 +174,28 @@ function desenhar(rolar = 0) {
 }
 
 async function salvar(ev) {
-  const d = { nome: _m.nome.trim(), negocio: _m.negocio.trim(), whatsapp: _m.whatsapp.trim(), etapas: _m.etapas.map(e => ({ titulo: e.titulo.trim(), resumo: e.resumo.trim(), completo: e.completo.trim(), dificil: !!e.dificil })) };
+  const d = { nome: _m.nome.trim(), negocio: _m.negocio.trim(), whatsapp: _m.whatsapp.trim(), etapas: _m.etapas.map(e => ({ titulo: e.titulo.trim(), andar: String(e.andar || '').trim(), resumo: e.resumo.trim(), modelo: String(e.modelo || '').trim(), completo: e.completo.trim(), dificil: !!e.dificil })) };
   if (d.nome.length < 2) return showToast('Coloca o nome do cliente', 'error');
-  const ruim = d.etapas.findIndex(e => !e.titulo || !e.resumo || !e.completo);
-  if (ruim >= 0) return showToast(`Falta preencher a etapa ${ruim + 1}: título, resumo e passo a passo`, 'error');
   const b = ev.currentTarget; b.disabled = true; b.textContent = 'Salvando…';
   try {
     const novo = await gravar(_m.id, d), i = _mapas.findIndex(x => x.id === novo.id);
     i < 0 ? _mapas.unshift(novo) : _mapas[i] = novo;
-    editar(novo); showToast('Mapa salvo', 'success');
+    const ab = [..._corpo.querySelectorAll('details[data-i][open]')].map(x => +x.dataset.i), rolar = _corpo.querySelector('.ag-scroll').scrollTop;
+    editar(novo); desenhar(rolar, ab); showToast('Mapa salvo', 'success');
   } catch (e) { b.disabled = false; b.textContent = 'Salvar mapa'; showToast('Não salvou: ' + e.message, 'error'); }
 }
 
 // === BLOCO 5: AÇÕES ===
 const _salvo = () => _foto() === _antes || (showToast('Salva o mapa primeiro, pra o cliente ver a versão certa', 'error'), false);
+// Dá pra salvar pela metade, mas o link só sai com o castelo inteiro preenchido
+const _inteiro = () => { const i = _m.etapas.findIndex(e => !_pronta(e)); return i < 0 || (showToast(`Antes de mandar, termina a etapa ${i + 1}: ${_m.etapas[i].titulo || 'sem título'}`, 'error'), false); };
 async function copiar() {
-  if (!_salvo()) return;
+  if (!_salvo() || !_inteiro()) return;
   try { await navigator.clipboard.writeText(PAGINA + _m.codigo); showToast('Link copiado', 'success'); }
   catch { showToast('Não consegui copiar. Usa o botão do WhatsApp.', 'error'); }
 }
 function mandar() {
-  if (!_salvo()) return;
+  if (!_salvo() || !_inteiro()) return;
   const d = _digitos(_m.whatsapp);
   if (d.length < 10) return showToast('Confere o WhatsApp com DDD', 'error');
   window.open(`https://wa.me/55${d}?text=${encodeURIComponent(`Oi, ${_m.nome.split(' ')[0]}! Teu mapa de ação ficou pronto. A prévia tá aqui: ${PAGINA}${_m.codigo}`)}`, '_blank', 'noopener');

@@ -10694,9 +10694,16 @@ body:has(.mn-ov) #visao-pet { display: none; }   /* o falcão flutuante cobriria
 .mpa-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .mpa-duo button { margin: 0; padding: 12px 8px; font-size: 14px; }
 .mpa-tit { font-size: 17px; font-weight: 800; margin: 22px 0 10px; }
-.mpa-etapa { border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 14px; }
-.mpa-etapa-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.mpa-etapa-top span { display: flex; gap: 6px; }
+.mpa-etapa { border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+.mpa-andar { font-size: 14px; font-weight: 800; color: var(--accent); margin: 20px 0 8px; }
+.mpa-etapa summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mpa-etapa summary::-webkit-details-marker { display: none; }
+.mpa-etapa summary::after { content: '▾'; color: var(--muted); }
+.mpa-etapa[open] summary::after { content: '▴'; }
+.mpa-etapa summary b, .mpa-etapa summary small { display: block; overflow-wrap: anywhere; }
+.mpa-etapa summary b { font-size: 15px; }
+.mpa-etapa summary small { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.mpa-etapa-top { display: flex; justify-content: flex-end; gap: 6px; margin: 10px 0; }
 .mpa-etapa-top button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 16px; cursor: pointer; }
 .mpa-etapa-top button:disabled { opacity: .3; cursor: default; }
 .mpa-dif { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 4px 0; }

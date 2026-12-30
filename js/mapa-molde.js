@@ -1,0 +1,247 @@
+// ─── ÍNDICE ──────────────────────────────────────────────────
+// 🏰 MOLDE DO MAPA DE AÇÃO: o castelo que todo cliente sobe, na mesma ordem.
+// A lógica é a do método (identidade de marca, mecanismo de vendas, posicionamento, produtos, jornada).
+// O que muda de negócio pra negócio é o "Modelo" de cada etapa: ali entra o que é só daquele cliente.
+// Formato: o mesmo do "Colar o mapa inteiro" (js/mapas-acao.js, BLOCO 2).
+// O repositório é público: aqui só vai a lógica, nunca conteúdo de cliente.
+// ─────────────────────────────────────────────────────────────
+export const MOLDE_CASTELO = `
+# Ponto de partida e meta
+Andar: O Terreno: de onde tu parte
+Resumo: Antes de levantar parede, a gente mede o terreno: quanto entra hoje, quanto sobra e quantas horas por semana tu tem de verdade pra construir. A meta sai desses números, e cada etapa daqui pra frente existe pra chegar nela.
+Modelo:
+Hoje:
+Meta em 6 meses:
+Horas por semana pra construir:
+O que mais trava:
+Passo a passo:
+1. Lança no Falcon o que entrou e o que saiu no mês passado.
+2. Escreve a meta de 6 meses e divide em metas de mês.
+3. Reserva na agenda as horas da semana só pra este mapa.
+Pronto quando: tu sabe dizer de cabeça quanto falta por mês.
+
+# Caixa rápido
+Andar: O Terreno: de onde tu parte
+Resumo: Construção precisa de dinheiro entrando. Por isso a primeira venda sai antes do castelo pronto: uma oferta completa, sob medida e com poucas vagas, pra quem já te conhece e confia em ti. Sem anúncio e sem página.
+Modelo:
+A oferta:
+Pra quem:
+Preço e vagas:
+A mensagem:
+Passo a passo:
+1. Separa no Falcon os clientes que já compraram e gostaram.
+2. Chama 10 por dia, pelo nome, com a mensagem acima.
+3. Quem responder recebe a oferta e dois horários pra conversar.
+4. Quem não responder em 3 dias recebe só mais um recado.
+Pronto quando: as vagas fecharam ou a lista inteira foi chamada.
+
+# Teus arquétipos
+Andar: Andar 1, A Fundação: identidade de marca
+Resumo: Arquétipo é a personalidade da tua marca. São três, cada um com um papel: o Destino é o porquê, o Veículo é o que tu usa pra levar o cliente até lá e o Jeito é como tu fala e atende. É isso que faz a pessoa lembrar de ti, e não só do teu serviço.
+Modelo:
+Destino, o porquê:
+Veículo, o quê:
+Jeito, o como:
+Valores que não se negociam:
+Passo a passo:
+1. Lê os três em voz alta e conta uma história tua que prove cada um.
+2. Reescreve a tua mensagem de boas-vindas no Jeito da marca.
+3. Antes de postar, pergunta: isso combina com os três?
+Pronto quando: tu explica a tua marca em três palavras sem pensar.
+
+# A cara da marca
+Andar: Andar 1, A Fundação: identidade de marca
+Resumo: Os arquétipos viram coisas que dá pra ver: cores, letras, imagens e os superpoderes que a marca mostra em tudo. Quando a foto, o atendimento e o preço contam a mesma história, o cliente confia antes de perguntar.
+Modelo:
+Cores:
+Letras:
+Imagens que representam:
+Superpoderes da marca:
+Passo a passo:
+1. Troca a foto de perfil e a capa do Instagram pras cores da marca.
+2. Cria três modelos de post e usa só eles por 30 dias.
+3. Arruma o que o cliente vê primeiro: vitrine, sala ou WhatsApp.
+Pronto quando: teus últimos 9 posts parecem da mesma marca.
+
+# Pra quem é
+Andar: Andar 1, A Fundação: identidade de marca
+Resumo: Marca forte escolhe com quem fala. Aqui a gente define quem é o cliente que mais precisa de ti, o que essa pessoa quer de verdade e do que ela tem medo. Todo o resto do castelo é construído pra ela.
+Modelo:
+Quem é:
+O que essa pessoa quer:
+Do que ela tem medo:
+O que ela já tentou:
+Passo a passo:
+1. Escolhe os 5 melhores clientes que tu já teve.
+2. Pergunta pra cada um por que te escolheu e anota com as palavras dele.
+3. Guarda essas frases na ficha de cada um no Falcon.
+Pronto quando: tu tem 5 frases reais de cliente anotadas.
+
+# O problema que tu resolve
+Andar: Andar 2, O Mecanismo: por que compram de ti
+Resumo: Todo cliente chega com três problemas ao mesmo tempo: o de fora, que ele conta; o de dentro, que ele sente; e o que ele acha injusto passar. Quem fala só do primeiro disputa preço. Quem fala dos três é escolhido.
+Modelo:
+Problema de fora:
+Problema de dentro:
+Eu não deveria ter que:
+No que ele acredita hoje:
+No que ele passa a acreditar:
+Passo a passo:
+1. Escreve o problema em uma frase, sem falar do teu serviço.
+2. Mostra pra 3 clientes e pergunta se é isso mesmo.
+3. Usa a frase aprovada pra abrir o teu próximo post.
+Pronto quando: um cliente responder "parece que tu leu a minha mente".
+
+# De onde o problema vem
+Andar: Andar 2, O Mecanismo: por que compram de ti
+Resumo: O cliente já tentou resolver e não deu certo, e quase sempre foi porque atacou o sintoma. Aqui a gente dá nome à origem do problema e mostra as três consequências que vêm em cadeia. Quem explica a causa vira referência no assunto.
+Modelo:
+Origem do problema:
+Primeira consequência:
+Segunda consequência:
+Terceira consequência:
+Por que as outras soluções falham:
+Passo a passo:
+1. Explica a origem pra alguém de fora em menos de 1 minuto.
+2. Faz um conteúdo pra cada consequência.
+3. Anota qual dos três gerou mais conversa.
+Pronto quando: alguém te chamar dizendo que é exatamente isso.
+
+# Teu mecanismo único
+Andar: Andar 2, O Mecanismo: por que compram de ti
+Resumo: É o jeito que só tu tem de resolver, com nome e três passos. Cada passo responde uma consequência do problema. Com isso, o cliente para de te comparar pelo preço, porque o que tu entrega não tem igual ali do lado.
+Modelo:
+Nome do mecanismo:
+Primeiro passo:
+Segundo passo:
+Terceiro passo:
+Diferenciais:
+Passo a passo:
+1. Escreve os três passos do jeito que tu já trabalha hoje.
+2. Usa o nome do mecanismo em todo atendimento desta semana.
+3. Põe os três passos nas mensagens prontas do Falcon.
+Pronto quando: um cliente repetir o nome do mecanismo sozinho.
+
+# A grande tese e as histórias
+Andar: Andar 3, A Torre: posicionamento
+Resumo: A grande tese é a ideia que tu defende e que segura todas as tuas histórias. Dela saem três tipos de conteúdo: o que atrai, o que conecta e o que vende. Sem tese, cada post fala uma coisa e nenhum fica na memória.
+Modelo:
+A grande tese:
+História que atrai:
+História que conecta:
+História que vende:
+Passo a passo:
+1. Lê a tese e corta tudo que não for a tua fala de verdade.
+2. Grava as três histórias com o celular, sem produção.
+3. Posta uma por semana, nessa ordem.
+Pronto quando: as três histórias estiverem no ar.
+
+# Como tu te apresenta
+Andar: Andar 3, A Torre: posicionamento
+Resumo: Tu tem poucos segundos pra alguém entender o que tu faz. A apresentação curta e a bio do Instagram dizem quem tu é, quem tu ajuda, onde essa pessoa chega e qual é o próximo passo, com a voz da tua marca.
+Modelo:
+Apresentação em uma frase:
+Bio, linha 1:
+Bio, linha 2:
+Bio, linha 3:
+Bio, chamada pra ação:
+Passo a passo:
+1. Troca a bio hoje.
+2. Usa a frase de apresentação com 5 pessoas novas.
+3. Põe no link da bio só o próximo passo, e nada mais.
+Pronto quando: quem ouvir a frase perguntar como funciona.
+
+# Produto de entrada
+Andar: Andar 4, O Tesouro: teus produtos
+Resumo: É o primeiro sim. Resolve um problema só, tem preço fácil de decidir e dá um resultado que a pessoa percebe logo. Ele não existe pra dar o maior lucro: existe pra virar cliente e abrir a porta do próximo produto.
+Modelo:
+Nome e formato:
+Problema que resolve:
+Promessa:
+Preço:
+Próximo passo depois dele:
+Passo a passo:
+1. Monta o produto de entrada com o que tu já sabe fazer.
+2. Oferece pra 10 pessoas antes de divulgar pra todo mundo.
+3. Ajusta a promessa com as dúvidas que aparecerem.
+Pronto quando: 5 pessoas comprarem sem tu dar desconto.
+
+# Produto do meio
+Andar: Andar 4, O Tesouro: teus produtos
+Resumo: É o degrau de quem gostou e quer continuar. Costuma ser um pacote, um plano ou um acompanhamento mais curto, que traz o cliente de volta e deixa a tua receita previsível. Sem ele, o salto da entrada pro produto mais caro fica grande demais.
+Modelo:
+Nome e formato:
+Pra quem já passou por:
+O que está incluído:
+Preço:
+Quando oferecer:
+Passo a passo:
+1. Oferece no fim da entrega do produto de entrada, na hora em que o cliente está feliz.
+2. Marca no Falcon quem aceitou e quando renova.
+3. Quem não aceitou recebe retorno em 15 dias.
+Pronto quando: 1 em cada 4 clientes de entrada subir pra este.
+
+# High ticket
+Andar: Andar 4, O Tesouro: teus produtos
+Resumo: É o teu mecanismo completo, com acesso a ti e feito sob medida. Poucos clientes, valor alto e a maior transformação. Ele também ancora o preço dos outros e traz os depoimentos mais fortes.
+Modelo:
+Nome e formato:
+De onde sai e onde chega:
+Promessa:
+Preço:
+O que entrega:
+Bônus que quebra a objeção:
+Passo a passo:
+1. Escreve o antes e o depois de quem passa por ele.
+2. Conversa com 5 clientes do produto do meio antes de fazer a oferta.
+3. Fala o valor e espera a resposta, sem justificar.
+Pronto quando: a primeira venda for feita pelo preço cheio.
+
+# Conteúdo que traz gente
+Andar: Andar 5, A Bandeira: jornada de vendas
+Resumo: Com a base pronta, o conteúdo para de ser postar por postar. Cada peça tem um objetivo, uma crença pra mudar e uma chamada no final. Se fizer sentido pagar anúncio, ele entra aqui, empurrando o que já funcionou de graça.
+Modelo:
+Onde teu cliente está:
+Crença que o conteúdo muda:
+Primeira peça:
+Chamada no final:
+Anúncio:
+Passo a passo:
+1. Faz a primeira peça: título, problema, virada, solução e chamada.
+2. Posta e responde todo mundo no mesmo dia.
+3. Anota no Falcon de onde veio cada conversa.
+4. Só põe dinheiro na peça que já gerou conversa.
+Pronto quando: tu sabe qual conteúdo traz cliente, e não só curtida.
+
+# Da conversa até a venda
+Andar: Andar 5, A Bandeira: jornada de vendas
+Resumo: É o caminho entre o oi e o pagamento, escrito antes, pra ninguém se perder. Cada fase tem a sua mensagem: primeiro contato, interesse, negociação, objeção e fechamento. O preço só aparece depois que a pessoa entendeu o valor.
+Modelo:
+Primeiro contato:
+Gerando interesse:
+Negociação:
+Objeção que mais aparece e a resposta:
+Fechamento:
+Passo a passo:
+1. Coloca as cinco mensagens no Falcon, em mensagens prontas.
+2. Todo contato novo entra em Gestão de Leads no mesmo dia.
+3. Nenhuma conversa termina sem uma pergunta tua.
+4. Quem não fechou ganha data de retorno na ficha.
+Pronto quando: tu parou de digitar preço na mão.
+
+# O castelo de pé
+Andar: Andar 5, A Bandeira: jornada de vendas
+Resumo: Vender é metade. A outra metade é o cliente voltar, indicar e o dinheiro ficar. Aqui entram o pós-venda, a agenda com os teus horários protegidos e a divisão do dinheiro entre empresa, reserva e tu.
+Modelo:
+Pós-venda:
+Pedido de indicação:
+Rotina da semana:
+Divisão do dinheiro:
+Número pra olhar todo domingo:
+Passo a passo:
+1. Liga os lembretes de retorno na Agenda online.
+2. Cria os cofrinhos: contas fixas, reserva e reinvestimento.
+3. Todo domingo, 10 minutos olhando a semana no Falcon.
+4. Volta no Terreno e atualiza a meta.
+Pronto quando: passar um mês inteiro sem misturar o teu dinheiro com o da empresa.
+`.trim();

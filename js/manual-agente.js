@@ -490,7 +490,7 @@ Rifa com link público: cada um escolhe o número e paga por Pix. Caminho: Home 
 - Só marque como pago depois que a pessoa viu o dinheiro na conta. Comprovante pode ser falso.
 - [[🎲 Sortear]] é com a pessoa. O agente não sorteia nem refaz sorteio.
 
-# ⚙️ Ajustes | js/screens/tela-ajustes.js js/screens/tela-manual.js js/manual-agente.js js/feedback.js js/contato-perfil.js js/biometria.js js/bloqueio.js js/modal-biometria.js js/notificacoes.js js/excluir-conta.js js/modal-dados-saude.js js/lgpd-consentimentos.js js/mapas-acao.js
+# ⚙️ Ajustes | js/screens/tela-ajustes.js js/screens/tela-manual.js js/manual-agente.js js/feedback.js js/contato-perfil.js js/biometria.js js/bloqueio.js js/modal-biometria.js js/notificacoes.js js/excluir-conta.js js/modal-dados-saude.js js/lgpd-consentimentos.js js/mapas-acao.js js/mapa-molde.js
 (perfil, avisos, dados da conta e este manual)
 - [[👤 Meu perfil]]: foto, nome, apelido, nascimento, sexo, altura, peso e WhatsApp. Toque em [[Salvar]] no fim.
 - [[💬 Sugerir melhoria]]: manda uma ideia pro time do Falcon.
@@ -499,7 +499,7 @@ Rifa com link público: cada um escolhe o número e paga por Pix. Caminho: Home 
 - [[📖 Manual de agente pessoal]]: este manual.
 - [[Rever tutorial de boas-vindas]]: passa pelo app de novo, do começo.
 - [[Bloqueio biométrico]]: só a pessoa liga ou desliga.
-- [[🗺️ Mapas de ação]]: aparece só pro administrador. Toque em [[＋ Novo mapa]], preencha o cliente e as etapas (ou use [[Colar o mapa inteiro]] e [[Separar em etapas]]) e toque em [[Salvar mapa]]. Depois, [[Mandar no WhatsApp]] ou [[Copiar link]]. O passo a passo abre pro cliente quando o pagamento entra ou com [[Marcar como pago]].
+- [[🗺️ Mapas de ação]]: aparece só pro administrador. Toque em [[＋ Novo mapa]], preencha o cliente e toque em cada etapa: o mapa já abre com o castelo inteiro na ordem certa (terreno, identidade de marca, mecanismo de vendas, posicionamento, produtos e jornada de vendas), e falta só o modelo daquele negócio. Dá pra usar [[Copiar o castelo em branco]], preencher fora e trazer de volta em [[Colar o mapa inteiro]] e [[Separar em etapas]]. Toque em [[Salvar mapa]] (pode ser pela metade). Com todas as etapas prontas, [[Mandar no WhatsApp]] ou [[Copiar link]]. O passo a passo abre pro cliente quando o pagamento entra ou com [[Marcar como pago]].
 - [[Forçar atualização]]: use quando o app parecer velho ou travado. Os dados continuam salvos.
 - [[Excluir minha conta]]: apaga tudo pra sempre. O agente nunca toca aqui.
 
