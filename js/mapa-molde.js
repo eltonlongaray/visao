@@ -14,6 +14,7 @@ Teu momento:
 Por onde começar:
 Hoje:
 Meta em 6 meses:
+Objetivo em 6 meses, além do dinheiro:
 Horas por semana pra construir:
 O que mais trava:
 Passo a passo:
