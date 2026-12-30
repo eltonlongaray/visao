@@ -20,22 +20,6 @@ Passo a passo:
 3. Reserva na agenda as horas da semana só pra este mapa.
 Pronto quando: tu sabe dizer de cabeça quanto falta por mês.
 
-# Caixa rápido
-Andar: O Terreno: de onde tu parte
-Resumo: Construção precisa de dinheiro entrando. Por isso a primeira venda sai antes do castelo pronto: uma oferta completa, sob medida e com poucas vagas, pra quem já te conhece e confia em ti. Sem anúncio e sem página.
-Modelo:
-A oferta:
-Pra quem:
-Preço e vagas:
-A mensagem:
-Passo a passo:
-1. Separa no Falcon os clientes que já compraram e gostaram.
-2. Chama 10 por dia, pelo nome, com a mensagem acima.
-3. Quem responder recebe a oferta e dois horários pra conversar.
-4. Quem não responder em 3 dias recebe só mais um recado.
-5. O dinheiro que entrar vai pra um cofrinho no Falcon, separado do teu.
-Pronto quando: as vagas fecharam ou a lista inteira foi chamada.
-
 # Teus arquétipos
 Andar: Andar 1, A Fundação: identidade de marca
 Resumo: Arquétipo é a personalidade da tua marca. São três, cada um com um papel: o Destino é o porquê, o Veículo é o que tu usa pra levar o cliente até lá e o Jeito é como tu fala e atende. É isso que faz a pessoa lembrar de ti, e não só do teu serviço.
@@ -151,6 +135,22 @@ Passo a passo:
 2. Usa a frase de apresentação com 5 pessoas novas.
 3. Põe no link da bio só o próximo passo, e nada mais.
 Pronto quando: quem ouvir a frase perguntar como funciona.
+
+# Caixa rápido (opcional)
+Andar: Andar 4, O Tesouro: teus produtos
+Resumo: Só pra quem precisa de dinheiro entrando antes de montar a esteira. Com a marca e o mecanismo prontos, tu vende logo uma oferta completa, sob medida e com poucas vagas, pra quem já te conhece e confia em ti. Sem anúncio e sem página.
+Modelo:
+A oferta:
+Pra quem:
+Preço e vagas:
+A mensagem:
+Passo a passo:
+1. Separa no Falcon os clientes que já compraram e gostaram.
+2. Chama 10 por dia, pelo nome, com a mensagem acima.
+3. Quem responder recebe a oferta e dois horários pra conversar.
+4. Quem não responder em 3 dias recebe só mais um recado.
+5. O dinheiro que entrar vai pra um cofrinho no Falcon, separado do teu.
+Pronto quando: as vagas fecharam ou a lista inteira foi chamada.
 
 # Produto de entrada
 Andar: Andar 4, O Tesouro: teus produtos

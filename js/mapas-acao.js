@@ -98,7 +98,7 @@ function lista() {
 // === BLOCO 4: ESCREVER O MAPA ===
 const _campo = (rotulo, k, v, extra = '') => `<label class="input-field"><div class="input-field-label">${rotulo}</div><input data-k="${k}" value="${_esc(v)}" ${extra}></label>`;
 const _area = (rotulo, k, v, dica, linhas) => `<label class="input-field"><div class="input-field-label">${rotulo}</div><textarea data-k="${k}" rows="${linhas}" placeholder="${_esc(dica)}">${_esc(v)}</textarea></label>`;
-const _falta = e => { const v = _vazias(e).length; return _pronta(e) ? '✅ Pronta' : v ? `✏️ Falta preencher ${v} ${v > 1 ? 'linhas' : 'linha'} do modelo` : '✏️ Falta título, resumo ou passo a passo'; };
+const _falta = e => { const v = _vazias(e).length; return _pronta(e) ? '✅ Pronta' : v && /\(opcional\)/i.test(e.titulo) ? '➕ Opcional: preenche, ou tira no ✕' : v ? `✏️ Falta preencher ${v} ${v > 1 ? 'linhas' : 'linha'} do modelo` : '✏️ Falta título, resumo ou passo a passo'; };
 const _foto = () => JSON.stringify([_m.nome, _m.negocio, _m.whatsapp, _m.etapas]);
 
 function editar(m) {
