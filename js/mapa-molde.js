@@ -136,67 +136,88 @@ Passo a passo:
 3. Põe no link da bio só o próximo passo, e nada mais.
 Pronto quando: quem ouvir a frase perguntar como funciona.
 
-# Caixa rápido (opcional)
+# Caixa rápido: direto no high ticket (opcional)
 Andar: Andar 4, O Tesouro: teus produtos
-Resumo: Só pra quem precisa de dinheiro entrando antes de montar a esteira. Com a marca e o mecanismo prontos, tu vende logo uma oferta completa, sob medida e com poucas vagas, pra quem já te conhece e confia em ti. Sem anúncio e sem página.
+Resumo: O caminho certo é entrada, meio e high ticket. Mas às vezes vale ir direto no high ticket: tu vende primeiro o programa completo, sob medida e com poucas vagas, pra quem já te conhece. Entra dinheiro logo, e é dele que sai o produto de entrada.
 Modelo:
+Por que ir direto:
 A oferta:
 Pra quem:
 Preço e vagas:
 A mensagem:
+O pedaço dele que vira o produto de entrada:
 Passo a passo:
 1. Separa no Falcon os clientes que já compraram e gostaram.
 2. Chama 10 por dia, pelo nome, com a mensagem acima.
 3. Quem responder recebe a oferta e dois horários pra conversar.
-4. Quem não responder em 3 dias recebe só mais um recado.
-5. O dinheiro que entrar vai pra um cofrinho no Falcon, separado do teu.
-Pronto quando: as vagas fecharam ou a lista inteira foi chamada.
+4. O dinheiro que entrar vai pra um cofrinho no Falcon, separado do teu.
+5. Anota o que os primeiros clientes mais pediram: daí sai o produto de entrada.
+Pronto quando: as vagas fecharam e tu sabe qual pedaço vira o produto de entrada.
 
 # Produto de entrada
 Andar: Andar 4, O Tesouro: teus produtos
-Resumo: É o primeiro sim. Resolve um problema só, tem preço fácil de decidir e dá um resultado que a pessoa percebe logo. Ele não existe pra dar o maior lucro: existe pra virar cliente e abrir a porta do próximo produto.
+Resumo: É o primeiro sim. Resolve um problema só, com um resultado claro e um preço fácil de decidir. O objetivo dele não é lucro: é trazer muitos clientes, pagar o anúncio e deixar a porta aberta pro próximo produto. Por isso é nele que vai a força da tua divulgação.
 Modelo:
+A ideia que une todos os produtos:
 Nome e formato:
-Problema que resolve:
+O problema único que resolve:
 Promessa:
 Preço:
+Extra na hora da compra:
 Próximo passo depois dele:
 Passo a passo:
-1. Monta o produto de entrada com o que tu já sabe fazer.
+1. Escolhe um problema só e corta tudo que não for dele.
 2. Oferece pra 10 pessoas antes de divulgar pra todo mundo.
 3. Ajusta a promessa com as dúvidas que aparecerem.
+4. No fim da entrega, mostra o próximo passo.
 Pronto quando: 5 pessoas comprarem sem tu dar desconto.
 
 # Produto do meio
 Andar: Andar 4, O Tesouro: teus produtos
-Resumo: É o degrau de quem gostou e quer continuar. Costuma ser um pacote, um plano ou um acompanhamento mais curto, que traz o cliente de volta e deixa a tua receita previsível. Sem ele, o salto da entrada pro produto mais caro fica grande demais.
+Resumo: É aqui que mora o lucro. Quem passou pela entrada e gostou recebe o teu método com apoio: um pacote, um plano, um curso ou uma consultoria. Ele se liga nos dois lados: continua o que a entrada começou e prepara pro high ticket.
 Modelo:
 Nome e formato:
-Pra quem já passou por:
+O que continua da entrada:
 O que está incluído:
 Preço:
 Quando oferecer:
+O que prepara pro high ticket:
 Passo a passo:
 1. Oferece no fim da entrega do produto de entrada, na hora em que o cliente está feliz.
-2. Marca no Falcon quem aceitou e quando renova.
+2. Marca no Falcon quem aceitou e quando termina.
 3. Quem não aceitou recebe retorno em 15 dias.
 Pronto quando: 1 em cada 4 clientes de entrada subir pra este.
 
 # High ticket
 Andar: Andar 4, O Tesouro: teus produtos
-Resumo: É o teu mecanismo completo, com acesso a ti e feito sob medida. Poucos clientes, valor alto e a maior transformação. Ele também ancora o preço dos outros e traz os depoimentos mais fortes.
+Resumo: É tudo que o produto do meio tem, mais acesso a ti, direção e acompanhamento. Poucos clientes, valor alto e a maior transformação. Ele também ancora o preço dos outros: perto dele, a entrada e o meio ficam fáceis de comprar.
 Modelo:
 Nome e formato:
 De onde sai e onde chega:
 Promessa:
 Preço:
-O que entrega:
+O que entrega a mais:
 Bônus que quebra a objeção:
+Benefício pra quem já é cliente:
 Passo a passo:
 1. Escreve o antes e o depois de quem passa por ele.
 2. Conversa com 5 clientes do produto do meio antes de fazer a oferta.
 3. Fala o valor e espera a resposta, sem justificar.
 Pronto quando: a primeira venda for feita pelo preço cheio.
+
+# Recorrência (opcional)
+Andar: Andar 4, O Tesouro: teus produtos
+Resumo: Se o que tu vende tem demanda que se repete, vale um plano mensal de valor baixo. Ele mantém o cliente por perto, dá previsão de dinheiro todo mês e serve de segunda chance pra quem disse não aos produtos maiores.
+Modelo:
+Nome e formato:
+O que recebe todo mês:
+Preço por mês:
+Pra quem oferecer:
+Passo a passo:
+1. Oferece primeiro pra quem disse não ao produto do meio.
+2. Cadastra no Falcon o dia do pagamento de cada um.
+3. Um mês depois, pergunta o que faria a pessoa continuar.
+Pronto quando: 10 clientes pagarem o segundo mês.
 
 # Dinheiro da empresa e teu dinheiro
 Andar: Andar 5, O Cofre: teu financeiro
