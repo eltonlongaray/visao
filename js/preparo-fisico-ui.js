@@ -10,7 +10,7 @@ import { montarComposicao, ligarComposicao } from './corpo-ui.js';
 import { trapModalBack } from './modal-voltar.js';
 import { bottomNav } from './components/menu-inferior.js';
 import { montarPerfilTreino } from './perfil-treino-ui.js';
-import { montarAtividadeFisica, abrirNaMusculacao } from './ficha-treino-ui.js?v=20261229a';
+import { montarAtividadeFisica, abrirNaMusculacao } from './ficha-treino-ui.js?v=20261230a';
 
 let _aba = 'perfil';       // 'perfil' | 'corpo' | 'atividade'
 let _corpoLigado = false;  // ligarComposicao só uma vez por sessão (listener delegado)

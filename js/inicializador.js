@@ -39,7 +39,7 @@ import { playAlert } from './sons.js';
 import { hasTerms } from './lgpd-consentimentos.js';
 import { guardarConviteDoLink } from './desafios-sala.js';
 import { ligarPuxarAtualizar } from './puxar-atualizar.js';
-import { initPet, showPet, hidePet } from './assistente-ia.js?v=20261229b';
+import { initPet, showPet, hidePet } from './assistente-ia.js?v=20261230a';
 
 
 // ═══════════════════════════════════════════════════════════════

@@ -64,7 +64,7 @@ O olho de falcão que flutua no canto da tela é o Pet. Ele entende português c
 - Água, sono e nota: "bebi 500 ml", "acordei às 6h", "anota na nota de hoje que terminei o projeto".
 - Listas: "adiciona leite na lista do Mercado", "marca arroz como feito", "soma o valor do que preciso comprar".
 - Kanban: "bota estudar cálculo no kanban da faculdade", "já comecei a fazer o relatório do kanban".
-- Ficha de treino: "o que eu treino hoje?", "põe supino 4x10 com 40 kg na ficha de segunda", "tira o supino da ficha de segunda", "copia a ficha de segunda pra quinta".
+- Ficha de treino: "o que eu treino hoje?", "põe supino 4x10 com 40 kg na ficha de segunda", "tira o supino da ficha de segunda", "copia a ficha de segunda pra quinta". Mentor: "como tá meu treino?".
 - Contas: "todo mês pago a luz dia 10 e a água dia 15".
 - Dinheiro: "gastei 40 de gasolina no Next", "recebi 150 de freela". Ele abre o registro preenchido pra conferir e salvar.
 - Cofrinho: "exclui o cofrinho Viagem". Ele abre o cartão com a confirmação.
@@ -178,7 +178,7 @@ Mostra os resultados. É uma tela de consulta: os números vêm do Ritual, dos d
 - [[💪 Desempenho de massa corporal]]: evolução das medidas.
 - Número errado se corrige no dia, no Ritual. Aqui não se edita, a não ser a reflexão da semana.
 
-# 💪 Preparo Físico | js/preparo-fisico-ui.js js/perfil-treino-ui.js js/corpo-ui.js js/corpo.js js/treino-exercicios.js js/treino-desenhos.js js/ficha-treino.js js/ficha-treino-ui.js js/fotos-guiadas.js
+# 💪 Preparo Físico | js/preparo-fisico-ui.js js/perfil-treino-ui.js js/corpo-ui.js js/corpo.js js/treino-exercicios.js js/treino-desenhos.js js/ficha-treino.js js/ficha-treino-ui.js js/mentor-treino.js js/mentor-treino-ui.js js/fotos-guiadas.js
 (perfil de treino, ficha de treino por dia da semana, medidas do corpo e evolução)
 - [[📋 Perfil de treino]]: objetivo, dias de treino por semana, vezes por músculo, tempo de treino e pausa. Os músculos são {{musculos}}.
 - [[🧮 Composição corporal]]: medidas, fotos e porcentagem de gordura.
@@ -195,6 +195,12 @@ Mostra os resultados. É uma tela de consulta: os números vêm do Ritual, dos d
 5. Escreva séries, repetições e carga. Salva sozinho: espere aparecer [[Salvo ✓]].
 - [[📋 Copiar pra outro dia]] repete o treino num outro dia. [[🗑️ Limpar dia]] tira o treino daquele dia da ficha, e o que já foi registrado no Ritual continua.
 - A ficha é o plano. Ao marcar a academia como feita no Ritual, a pergunta do treino já vem preenchida com a ficha daquele dia: mude só o que foi diferente. Se o treino foi outro, toque em [[Treinei outra coisa]].
+## Mentor do treino
+- [[🧠 Mentor do treino]] fica em cima da ficha, em Musculação. Mostra quantos dias a pessoa treinou na semana e no máximo 3 dicas.
+- Treino que faltou: compara a ficha com o que foi registrado no Ritual. Trocar o dia não é falta, o que vale é ter treinado o músculo na semana. Se tem dia livre, ele sugere qual. Na segunda, mostra a semana que passou.
+- Carga parada: mesmo exercício com o mesmo peso há 4 semanas ou mais, em pelo menos 4 treinos, sem aumentar as repetições. A dica é tentar 12 repetições e, se der, subir o peso e voltar pra 8.
+- Se a pessoa contou ao Pet que está com dor ou doente, por 2 semanas ele não cobra treino nem carga: manda pegar leve e procurar um profissional.
+- Ele não muda a ficha e não substitui um profissional. No Pet: "como tá meu treino?" ou "dicas pro meu treino".
 ## Registrar medidas
 - É uma medição por mês. Antes disso o botão fica travado com a próxima data.
 - Precisa de sexo e altura, que ficam em Ajustes › Meu perfil.

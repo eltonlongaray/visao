@@ -47,7 +47,7 @@ export function lerPedidoFicha(texto, hoje = new Date()) {
   const bruto = String(texto || ''), t = norm(bruto);
   const temFicha = /\bfichas?\b/.test(t);
   if (!temFicha) {
-    if (/\b(fiz|fez|feito|ontem|passad[oa]|treinei|ultim\w*|vezes)\b/.test(t)) return null;
+    if (/\b(fiz|fez|feito|ontem|passad[oa]|faltei|faltou|perdi|treinei|ultim\w*|vezes)\b/.test(t)) return null;
     if (RE_HOJE.test(t) || RE_TREINO_AMANHA.test(t)) { const d = diasDoTexto(t, hoje); return { acao: 'ver', dias: d.length ? d : [hoje.getDay()] }; }
     return null;
   }

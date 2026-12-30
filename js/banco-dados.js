@@ -387,6 +387,13 @@ export async function fetchDaysRange(startDate, endDate) {
   return [...map.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
+// Só os treinos registrados (tarefa feita com extra.treino): leve, dá pra pedir meses
+export async function fetchTreinos(startDate, endDate) {
+  const rows = await _lerTudo(() => supabase.from('tasks').select('id, day, extra').eq('done', true).not('extra->treino', 'is', null)
+    .gte('day', dayId(startDate)).lte('day', dayId(endDate)).order('day').order('id'));
+  return rows.filter(r => r.extra?.treino).map(r => ({ dia: r.day, treino: r.extra.treino }));
+}
+
 export function aggregateByCategory(days, categories) {
   const totals = { _none: { done: 0, total: 0 } };
   for (const c of categories) totals[c.id] = { done: 0, total: 0 };
