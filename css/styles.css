@@ -10721,6 +10721,11 @@ body:has(.mn-ov) #visao-pet { display: none; }   /* o falcão flutuante cobriria
 .cst-aviso { border: 1px solid var(--accent); border-radius: 16px; padding: 14px; margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
 .cst-aviso b { font-size: 15px; }
 .cst-aviso p { margin: 8px 0 0; }
+.cst-opcao { border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+.cst-opcao > b { font-size: 16px; }
+.cst-opcao p { font-size: 14px; line-height: 1.5; color: var(--muted); margin: 6px 0 12px; }
+.cst-opcao .mpa-larg { margin: 0; }
+.cst-diag { display: block; text-align: center; padding: 14px 0 4px; font-size: 14px; font-weight: 700; color: var(--accent); }
 .cst-resumao { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
 .cst-resumao b { font-size: 17px; }
 .cst-resumao span { display: block; font-size: 14px; color: var(--muted); }

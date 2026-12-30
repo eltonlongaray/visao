@@ -390,8 +390,8 @@ Caminho: Home › Ferramentas › [[Negócios]]. Cada card é um negócio da pes
 # 🏰 Meu castelo | js/castelo.js js/castelo-ui.js
 (construir o negócio etapa por etapa, com ajuda do mentor)
 O castelo organiza o negócio que a pessoa já tem, de baixo pra cima, em 20 etapas: ponto de partida, marca, mecanismo de vendas, posicionamento, produtos, financeiro e jornada de vendas. Caminho: Home › Ferramentas › [[Meu castelo]].
-1. Na primeira vez a tela explica quem vê o castelo. Só a pessoa toca em [[Entendi, começar meu castelo]].
-2. Quem comprou o mapa de ação abre [[Já tenho meu mapa de ação]], cola o link do mapa e toca em [[Trazer meu mapa]]. O castelo vem preenchido, com o material de cada etapa em [[Como fazer, mastigado]].
+1. Na primeira vez a tela explica quem vê o castelo e pergunta como começar. Só a pessoa escolhe: [[Começar com meu mapa]] ou [[Começar em branco]].
+2. Quem tem o mapa de ação cola o link dele. Quem começou em branco e pegou o mapa depois abre [[Já tenho meu mapa de ação]] no fim do castelo, cola o link e toca em [[Trazer meu mapa]]. O castelo vem preenchido, com o material de cada etapa em [[Como fazer, mastigado]].
 3. Toque em [[Continuar de onde parei]] pra abrir a etapa da vez.
 4. Preencha os campos do modelo, siga [[O que fazer]] e toque em [[Marcar como pronta]]. O texto salva sozinho.
 - Travou? Escreva em [[Tua dúvida]] e toque em [[Mandar dúvida]]. A resposta aparece na mesma etapa, com aviso no card.

@@ -192,8 +192,13 @@ function _primeiraVez(j, carregar) {
     <p class="cst-abre">O teu negócio, construído de baixo pra cima.</p>
     <p class="mpa-dica">São 20 etapas, do ponto de partida até a venda. Em cada uma tu preenche o que é só do teu negócio e marca quando ficar pronta.</p>
     <div class="cst-aviso"><b>Quem vê o teu castelo</b><p>O Élton acompanha todos os castelos, pra te ajudar. Se tu entrar num grupo, o mentor do grupo também vê.</p><p>Eles veem o que tu escreve aqui e as etapas prontas. Tuas finanças, saúde e rotina continuam só tuas.</p></div>
-    <button class="btn-primary mpa-larg" data-comecar type="button">Entendi, começar meu castelo</button>
-    ${_mapaHtml(false)}</div>`;
+    <div class="mpa-tit">Como tu quer começar?</div>
+    <div class="cst-opcao"><b>🗺️ Tenho o mapa de ação</b><p>O castelo já vem preenchido pro teu negócio, com o material de cada etapa.</p>
+      <label class="input-field"><div class="input-field-label">Link do teu mapa</div><input data-link placeholder="Cola o link que tu recebeu" autocomplete="off"></label>
+      <button class="btn-primary mpa-larg" data-puxar type="button">Começar com meu mapa</button></div>
+    <div class="cst-opcao"><b>✏️ Ainda não tenho o mapa</b><p>O castelo começa em branco e tu preenche uma etapa por vez. Se pegar o mapa depois, é só trazer.</p>
+      <button class="btn-secondary mpa-larg" data-comecar type="button">Começar em branco</button>
+      <a class="cst-diag" href="${DIAGNOSTICO}" target="_blank" rel="noopener">Quero um mapa: fazer o diagnóstico grátis</a></div></div>`;
   const b = j.corpo.querySelector('[data-comecar]');
   b.onclick = async () => {
     b.disabled = true; b.textContent = 'Preparando…';
@@ -201,7 +206,7 @@ function _primeiraVez(j, carregar) {
       const [{ lerMapaColado }, { MOLDE_CASTELO }, p] = await Promise.all([import('./mapas-acao.js?v=20261230a'), import('./mapa-molde.js'), getProfile().catch(() => null)]);
       const etapas = lerMapaColado(MOLDE_CASTELO).map(({ apoio, ...e }) => ({ ...e, pronta: null }));
       await C.criarCastelo(String(p?.preferredName || p?.fullName || '').trim(), etapas); await carregar();
-    } catch (e) { b.disabled = false; b.textContent = 'Entendi, começar meu castelo'; showToast('Não deu: ' + e.message, 'error'); }
+    } catch (e) { b.disabled = false; b.textContent = 'Começar em branco'; showToast('Não deu: ' + e.message, 'error'); }
   };
   _ligarMapa(j.corpo, async () => true, carregar);
 }
