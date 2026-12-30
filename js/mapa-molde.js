@@ -1,6 +1,6 @@
 // ─── ÍNDICE ──────────────────────────────────────────────────
 // 🏰 MOLDE DO MAPA DE AÇÃO: o castelo que todo cliente sobe, na mesma ordem.
-// A lógica é a do método (identidade de marca, mecanismo de vendas, posicionamento, produtos, jornada).
+// A lógica é a do método (identidade de marca, mecanismo de vendas, posicionamento, produtos, financeiro, jornada).
 // O que muda de negócio pra negócio é o "Modelo" de cada etapa: ali entra o que é só daquele cliente.
 // Formato: o mesmo do "Colar o mapa inteiro" (js/mapas-acao.js, BLOCO 2).
 // O repositório é público: aqui só vai a lógica, nunca conteúdo de cliente.
@@ -33,6 +33,7 @@ Passo a passo:
 2. Chama 10 por dia, pelo nome, com a mensagem acima.
 3. Quem responder recebe a oferta e dois horários pra conversar.
 4. Quem não responder em 3 dias recebe só mais um recado.
+5. O dinheiro que entrar vai pra um cofrinho no Falcon, separado do teu.
 Pronto quando: as vagas fecharam ou a lista inteira foi chamada.
 
 # Teus arquétipos
@@ -197,8 +198,56 @@ Passo a passo:
 3. Fala o valor e espera a resposta, sem justificar.
 Pronto quando: a primeira venda for feita pelo preço cheio.
 
+# Dinheiro da empresa e teu dinheiro
+Andar: Andar 5, O Cofre: teu financeiro
+Resumo: Quem mistura as duas contas trabalha o mês inteiro e não sabe se ganhou ou perdeu. Aqui a empresa passa a te pagar um valor fixo, o pró-labore, e o resto fica trabalhando nela. O que tu tira a mais deixa de sumir sem explicação.
+Modelo:
+Quanto entra por mês:
+Produtos, materiais e impostos:
+Gastos fixos:
+Teu pró-labore:
+O que sobra de lucro:
+Passo a passo:
+1. Lança no Falcon tudo que entrou e saiu no mês passado, empresa de um lado e pessoal do outro.
+2. Define o teu pró-labore e o dia do pagamento.
+3. Fora desse dia, não tira nada da empresa.
+4. Se a conta der negativa, corta um gasto fixo antes de tentar vender mais.
+Pronto quando: passar um mês inteiro sem misturar as duas contas.
+
+# Preço que dá lucro
+Andar: Andar 5, O Cofre: teu financeiro
+Resumo: Preço copiado do vizinho paga a conta do vizinho. A gente calcula quanto custa a tua hora, soma o material e descobre quanto sobra em cada produto da tua esteira. Com isso tu sabe o que vale empurrar e o que está te dando prejuízo.
+Modelo:
+Custo da tua hora:
+Quanto sobra no produto de entrada:
+Quanto sobra no produto do meio:
+Quanto sobra no high ticket:
+Menor preço que tu aceita:
+Passo a passo:
+1. Soma gastos fixos e pró-labore e divide pelas horas que tu atende no mês.
+2. Em cada produto, soma a hora e o material e tira do preço.
+3. Produto que não sobra nada muda de preço, de tempo ou sai da lista.
+4. Desconto só até o menor preço, nunca abaixo.
+Pronto quando: tu sabe quanto sobra em cada venda antes de vender.
+
+# Reserva, reinvestimento e meta
+Andar: Andar 5, O Cofre: teu financeiro
+Resumo: Lucro sem destino some. Ele se divide em dois: a reserva da empresa, que segura os meses fracos, e o reinvestimento, que faz o castelo crescer. Cada um tem o seu cofrinho e a sua meta por semana, e a meta de vendas sai daí.
+Modelo:
+Reserva da empresa, valor alvo:
+Do lucro, vai pra reserva:
+Do lucro, vai pra reinvestir:
+Primeiro reinvestimento:
+Vendas por semana pra bater a meta:
+Passo a passo:
+1. Cria no Falcon os cofrinhos: contas fixas, reserva e reinvestimento.
+2. Divide as contas fixas por 4: é a meta da semana.
+3. Toda segunda, separa o dinheiro antes de gastar.
+4. Usou a reserva? Repor ela vem antes de reinvestir.
+Pronto quando: os três cofrinhos receberem dinheiro 4 semanas seguidas.
+
 # Conteúdo que traz gente
-Andar: Andar 5, A Bandeira: jornada de vendas
+Andar: Andar 6, A Bandeira: jornada de vendas
 Resumo: Com a base pronta, o conteúdo para de ser postar por postar. Cada peça tem um objetivo, uma crença pra mudar e uma chamada no final. Se fizer sentido pagar anúncio, ele entra aqui, empurrando o que já funcionou de graça.
 Modelo:
 Onde teu cliente está:
@@ -214,7 +263,7 @@ Passo a passo:
 Pronto quando: tu sabe qual conteúdo traz cliente, e não só curtida.
 
 # Da conversa até a venda
-Andar: Andar 5, A Bandeira: jornada de vendas
+Andar: Andar 6, A Bandeira: jornada de vendas
 Resumo: É o caminho entre o oi e o pagamento, escrito antes, pra ninguém se perder. Cada fase tem a sua mensagem: primeiro contato, interesse, negociação, objeção e fechamento. O preço só aparece depois que a pessoa entendeu o valor.
 Modelo:
 Primeiro contato:
@@ -230,18 +279,17 @@ Passo a passo:
 Pronto quando: tu parou de digitar preço na mão.
 
 # O castelo de pé
-Andar: Andar 5, A Bandeira: jornada de vendas
-Resumo: Vender é metade. A outra metade é o cliente voltar, indicar e o dinheiro ficar. Aqui entram o pós-venda, a agenda com os teus horários protegidos e a divisão do dinheiro entre empresa, reserva e tu.
+Andar: Andar 6, A Bandeira: jornada de vendas
+Resumo: Vender é metade. A outra metade é o cliente voltar e indicar, sem depender da tua memória. Aqui entram o pós-venda, o pedido de indicação e a tua semana com os horários protegidos, pra o castelo funcionar mesmo nos dias corridos.
 Modelo:
 Pós-venda:
 Pedido de indicação:
 Rotina da semana:
-Divisão do dinheiro:
 Número pra olhar todo domingo:
 Passo a passo:
 1. Liga os lembretes de retorno na Agenda online.
-2. Cria os cofrinhos: contas fixas, reserva e reinvestimento.
+2. Uma semana depois da entrega, manda o pedido de indicação.
 3. Todo domingo, 10 minutos olhando a semana no Falcon.
 4. Volta no Terreno e atualiza a meta.
-Pronto quando: passar um mês inteiro sem misturar o teu dinheiro com o da empresa.
+Pronto quando: uma semana inteira andar sem tu procurar cliente em conversa antiga.
 `.trim();
