@@ -86,8 +86,16 @@ async function _abrir(m) {
   try { [grupos, cats] = await Promise.all([carregarFerramentas(), getCategories().catch(() => [])]); }
   catch (e) { grupos = []; }
   if (vista === 'hub') desenhar();   // repinta o badge de Listas quando carregar
+  if (modo === 'ferramentas') _badgeCastelo();
   // Guia do Método: abre sozinho até a pessoa terminar ou pedir pra parar
   if (modo === 'metodo' && vista === 'hub' && document.getElementById('ferramentas-ov') && guiaDeveAbrir()) abrirGuia(true);
+}
+
+// Resposta nova do mentor no 🏰 Meu castelo
+async function _badgeCastelo() {
+  const n = await import('./castelo.js').then(m => m.respostasNovas()).catch(() => 0);
+  const b = document.querySelector('#ferramentas-ov [data-castelo-novas]');
+  if (b) { b.textContent = n; b.hidden = !n; }
 }
 
 function abrirGuia(automatico = false) {
@@ -175,6 +183,11 @@ function telaHub() {
       <button class="fr-hubcard" data-hub-renda-extra type="button">
         <span class="fr-hub-ic">💼</span>
         <span class="fr-hub-tx"><b>Negócios</b><small>Agenda Online, mentoria e tudo o que você vende</small></span>
+      </button>
+      <button class="fr-hubcard" data-hub-castelo type="button">
+        <span class="fr-hub-ic">🏰</span>
+        <span class="fr-hub-tx"><b>Meu castelo</b><small>Construa o seu negócio, uma etapa por vez</small></span>
+        <span class="fr-hub-badge" data-castelo-novas hidden></span>
       </button>
       <button class="fr-hubcard" data-hub-rifa type="button">
         <span class="fr-hub-ic">🎟️</span>
@@ -488,6 +501,7 @@ export function ligarFerramentas() {
     if (e.target.closest('[data-hub-objetivos]')) { abrirObjetivos(); return; } // abre por cima do hub
     if (e.target.closest('[data-hub-agenda]')) { abrirAgenda(); return; }   // abre por cima do hub
     if (e.target.closest('[data-hub-renda-extra]')) { abrirRendaExtra(); return; }   // abre por cima do hub (🎓 Mentoria)
+    if (e.target.closest('[data-hub-castelo]')) { import('./castelo-ui.js?v=20261230b').then(m => m.abrirMeuCastelo(_badgeCastelo)).catch(() => showToast('Sem internet pra abrir o castelo', 'error')); return; }
     if (e.target.closest('[data-hub-rifa]')) { abrirRifas(); return; }
     if (e.target.closest('[data-hub-kanban]')) { abrirKanban(); return; }
     if (e.target.closest('[data-hub-financeiro]')) { abrirFinanceiroTela(); return; }

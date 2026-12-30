@@ -89,6 +89,13 @@ export async function renderAjustes(app) {
             </span>
             <span class="ajustes-row-arrow">›</span>
           </button>
+          <button type="button" class="ajustes-row clickable" id="rowCastelos">
+            <span class="ajustes-row-main">
+              <span class="ajustes-row-title">🏰 Castelos</span>
+              <span class="ajustes-row-sub" id="rowCastelosSub">Em que etapa cada pessoa está, dúvidas e grupos.</span>
+            </span>
+            <span class="ajustes-row-arrow">›</span>
+          </button>
         </section>` : '';
 
   app.innerHTML = `
@@ -248,6 +255,11 @@ export async function renderAjustes(app) {
 async function wire(app) {
   // ── Accordion: abre/fecha ──
   app.querySelector('#rowMapasAcao')?.addEventListener('click', () => import('../mapas-acao.js?v=20261230a').then(m => m.abrirMapasAcao()).catch(() => showToast('Sem internet pra abrir os mapas', 'error')));
+  const rowCastelos = app.querySelector('#rowCastelos');
+  if (rowCastelos) {
+    rowCastelos.addEventListener('click', () => import('../castelo-ui.js?v=20261230b').then(m => m.abrirCastelos()).catch(() => showToast('Sem internet pra abrir os castelos', 'error')));
+    import('../castelo.js').then(m => m.duvidasNovas()).then(n => { if (n) rowCastelos.querySelector('#rowCastelosSub').textContent = `💬 ${n} ${n > 1 ? 'dúvidas novas' : 'dúvida nova'}`; }).catch(() => {});
+  }
   app.querySelectorAll('.ajustes-acc-head').forEach(head => {
     head.addEventListener('click', () => {
       const sec = head.closest('.ajustes-acc');

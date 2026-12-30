@@ -10715,3 +10715,34 @@ body:has(.mn-ov) #visao-pet { display: none; }   /* o falcão flutuante cobriria
 .mpa-apagar { display: block; margin: 8px auto 0; padding: 12px; background: none; border: 0; color: var(--red, #f87171); font: 600 14px inherit; font-family: inherit; cursor: pointer; }
 .mpa-pe { padding: 10px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
 .mpa-pe .btn-primary { width: 100%; margin: 0; }
+
+/* ═══ 🏰 MEU CASTELO (js/castelo-ui.js, usa também as classes mpa-) ═══ */
+.cst-abre { font-size: 20px; font-weight: 800; line-height: 1.3; margin: 4px 0 10px; }
+.cst-aviso { border: 1px solid var(--accent); border-radius: 16px; padding: 14px; margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
+.cst-aviso b { font-size: 15px; }
+.cst-aviso p { margin: 8px 0 0; }
+.cst-resumao { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+.cst-resumao b { font-size: 17px; }
+.cst-resumao span { display: block; font-size: 14px; color: var(--muted); }
+.cst-barra { height: 8px; border-radius: 8px; background: var(--border); overflow: hidden; margin: 10px 0; }
+.cst-barra i { display: block; height: 100%; border-radius: 8px; background: var(--green, #34d399); }
+.cst-tit { font-size: 15px; font-weight: 800; margin: 18px 0 8px; }
+.cst-resumo { font-size: 14px; line-height: 1.55; color: var(--muted); margin: 12px 0 0; }
+.cst-texto p { font-size: 15px; line-height: 1.55; margin: 0 0 8px; overflow-wrap: anywhere; }
+.modal .mpa-etapa .input-field textarea[data-linha] { min-height: 28px; overflow: hidden; resize: none; }
+.cst-apoio { border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-top: 12px; background: var(--card); }
+.cst-apoio summary { font-size: 15px; font-weight: 800; color: var(--accent); cursor: pointer; }
+.cst-apoio h4 { font-size: 15px; margin: 16px 0 6px; }
+.cst-dl { margin: 0; }
+.cst-dl div { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.cst-dl dt { font-size: 13px; color: var(--muted); }
+.cst-dl dd { margin: 3px 0 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.cst-dl .vazio { color: var(--muted); font-style: italic; }
+.cst-rec { border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin: 0 28px 8px 0; }
+.cst-rec.meu { margin: 0 0 8px 28px; border-color: var(--accent); }
+.cst-rec b, .cst-rec small { font-size: 12px; color: var(--muted); }
+.cst-rec p { margin: 4px 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cst-link { display: block; text-align: center; text-decoration: none; box-sizing: border-box; }
+.cst-salvo { text-align: center; font-size: 13px; color: var(--muted); padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+.cst-nova { color: var(--accent); font-weight: 800; }
+.fr-hub-badge[hidden] { display: none; }

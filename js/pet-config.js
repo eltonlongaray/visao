@@ -90,6 +90,7 @@ const TELAS = [
   [/^(ajustes|configurac\w*|configs?|perfil)$/, '/ajustes', 'os Ajustes'],
   [/^(manual|manual (?:do|de) (?:falcon|app|aplicativo|agente(?: pessoal)?))$/, '/manual', 'o Manual de agente pessoal'],
   // Cards da Home que abrem por cima (sem rota própria)
+  [/^((?:meu )?castelo)$/, 'castelo', 'o teu castelo'],
   [/^(metodo|metodo falcon)$/, 'metodo', 'o Método Falcon'],
   [/^(ferramentas|caixa de ferramentas|rifas?|rifa solidaria|agenda online)$/, 'ferramentas', 'as Ferramentas'],
 ];
