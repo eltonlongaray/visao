@@ -28,9 +28,11 @@ const TEM = {
   'Tríceps na máquina': HM, 'Flexão diamante': HM,
   'Abdominal': HM, 'Prancha': HM, 'Elevação de pernas': HM, 'Abdominal infra': HM, 'Abdominal oblíquo': HM,
   'Abdominal na polia': HM, 'Roda abdominal': HM, 'Prancha lateral': HM,
-  'Abdominal canivete': HM,
+  'Abdominal canivete': HM, 'Abdominal bicicleta': HM,
   'Agachamento livre': HM, 'Leg press': HM, 'Cadeira extensora': HM, 'Afundo (passada)': HM, 'Hack': HM,
   'Agachamento no Smith': HM, 'Agachamento búlgaro': HM,
+  'Adutora': HM, 'Mesa flexora': HM, 'Cadeira flexora': HM,
+  'Elevação pélvica': HM, 'Glúteo na polia': HM, 'Agachamento sumô': HM, 'Glúteo 4 apoios': HM, 'Ponte': HM, 'Glúteo na máquina': HM,
 };
 
 // ═══════════════════════════════════════════════════════════════
