@@ -873,7 +873,7 @@ function _diaDoGasto(i, m) {
 }
 // (15/12) Pergunta "do resgate ou ganho novo?": no card de cima e dentro da transação
 let _pergRes = new Map();
-const _pergResHtml = (q, dentro = false) => `<div class="${dentro ? 'cf-res-dentro' : 'cf-pend cf-res-perg'}">🛟 Tu guardou <b>${brl(q.v)}</b> na <b>${_esc(q.nome)}</b> e tinha tirado <b>${brl(q.tirado)}</b> dela há pouco. Esse dinheiro é do resgate voltando ou de ganho novo?
+const _pergResHtml = (q, dentro = false) => `<div class="${dentro ? 'cf-res-dentro' : 'cf-pend cf-res-perg'}">🐷 Tu guardou <b>${brl(q.v)}</b> na <b>${_esc(q.nome)}</b> e tinha tirado <b>${brl(q.tirado)}</b> dela há pouco. Esse dinheiro é do resgate voltando ou de ganho novo?
       <div class="cf-res-bts"><button class="cf-saldo-bt" data-cf-res="${_esc(q.id)}" data-res="resgate" type="button">↩️ Do resgate</button><button class="cf-saldo-bt" data-cf-res="${_esc(q.id)}" data-res="novo" type="button">💵 Ganho novo</button></div></div>`;
 const _periodosGrafico = p => [-2, -1, 0, 1, 2].map(n => andar(p, n));
 // (15/12, Élton) Reserva: só cofre com "Reserva" no nome + resgate de investimento (CDB, Tesouro...).
@@ -998,7 +998,7 @@ function _graficoHtml() {
   // (17/12, Élton) Quanto do que ganhou no período ficou em cada reserva (tirar mais do que guardou dá negativo)
   const gTot = at.g, resTot = porRes;
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
-  const mov = [guard && `🛟 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou nos cofrinhos <b>${brl(cofG)}</b>`, cofT && `🐷 Tirou dos cofrinhos <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, desvio.pagou > 0.005 && `🐷 Pagou contas <b>${brl(desvio.pagou)}</b>`, desvio.total > 0.005 && `🐷 Retirou pra outros fins <b>${brl(desvio.total)}</b>`].filter(Boolean);
+  const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🐷 Retirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou nos cofrinhos <b>${brl(cofG)}</b>`, cofT && `🐷 Retirou dos cofrinhos <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, desvio.pagou > 0.005 && `🐷 Pagou contas <b>${brl(desvio.pagou)}</b>`, desvio.total > 0.005 && `🐷 Retirou pra outros fins <b>${brl(desvio.total)}</b>`].filter(Boolean);
   // (28/12, Élton) Botão Detalhes: cada ida e volta dos cofrinhos (data, guardou ou retirou, cofre, valor, pra quê)
   const idas = _idasCofrinhos(at.per, m, desvio.itens);
   const detCofre = idas.length ? `<details class="cf-graf-det"><summary>Detalhes</summary>${idas.map(x => `<div class="cf-pct-lin"><span>${_dataBr(x.d).slice(0, 5)} · <b class="${x.guardou ? 'mp-v-mais' : 'mp-v-menos'}">${x.guardou ? 'Guardou' : 'Retirou'}</b> · ${_esc(x.nome)}${x.pra ? ` · ${x.pra}` : ''}</span><span><b>${brl(x.v)}</b></span></div>`).join('')}</details>` : '';
