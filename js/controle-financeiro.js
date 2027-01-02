@@ -65,6 +65,7 @@ const CONTA_MP = 'Mercado Pago';
 
 let _ov = null, _aba = 'transacoes', _filtro = 'todas', _p = null, _conectado = false;
 let _cacheMp = {}, _cacheMan = {}, _saidasMp = null;   // _saidasMp: Pix enviados do MP (relatório), uma vez por abertura
+let _pixInfo = null, _pixTimer = 0;   // (02/01) até que hora os Pix enviados estão atualizados, e a nova busca sozinha
           // AAAA-MM → movimentos (não busca o mesmo mês de novo)
 let _padroes = {};
 let _marcas = {}, _regras = {}, _saldos = {}, _rx = {}, _rendas = [], _negocios = [], _usadas = { contas: [], cofres: [] };
@@ -218,14 +219,15 @@ async function _carregarPeriodo() {
   const pedido = _p, erros = [];
   const hojeMes = diaISO(new Date()).slice(0, 7), mesRef = _mesDaSemana(_p);
   // Pro saldo: do mês mais antigo (período ou data em que informou o saldo) até hoje
-  const desde = [_p.ini.slice(0, 7), ...Object.values(_planos()).map(p => PC.segundaDe(p.ini).slice(0, 7)), ...Object.values(_saldos).map(s => String(s.em || '').slice(0, 7)).filter(Boolean)].sort()[0];
+  const umAno = `${+hojeMes.slice(0, 4) - 1}${hojeMes.slice(4)}`, desdeRes = RES_DESDE.slice(0, 7) > umAno ? RES_DESDE.slice(0, 7) : umAno;   // o que falta repor na reserva
+  const desde = [_p.ini.slice(0, 7), desdeRes, ...Object.values(_planos()).map(p => PC.segundaDe(p.ini).slice(0, 7)), ...Object.values(_saldos).map(s => String(s.em || '').slice(0, 7)).filter(Boolean)].sort()[0];
   // (11/12) O gráfico mostra 2 períodos antes e 2 depois: busca os meses deles também
   // (14/12) + 1 período antes: ganho da Uber da semana anterior cai na segunda do 1º período
   const doGrafico = [andar(_p, -3), ..._periodosGrafico(_p)].flatMap(mesesDo);
   const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes), ...doGrafico])].sort();
   // (28/12, Élton) Mês que vem também busca o que foi lançado nele; o Mercado Pago só até o mês de hoje
   const mesesMp = meses.filter(m => m <= hojeMes);
-  if (_conectado && !_saidasMp) _saidasMp = MP.lerSaidas().catch(() => ({ saidas: [] }));
+  if (_conectado && !_saidasMp) _saidasMp = MP.lerSaidas().catch(() => ({ saidas: [], erro: 'sem resposta' }));
   if (!_uberBusca) _uberBusca = _carregarUber().catch(() => { _uber = null; });
   const [, mpResp, manRows, saidasResp] = await Promise.all([
     _uberBusca,
@@ -237,6 +239,7 @@ async function _carregarPeriodo() {
   ]);
   if (pedido !== _p || !_ov) return;   // trocou de período no meio
   if (mpResp.some(j => j.connected === false)) { _conectado = false; _cacheMp = {}; }
+  _pixInfo = _conectado ? saidasResp : null; _esperarPix(0);
   _virt = {};
   const man = manRows.map(t => { const { item, marca } = paraMovimento(t); _virt[item.id] = marca; return item; });
   const vistosT = new Set();
@@ -259,6 +262,36 @@ async function _carregarPeriodo() {
   _lembrarPlanos();
   _guardarDoNegocio(itens.filter(i => !i.manual));
 }
+
+// (02/01, Élton) O Pix enviado só vem no relatório do Mercado Pago. Enquanto ele gera um novo, o app pergunta de
+// novo sozinho (1, 2, 4 e 8 min). Se a pessoa está escrevendo ou com algo aberto, espera pra não apagar nada.
+function _esperarPix(vez) {
+  clearTimeout(_pixTimer);
+  if (!_ov || !_pixInfo?.gerando || vez > 3) return;
+  const ov = _ov, antes = _pixInfo.gerado;
+  const tentar = async () => {
+    if (_ov !== ov) return;
+    const r = await MP.lerSaidas().catch(() => null);
+    if (_ov !== ov) return;
+    if (!r || r.erro || r.gerado === antes) { if (vez >= 3 && _pixInfo) { _pixInfo.gerando = false; _pintarPix(); } return _esperarPix(vez + 1); }
+    _saidasMp = Promise.resolve(r);
+    const aplicar = () => {
+      if (_ov !== ov) return;
+      const mexendo = _form || _praId || ov.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+      if (mexendo) { _pixTimer = setTimeout(aplicar, 15e3); return; }
+      _carregarPeriodo().catch(() => {});
+    };
+    aplicar();
+  };
+  _pixTimer = setTimeout(tentar, 60e3 * 2 ** vez);
+}
+function _pixHtml() {
+  if (!_conectado || !_pixInfo) return '';
+  const d = new Date(_pixInfo.ate || ''), ok = !isNaN(d);
+  const ate = ok ? `atualizado até <b>${_dataBr(diaISO(d))} às ${d.toTimeString().slice(0, 5)}</b>` : _pixInfo.erro ? 'o Mercado Pago não respondeu agora' : 'ainda sem lista do Mercado Pago';
+  return `⏱️ Pix pra outro banco: ${ate}. ${_pixInfo.gerando ? 'Buscando os mais novos, aparece aqui sozinho.' : 'Os mais novos podem demorar umas horas.'}`;
+}
+function _pintarPix() { const el = _ov?.querySelector('.cf-pix-ate'); if (el) el.innerHTML = _pixHtml(); }
 
 // (12/12) Pix enviado do MP (vem do relatório, umas horas depois). Se já tem um lançado na mão saindo do
 // Mercado Pago com o mesmo valor (até 1 dia de diferença), fica o da mão (já classificado) e ele passa a mexer
@@ -838,6 +871,7 @@ function _abaTransacoes() {
   return `${_graficoHtml()}${_uberHtml()}${_negociosCardsHtml()}${_saldosHtml()}${_limitesHtml(true)}
     ${pend ? `<div class="cf-aviso" role="status"><i aria-hidden="true">⚠️</i><div><b>Falta dizer o que ${pend === 1 ? 'é' : 'são'}</b><span>${pend} ${pend === 1 ? 'movimento do Mercado Pago está marcado' : 'movimentos do Mercado Pago estão marcados'} aqui embaixo, esperando a tua resposta.</span></div></div>` : ''}
     <div class="tab-switch cf-seg-filtro">${FILTROS.map(([k, t]) => `<button class="tab-btn ${_filtro === k ? 'active' : ''}" data-cf-filtro="${k}" type="button">${t}</button>`).join('')}</div>
+    ${_pixHtml() ? `<div class="cf-pix-ate">${_pixHtml()}</div>` : ''}
     ${doTipo.length ? _porDia(doTipo) : vazio}
     ${_mpHtml()}`;
 }
@@ -976,6 +1010,62 @@ function _idasCofrinhos(per, m, itensConta) {
   }
   return l.sort((a, b) => a.d.localeCompare(b.d));
 }
+// (02/01, Élton) Avisos do gráfico com ✕: fechou, não volta nesse aparelho. Se o valor mudar ou for outra semana, é
+// outro aviso e aparece de novo. Guarda só um número que resume o texto, nunca valor nem nome.
+const K_AVISOS = 'falcon_cf_avisos_lidos';
+const _avisosLidos = () => { try { const l = JSON.parse(localStorage.getItem(K_AVISOS) || '[]'); return Array.isArray(l) ? l : []; } catch (_) { return []; } };
+function _avisoHtml(t, per, cls = '') {
+  let h = 5381; for (const c of per.tipo + per.ini + t) h = (h * 33 ^ c.charCodeAt(0)) >>> 0;
+  const id = h.toString(36);
+  return !t || _avisosLidos().includes(id) ? '' : `<div class="cf-graf-mais ${cls}"><div>${t}</div><button class="cf-aviso-x" data-cf-aviso-x="${id}" type="button" aria-label="Fechar aviso">✕</button></div>`;
+}
+// (02/01, Élton) No alto vai o valor real (ganhos − gastos, igual às barras). Aqui embaixo, o que o dinheiro
+// guardado fez com ele: cobriu o que faltou, ou recebeu parte do que sobrou. saldo = real + idas e voltas dos guardados.
+function _guardadoHtml(real, saldo, temOutros, per) {
+  const c = v => Math.round(v * 100) / 100, mov = c(saldo - real), fica = c(saldo), r = c(real), b = v => `<b>${brl(Math.abs(v))}</b>`;
+  let bom = true, t = '';
+  if (r < 0) {
+    if (mov > 0 && fica >= 0) t = `✅ <b>Não ficou no vermelho.</b> Tu usou ${b(mov)} do que tinha guardado${fica > 0 ? ` e ainda restou ${b(fica)}` : ''}.`;
+    else { bom = false; t = mov > 0 ? `⚠️ Tu usou ${b(mov)} do que tinha guardado, mas ainda faltou ${b(fica)}.` : `⚠️ Gastou mais do que ganhou e não usou dinheiro guardado pra cobrir.`; }
+  } else if (mov < 0) {
+    const foi = temOutros ? 'separou' : 'guardou';
+    t = fica >= 0 ? `🐷 Desse valor, tu ${foi} ${b(mov)}. ${fica > 0 ? `Livre pra usar: ${b(fica)}.` : 'Não restou nada solto.'}` : `🐷 Tu ${foi} ${b(mov)}, que é ${b(fica)} a mais do que sobrou.`;
+  } else if (mov > 0) t = `🐷 Tu também tirou ${b(mov)} do que tinha guardado. Livre pra usar: ${b(fica)}.`;
+  return _avisoHtml(t, per, bom ? '' : 'cf-graf-alerta');
+}
+// (02/01, Élton) Tirou da Reserva de Segurança ou de cofrinho com meta = pegou emprestado de si mesmo: diz quanto
+// falta repor até voltar a zero, desde 28/12/2026 (a conta fica em PC.aRepor). Cofre de conta fixa não entra.
+const RES_DESDE = '2026-12-28';
+const _ehSeguranca = n => _ehReserva(n) && (/seguran|emerg/i.test(n) || /^\s*reserva\s*$/i.test(n));
+// Por cofrinho: pegou (no período), falta (emprestado ainda sem repor) e aporte (semanas da meta que ficaram pra trás)
+function _dividas(per, hoje) {
+  if (!_j || _j.cortado || _j.erros.length) return [];   // sem a lista inteira, cobraria o que não deve
+  const nomes = new Map(), cent = v => Math.round(v * 100) / 100;
+  for (const n of [..._j.todos.filter(i => i.tipo === 'cofre' && i.cofre).map(i => i.cofre), ...Object.keys(_planos())]) if (!MP.ehCofreDeConta(n) && !_estaOculto(n)) nomes.set(PC.normal(n), n);
+  return [...nomes.values()].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(nome => {
+    const p = _planoReal(nome), seg = _ehSeguranca(nome), comMeta = !!p && p.fim >= hoje;
+    if (!comMeta && !seg) return null;
+    const { pegou, falta } = PC.aRepor(p, _j.todos, nome, { desde: RES_DESDE, hoje, ini: per.ini, fim: per.fim, soMeta: !seg });
+    return { nome, p, comMeta, pegou, falta, aporte: comMeta ? Math.max(0, cent(_situacaoDe(nome).atraso - falta)) : 0 };
+  }).filter(Boolean);
+}
+function _reporHtml(per, hoje) {
+  return _dividas(per, hoje).map(({ nome, p, comMeta, pegou, falta }) => {
+    const n = `<b class="cf-nome">${_esc(nome)}</b>`, v = x => `<b>${brl(x)}</b>`;
+    const alem = falta > 0 && comMeta ? `, além dos ${v(p.valor)} da semana` : '';
+    let t = '';
+    if (pegou > 0) t = `🐷 Tu pegou ${v(pegou)} emprestado de ${n}. ${falta <= 0 ? (comMeta ? '✅ A meta está em dia.' : '✅ Já repôs tudo.') : Math.abs(falta - pegou) < 0.01 ? `Falta repor esse valor${alem}.` : `Hoje falta repor ${v(falta)}${alem}.`}`;
+    else if (falta > 0 && hoje >= per.ini && hoje <= per.fim) t = `🐷 Ainda falta repor ${v(falta)} em ${n}${alem}.`;
+    return _avisoHtml(t, per, falta > 0 ? 'cf-graf-repor' : '');
+  }).join('');
+}
+// (02/01, Élton) Aba Cofrinhos: fixo no alto, sem ✕, quanto a pessoa deve pra cada cofrinho. Some quando zera.
+function _devendoHtml(dividas) {
+  const l = dividas.filter(x => x.falta + x.aporte > 0.005); if (!l.length) return '';
+  const tot = l.reduce((a, x) => a + x.falta + x.aporte, 0), lin = (n, v) => `<div class="cf-pct-lin"><span>${n}</span><span><b>${brl(v)}</b></span></div>`;
+  return `<div class="mp-res cf-devendo"><div class="mp-res-tit">⏳ Falta repor nos cofrinhos</div>${l.map(x => `<div class="cf-devendo-item"><div class="cf-pct-lin"><b class="cf-nome">${_esc(x.nome)}</b><b class="cf-devendo-v">${brl(x.falta + x.aporte)}</b></div>${x.falta > 0 ? lin('Pegou emprestado', x.falta) : ''}${x.aporte > 0 ? lin('Aporte da semana que faltou', x.aporte) : ''}</div>`).join('')}
+    ${l.length > 1 ? `<div class="cf-pct-lin cf-graf-tot"><span>Total</span><span>${brl(tot)}</span></div>` : ''}<small class="mp-nota">Vai baixando conforme tu guarda.</small></div>`;
+}
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
   const fatias = _periodosGrafico(_p).map(per => {
@@ -1018,7 +1108,8 @@ function _graficoHtml() {
   // (28/12, Élton) Cofre de conta fixa: tirar pra pagar a conta não aparece; tirar pra outra coisa avisa
   const desvio = _desvioContaFixa(at.per, m);
   const saldo = at.g - at.p - guard + tirou - investiu + resgInv - aporte + devolveu - cofG + cofT;
-  const topoGraf = `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
+  const real = Math.round((at.g - at.p) * 100) / 100;
+  const topoGraf = `<small>${real < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${real >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${real > 0 ? '+' : ''}${brl(real)}</b>`;
   // (17/12, Élton) Quanto do que ganhou no período ficou em cada reserva (tirar mais do que guardou dá negativo)
   const gTot = at.g, resTot = porRes;
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
@@ -1061,6 +1152,8 @@ function _graficoHtml() {
           <span class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></span>
           <small>${_esc(f.rot)}<br>${_esc(f.sub)}</small></button>`).join('')}</div>
       <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
+      ${_guardadoHtml(real, saldo, !!(aporte || devolveu || investiu || resgInv), at.per)}
+      ${_reporHtml(at.per, hoje)}
       ${resLinha}
       </div>
     </div>${pergHtml}`;
@@ -1317,13 +1410,14 @@ function _abaCofres() {
   if (!nomes.size) return `<div class="ag-vazio">Nenhum cofrinho ainda. Crie um com meta aqui embaixo e registre o que for guardando. Se o Mercado Pago estiver conectado, os cofrinhos de lá aparecem sozinhos.</div>
     ${_novoPlanoHtml()}
     <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar num cofre</button>${_ocultosHtml()}`;
+  const dividas = _dividas(_p, diaISO(new Date()));
   const card = nome => {
     const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) };
     // (29/12, Élton) O nome é o botão retrátil. Fechado mostra o saldo e o aviso do que faltou.
     const k = 'cofre:' + nome, mexendo = _saldoAberto === k || [_planoAberto, _excluindo, _hist?.nome].includes(nome), aberto = mexendo || _dobraAberta(k, false);
-    const v = _sal?.atual[k], falta = !c.conta && !_j.cortado && !_j.erros.length && _situacaoDe(nome)?.atraso;
+    const v = _sal?.atual[k], dv = dividas.find(x => x.nome === nome || PC.normal(x.nome) === PC.normal(nome)), dev = dv ? dv.falta + dv.aporte : 0;
     return `<div class="cf-cofre">
-        <button class="cf-dobra-top" data-cf-dobra="${_esc(k)}" type="button" aria-expanded="${aberto}"><span class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small class="cf-so-fechado">${v != null ? `Saldo <b>${brl(v)}</b>` : 'Saldo não informado'}</small>${falta ? `<small class="cf-so-fechado">⏳ Faltou ${PC.reais(falta)} na meta</small>` : ''}</span><i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(aberto)}</i></button>
+        <button class="cf-dobra-top" data-cf-dobra="${_esc(k)}" type="button" aria-expanded="${aberto}"><span class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small class="cf-so-fechado">${v != null ? `Saldo <b>${brl(v)}</b>` : 'Saldo não informado'}</small>${dev ? `<small class="cf-so-fechado">⏳ Falta repor ${brl(dev)}</small>` : ''}</span><i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(aberto)}</i></button>
         <div class="cf-dobra-corpo cf-cofre-corpo"${aberto ? '' : ' hidden'}>
         <small class="cf-cofre-mes">${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small>
         ${_saldoCampo(nome)}
@@ -1337,6 +1431,7 @@ function _abaCofres() {
   const todos = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const reservas = todos.filter(n => !MP.ehCofreDeConta(n)), contas = todos.filter(n => MP.ehCofreDeConta(n));
   return `<small class="mp-nota mp-nota-top">Guardar e resgatar não é ganho nem gasto: é o seu dinheiro mudando de lugar.</small>
+    ${_devendoHtml(dividas)}
     ${_novoPlanoHtml()}
     ${reservas.length ? `<div class="mp-res"><div class="mp-res-tit">Reservas e objetivos</div>${reservas.map(card).join('')}</div>` : ''}
     ${contas.length ? `<div class="mp-res"><div class="mp-res-tit">Contas do mês <small>(o que você separa já conta como gasto fixo; pagar com ele não conta de novo)</small></div>${contas.map(card).join('')}</div>` : ''}
@@ -2197,6 +2292,8 @@ async function _clique(e) {
     catch (er) { showToast(er.message, 'error'); b.disabled = false; b.textContent = '⚡ Conectar'; }
     return;
   }
+  const ax = e.target.closest('[data-cf-aviso-x]');
+  if (ax) { try { localStorage.setItem(K_AVISOS, JSON.stringify([..._avisosLidos(), ax.dataset.cfAvisoX].slice(-60))); } catch (_) {} ax.closest('.cf-graf-mais').remove(); return; }
   if (e.target.closest('[data-mp-desc]')) {
     const ok = await confirmModal({ title: 'Tem certeza que quer desconectar?', message: 'O Falcon para de ver o que entra e sai da sua conta do Mercado Pago, e as rifas com Mercado Pago param de confirmar sozinhas. O que você registrou na mão continua aqui. Dá pra conectar de novo depois.', confirmText: 'Sim, desconectar', cancelText: 'Não, manter conectado', danger: true });
     if (!ok) return;

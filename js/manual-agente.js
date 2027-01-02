@@ -249,6 +249,10 @@ Caminho: Home › Organização Financeira › [[Controle financeiro]]. No alto,
 - [[Negócios]]: ganhos, custos e lucro de cada negócio.
 - [[Pessoal]]: resultado do período, saldo das contas, limites e pra onde foi o dinheiro.
 - [[Transações]]: a lista de tudo que entrou e saiu, com filtros.
+- No gráfico, o "Sobrou" ou "Faltou" do alto é ganhos menos gastos, sem contar os cofrinhos. O quadro logo embaixo diz o que o dinheiro guardado fez: se cobriu o que faltou, ou quanto do que sobrou foi guardado e quanto ficou livre.
+- Tirou da Reserva de Segurança (ou de emergência) ou de um cofrinho com meta: o gráfico avisa que foi um empréstimo da pessoa pra ela mesma e quanto falta repor. Com meta, o valor da semana é aporte e não paga o empréstimo: só o que passar dele abate. Sem meta, tudo que guardar depois abate. Conta desde 28/12/2026. Objetivo com prazo terminado ou já juntado não entra: usar o dinheiro era o combinado.
+- Os avisos do gráfico fecham no ✕. Voltam se o valor mudar ou na semana seguinte, se ainda faltar repor.
+- Na aba [[Cofrinhos]], "Falta repor nos cofrinhos" fica fixo no alto: quanto a pessoa deve pra cada um, separando o que pegou emprestado do aporte da semana que faltou. Some quando zera.
 - No gráfico da semana, [[Detalhes]] lista cada ida e volta dos cofrinhos: o dia, se guardou ou retirou, qual cofrinho e o valor. Retirada de cofrinho de conta (com "Dia" no nome) diz se pagou a conta ou foi pra outros fins. Só vira "pagou a conta" se, em até 24 horas, teve um pagamento marcado como Gasto fixo.
 - Pra dizer o destino de uma retirada, toque em "outros fins" ou "pra quê?" nos [[Detalhes]], escreva (ex.: Viagem) e toque em [[Salvar]]. Dá pra usar o mesmo destino nas outras retiradas da semana.
 - [[Cofrinhos]]: o que está guardado, com meta e histórico.
@@ -283,6 +287,7 @@ O valor entra sozinho, mas às vezes o Falcon não sabe do que se trata. Esses f
 5. Se quiser, mude o nome e a descrição e toque em [[Salvar]].
 - Gasto fixo com nome próprio fica memorizado: o próximo igual já vem marcado. Pra desfazer, toque em [[Esquecer]].
 - Se não souber o que é, pergunte pra pessoa. Não chute.
+- Pix enviado pra outro banco pode demorar umas horas: vem num relatório do Mercado Pago. Em cima da lista, "Pix pra outro banco" mostra até que dia e hora está atualizado. O app busca os novos sozinho com a tela aberta. Se a pessoa lançar na mão saindo do Mercado Pago, com o mesmo valor e data, não duplica quando o automático chegar.
 ## Outras funções
 - [[＋ Novo limite]]: valor máximo no mês pra um grupo ou um gasto.
 - [[＋ Informar saldo]]: quanto tem em cada conta agora.
