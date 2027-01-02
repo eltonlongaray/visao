@@ -118,7 +118,7 @@ export async function abrirControle({ aba, excluir, cofre } = {}) {
     sc.querySelectorAll('.cf-campos.aberto').forEach(x => { if (x !== f) { x.reset(); x.classList.remove('aberto'); } });
     f.classList.add('aberto'); _saldoAberto = f.dataset.cfSaldoSalvar;
   });
-  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = ''; _hist = null; _planoAberto = ''; _excluindo = ''; _detAberto = false; _praId = ''; _confer = false; _nomeando = ''; _juntando = null; _rendeAberto = ''; _cdi = null;
+  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = ''; _hist = null; _planoAberto = ''; _excluindo = ''; _detAberto = false; _praId = ''; _confer = false; _nomeando = ''; _juntando = null; _rendeAberto = ''; _valConta = ''; _cdi = null;
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
   await _carregarBase();
@@ -967,15 +967,28 @@ function _movCofre(i) {
   if (i.tipo === 'cofre' && _ehCofreComum(i.cofre)) return i.direcao === 'guardou' ? -v : v;
   return 0;
 }
+// (02/01/2027, Élton) "56 da Academia era o exame de faixa": só é "pagou a conta" com o valor da conta E perto do
+// vencimento que está no nome. O que a pessoa disser nos Detalhes vale mais (mp_marcas[id].foiConta).
+// Valor da conta: o informado no cofrinho; senão o do Raio-X com o mesmo nome; senão o do nome ("208,75" = a parte da semana).
+const _semDia = n => PC.normal(String(n || '').replace(/\s*-\s*dia\b.*$/i, ''));
+function _valoresConta(nome) {
+  const dito = Number(CO.cofres(_rx)[CO.idDe(_rx, nome)]?.valorConta) || 0; if (dito) return [dito];
+  const rx = (_rx?.fixos || []).filter(x => x.nome && _semDia(x.nome) === _semDia(nome)).map(x => _num(x.valor)).find(v => v > 0); if (rx) return [rx];
+  const n = /(\d+(?:\.\d{3})*,\d{2})(?!\d)/.exec(String(nome).replace(/^.*?\bdia\b/i, '')); return n && _num(n[1]) > 0 ? [_num(n[1]) * 4, _num(n[1])] : [];
+}
+function _foiConta(r) {
+  const disse = _marcas[r.id]?.foiConta; if (disse) return disse === 'sim';
+  const vs = _valoresConta(r.cofre), v = Number(r.valor) || 0;   // 10% de folga: a conta muda um pouco de um mês pro outro
+  return PC.pertoDoDia(r.cofre, diaISO(new Date(_quando(r))), vs.length ? 10 : 7) && (!vs.length || vs.some(x => Math.abs(x - v) <= x * 0.1));
+}
 // (28/12, Élton) Dinheiro tirado de cofre de conta fixa ("Carro - Dia 5") que NÃO foi pra conta dele:
 // resgate sem gasto fixo logo depois (até 24h) ou gasto de outro tipo pago direto com o cofre
 function _desvioContaFixa(per, m) {
   const ok = _j.todos.filter(i => i.status === 'approved'), nomes = new Set(), itens = []; let total = 0, pagou = 0;
   const limpa = n => String(n).replace(/\s*-\s*dia\b.*$/i, '').trim();
   const fixos = ok.filter(i => _modal(i) === 'gasto' && _cat(i) === 'fixo').map(i => ({ t: _quando(i), v: Number(i.valor) || 0 }));
-  // (02/01/2027, Élton) "56 da Academia era o exame de faixa": a pessoa diz se foi a conta ou não (mp_marcas[id].foiConta),
-  // e longe do vencimento ("Dia 07") não é dada como paga. O pagamento de mesmo valor é dessa retirada: não serve pra outra conta.
-  const disse = r => _marcas[r.id]?.foiConta || '', fora = r => disse(r) === 'nao' || (!disse(r) && !PC.pertoDoDia(r.cofre, diaISO(new Date(_quando(r)))));
+  // Não foi a conta: o pagamento de mesmo valor é dessa retirada, não serve pra outra conta
+  const disse = r => _marcas[r.id]?.foiConta || '', fora = r => !_foiConta(r);
   for (const r of ok) if (!r.manual && r.tipo === 'cofre' && r.direcao !== 'guardou' && MP.ehCofreDeConta(r.cofre) && fora(r)) {
     const t0 = _quando(r), f = fixos.find(x => Math.abs(x.v - (Number(r.valor) || 0)) < 0.01 && x.t >= t0 && x.t - t0 <= 864e5); if (f) f.v = 0;
   }
@@ -1562,6 +1575,15 @@ function _juntarEscolhaHtml(nome) {
   return `<div class="cf-novo-form"><span class="cf-lbl">Com qual cofrinho?</span><div class="cf-opcoes">${l.map(x => `<button class="btn-secondary" data-cf-juntar-com="${_esc(x)}" type="button">${_esc(_nomeDoId(x))}</button>`).join('') || '<small class="mp-nota">Não tem outro cofrinho pra juntar.</small>'}</div>
       <div class="cf-bts cf-um"><button class="btn-secondary" data-cf-juntar-x type="button">Cancelar</button></div></div>`;
 }
+// Conta fixa: quanto ela custa por mês, pra saber quando a retirada foi pra pagar
+let _valConta = '';
+function _valorContaHtml(nome) {
+  const v = _valoresConta(nome)[0];
+  if (_valConta !== nome) return `<div class="cf-saldo"><span>${v ? `Valor da conta: <b>${brl(v)}</b>` : 'Valor da conta não informado'}</span><button class="cf-saldo-bt" data-cf-valconta="${_esc(nome)}" type="button">${v ? '✏️ Mudar valor' : 'Informar valor'}</button></div>`;
+  return `<form class="cf-novo-form" data-cf-valconta-form="${_esc(nome)}" autocomplete="off"><label><span class="cf-lbl">Valor da conta no mês</span><input class="rx-valor" name="valor" inputmode="decimal" placeholder="Ex.: 200,00" value="${v ? _emReal(v) : ''}"></label>
+    <div class="cf-bts"><button class="btn-secondary" data-cf-valconta="" type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
+    <small class="mp-nota">Retirada com esse valor, perto do vencimento, aparece como "pagou a conta".</small></form>`;
+}
 const _nomeFormHtml = nome => `<form class="cf-novo-form" data-cf-nome-form="${_esc(nome)}" autocomplete="off"><label><span class="cf-lbl">Nome do cofrinho no Falcon</span><input class="rx-nome" name="nome" maxlength="60" value="${_esc(nome)}" required></label>
     <div class="cf-bts"><button class="btn-secondary" data-cf-nome-x type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
     <small class="mp-nota">Muda só aqui. Os movimentos do Mercado Pago continuam entrando nele.</small></form>`;
@@ -1649,6 +1671,7 @@ async function _cliqueIdentidade(e) {
   if (q('[data-cf-conf-x]')) { _confer = false; _pintarLista(); return true; }
   if (q('[data-cf-nome-x]')) { _nomeando = ''; _pintarLista(); return true; }
   if (q('[data-cf-juntar-x]')) { _juntando = null; _pintarLista(); return true; }
+  const vc = q('[data-cf-valconta]'); if (vc) { _valConta = vc.dataset.cfValconta; _pintarLista(); _ov.querySelector('[data-cf-valconta-form] input')?.focus(); return true; }
   const nm = q('[data-cf-nome]'); if (nm) { _juntando = null; _nomeando = _nomeando === nm.dataset.cfNome ? '' : nm.dataset.cfNome; _pintarLista(); _ov.querySelector('[data-cf-nome-form] input')?.focus(); return true; }
   const jt = q('[data-cf-juntar]'); if (jt) { _nomeando = ''; _juntando = _juntando?.nome === jt.dataset.cfJuntar ? null : { nome: jt.dataset.cfJuntar }; _pintarLista(); return true; }
   const jc = q('[data-cf-juntar-com]'); if (jc) { _juntando = { ..._juntando, com: jc.dataset.cfJuntarCom }; _pintarLista(); return true; }
@@ -1678,6 +1701,13 @@ async function _cliqueIdentidade(e) {
   return false;
 }
 async function _salvarIdentidade(e) {
+  const fv = e.target.closest('[data-cf-valconta-form]');
+  if (fv) {
+    e.preventDefault(); const nome = fv.dataset.cfValcontaForm, v = _num(fv.valor.value), bt = fv.querySelector('[type=submit]'); bt.disabled = true;
+    try { _rx = await MP.mexerDados(d => { _garantir(d); const c = d.cofres[CO.registrar(d, nome)]; if (v > 0) c.valorConta = v; else delete c.valorConta; }); }
+    catch (er) { bt.disabled = false; showToast(`Não salvou: ${er.message}`, 'error'); return true; }
+    _valConta = ''; _ov.querySelector('#cf-lista').dataset.de = ''; await _carregarPeriodo(); showToast('Salvo ✓', 'success'); return true;
+  }
   const fn = e.target.closest('[data-cf-nome-form]'), fj = e.target.closest('[data-cf-juntar-form]'), fc = e.target.closest('[data-cf-conf]');
   if (!fn && !fj && !fc) return false;
   e.preventDefault();
@@ -1804,7 +1834,7 @@ function _abaCofres() {
   const card = nome => {
     const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) };
     // (29/12, Élton) O nome é o botão retrátil. Fechado mostra o saldo e o aviso do que faltou.
-    const k = 'cofre:' + nome, mexendo = _saldoAberto === k || [_planoAberto, _excluindo, _hist?.nome, _nomeando, _juntando?.nome, _rendeAberto].includes(nome), aberto = mexendo || _dobraAberta(k, false);
+    const k = 'cofre:' + nome, mexendo = _saldoAberto === k || [_planoAberto, _excluindo, _hist?.nome, _nomeando, _juntando?.nome, _rendeAberto, _valConta].includes(nome), aberto = mexendo || _dobraAberta(k, false);
     const v = _sal?.atual[k], dv = dividas.find(x => x.nome === nome || PC.normal(x.nome) === PC.normal(nome)), dev = dv ? dv.falta + dv.aporte : 0;
     return `<div class="cf-cofre">
         <button class="cf-dobra-top" data-cf-dobra="${_esc(k)}" type="button" aria-expanded="${aberto}"><span class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small class="cf-so-fechado">${v != null ? `Saldo <b>${brl(v)}</b>` : 'Saldo não informado'}</small>${dev ? `<small class="cf-so-fechado">⏳ Falta repor ${brl(dev)}</small>` : ''}</span><i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(aberto)}</i></button>
@@ -1812,6 +1842,7 @@ function _abaCofres() {
         <small class="cf-cofre-mes">${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small>
         ${_saldoCampo(nome)}
         ${_rendeHtml(nome)}
+        ${c.conta ? _valorContaHtml(nome) : ''}
         ${c.conta ? '' : _metaBloco(nome)}
         <div class="cf-bts cf-cofre-acoes"><button class="cf-saldo-bt" data-cf-hist="${_esc(nome)}" type="button" aria-expanded="${_hist?.nome === nome}">📋 Histórico ${_hist?.nome === nome ? '▴' : '▾'}</button><button class="cf-saldo-bt" data-cf-nome="${_esc(nome)}" type="button">✏️ Mudar nome</button><button class="cf-saldo-bt" data-cf-juntar="${_esc(nome)}" type="button">🔗 Juntar com outro</button>${_excluindo === nome ? '' : _excluirHtml(nome)}</div>
         ${_nomeando === nome ? _nomeFormHtml(nome) : ''}${_juntando?.nome === nome ? _juntarEscolhaHtml(nome) : ''}
@@ -2061,6 +2092,7 @@ function _contaDoCofre(todos) {
   for (const { p, r } of pares.sort((a, b) => a.d - b.d)) {
     if (usados.has(r.id) || pixUsados.has(p.id)) continue;
     usados.add(r.id); pixUsados.add(p.id);
+    if (!_foiConta(r)) { const pra = _marcas[r.id]?.pra; if (pra) _virt[p.id] = { ..._marcas[p.id], cat: 'variavel', nome: _marcas[p.id]?.nome || pra }; continue; }
     _virt[p.id] = { ..._marcas[p.id], cat: 'fixo', nome: _marcas[p.id]?.nome || String(r.cofre).replace(/\s*-\s*dia\s*\d+\s*$/i, '').trim(), doCofre: r.cofre };
   }
 }
@@ -2520,7 +2552,7 @@ async function _clique(e) {
   if (pr) { _praId = pr.dataset.cfPra; _detAberto = true; _pintarLista(); _ov.querySelector('[data-cf-pra-form] input')?.focus(); return; }
   const fc = e.target.closest('[data-cf-foi-conta]');
   if (fc) { fc.disabled = true; try { _marcas = await MP.salvarMarcas([fc.dataset.cfFoiConta], { foiConta: 'sim', pra: '' }); } catch (er) { fc.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
-    _praId = ''; _pintarLista(); return showToast('Salvo ✓', 'success'); }
+    _praId = ''; await _carregarPeriodo(); return showToast('Salvo ✓', 'success'); }
   const rq = e.target.closest('[data-cf-res]');
   if (rq) { rq.disabled = true; try { _marcas = await MP.salvarMarca(rq.dataset.cfRes, { res: rq.dataset.res }); } catch (er) { rq.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
     _pintarLista(); showToast('Anotado ✓', 'success'); return; }
@@ -2784,7 +2816,7 @@ async function _salvar(e) {
     fpr.querySelectorAll('button').forEach(b => { b.disabled = true; });
     try { _marcas = await MP.salvarMarcas([id, ...new Set(mais)], { pra, ...('naoConta' in fpr.dataset ? { foiConta: 'nao' } : {}) }); }
     catch (er) { fpr.querySelectorAll('button').forEach(b => { b.disabled = false; }); return showToast(`Não salvou: ${er.message}`, 'error'); }
-    _praId = ''; _pintarLista(); return showToast('Salvo ✓', 'success');
+    _praId = ''; await _carregarPeriodo(); return showToast('Salvo ✓', 'success');
   }
   const fn = e.target.closest('[data-cf-mp-nota]');
   if (fn) {

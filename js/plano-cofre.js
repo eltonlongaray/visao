@@ -89,13 +89,13 @@ export function editarPlano(velho, novo, guardado, hoje) {
   return p;
 }
 
-// (02/01/2027, Élton) Conta com "Dia 07" no nome: retirada até 7 dias antes ou 10 depois do vencimento pode ser o
+// (02/01/2027, Élton) Conta com "Dia 07" no nome: retirada até `antes` dias antes ou 10 depois do vencimento pode ser o
 // pagamento dela. Mais longe que isso, não é. Nome sem dia: não dá pra saber, vale.
-export function pertoDoDia(nome, dia) {
+export function pertoDoDia(nome, dia, antes = 7) {
   const m = /\bdia\s*(\d{1,2})((?:\s*(?:e|,|\/)\s*\d{1,2}\b(?![.,]\d))*)/i.exec(String(nome || '')); if (!m) return true;
   const ds = [m[1], ...(m[2].match(/\d+/g) || [])].map(Number).filter(n => n >= 1 && n <= 31); if (!ds.length) return true;
   const [a, mes, x] = dia.split('-').map(Number), hoje = Date.UTC(a, mes - 1, x);
-  return ds.some(v => [-1, 0, 1].some(k => { const f = Math.round((Date.UTC(a, mes - 1 + k, Math.min(v, new Date(Date.UTC(a, mes + k, 0)).getUTCDate())) - hoje) / 864e5); return f <= 7 && f >= -10; }));
+  return ds.some(v => [-1, 0, 1].some(k => { const f = Math.round((Date.UTC(a, mes - 1 + k, Math.min(v, new Date(Date.UTC(a, mes + k, 0)).getUTCDate())) - hoje) / 864e5); return f <= antes && f >= -10; }));
 }
 
 // (02/01/2027, Élton) Tirou de um cofrinho com meta (ou da Reserva de Segurança) = pegou emprestado de si mesmo.

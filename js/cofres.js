@@ -130,7 +130,7 @@ export function juntar(d, fica, foi, nome, agora = new Date().toISOString()) {
   const novo = nome || ea.c.nome, e = copia(ea);
   e.c = { ...ea.c, nome: novo, nomes: [...new Set([...(ea.c.nomes || []), ea.c.nome, ...(eb.c.nomes || []), eb.c.nome])],
     ajustes: [...(ea.c.ajustes || []), ...(eb.c.ajustes || [])].sort((x, y) => x.em.localeCompare(y.em)) };
-  delete e.c.conta; const dono = novo === eb.c.nome ? eb.c : ea.c; if (dono.conta !== undefined) e.c.conta = dono.conta; if (eb.c.apelido) e.c.apelido = true; if (!e.c.rende && eb.c.rende) e.c.rende = copia(eb.c.rende);
+  delete e.c.conta; const dono = novo === eb.c.nome ? eb.c : ea.c; if (dono.conta !== undefined) e.c.conta = dono.conta; if (eb.c.apelido) e.c.apelido = true; if (!e.c.valorConta && eb.c.valorConta) e.c.valorConta = eb.c.valorConta; if (!e.c.rende && eb.c.rende) e.c.rende = copia(eb.c.rende);
   // Saldo: vale o que foi informado por último. Meta: a de quem fica; se não tem, a do outro.
   e.saldo = [ea.saldo, eb.saldo].filter(Boolean).sort((x, y) => String(y.em).localeCompare(String(x.em)))[0];
   const m = ea.planos_cofre || ea.cofres_metas ? ea : eb;
