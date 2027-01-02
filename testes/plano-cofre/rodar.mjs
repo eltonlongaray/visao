@@ -82,4 +82,9 @@ assert.deepEqual(rep(null, '2027-01-02', [mm('2026-12-20', -300)]), [0, 0]);    
 const mF = { valor: 100, dia: 1, ini: '2026-12-28', fim: '2027-01-11', meta: 300, ja: 0 };
 assert.deepEqual(rep(mF, '2027-01-06', [mm('2026-12-28', 300), mm('2027-01-05', -300)], true, '2027-01-04', '2027-01-10'), [0, 0]);   // juntou tudo e usou
 assert.deepEqual(rep(mF, '2027-01-20', [mm('2026-12-28', 100), mm('2026-12-29', -80)], true), [0, 0]);   // prazo terminou
+// Retirada perto do vencimento que está no nome
+const D = P.pertoDoDia;
+assert.equal(D('Academia - Dia 07', '2026-12-30'), false); assert.equal(D('Academia - Dia 07', '2026-12-31'), true);
+assert.equal(D('FIAP - Dia 05 208,75_', '2026-12-30'), true); assert.equal(D('Internet Cel - Dia 29 _13,95', '2026-12-30'), true);
+assert.equal(D('Carro - Dia 5 e 17', '2027-01-12'), true); assert.equal(D('Conta - Dia 31', '2027-02-25'), true); assert.equal(D('Faculdade', '2027-01-20'), true);
 console.log('plano-cofre: tudo certo');

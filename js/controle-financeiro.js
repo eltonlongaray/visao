@@ -973,14 +973,21 @@ function _desvioContaFixa(per, m) {
   const ok = _j.todos.filter(i => i.status === 'approved'), nomes = new Set(), itens = []; let total = 0, pagou = 0;
   const limpa = n => String(n).replace(/\s*-\s*dia\b.*$/i, '').trim();
   const fixos = ok.filter(i => _modal(i) === 'gasto' && _cat(i) === 'fixo').map(i => ({ t: _quando(i), v: Number(i.valor) || 0 }));
+  // (02/01/2027, Élton) "56 da Academia era o exame de faixa": a pessoa diz se foi a conta ou não (mp_marcas[id].foiConta),
+  // e longe do vencimento ("Dia 07") não é dada como paga. O pagamento de mesmo valor é dessa retirada: não serve pra outra conta.
+  const disse = r => _marcas[r.id]?.foiConta || '', fora = r => disse(r) === 'nao' || (!disse(r) && !PC.pertoDoDia(r.cofre, diaISO(new Date(_quando(r)))));
+  for (const r of ok) if (!r.manual && r.tipo === 'cofre' && r.direcao !== 'guardou' && MP.ehCofreDeConta(r.cofre) && fora(r)) {
+    const t0 = _quando(r), f = fixos.find(x => Math.abs(x.v - (Number(r.valor) || 0)) < 0.01 && x.t >= t0 && x.t - t0 <= 864e5); if (f) f.v = 0;
+  }
   for (const r of ok) {
     const d = dataEfetiva(r, m); if (d < per.ini || d > per.fim) continue;
     if (!r.manual && r.tipo === 'cofre' && r.direcao !== 'guardou' && MP.ehCofreDeConta(r.cofre)) {
       const t0 = _quando(r), v = Number(r.valor) || 0;
-      let pago = 0; for (const f of fixos) if (f.v > 0 && f.t >= t0 && f.t - t0 <= 864e5 && pago < v - 0.005) { const u = Math.min(f.v, v - pago); pago += u; f.v -= u; }
+      let pago = 0; if (!fora(r)) for (const f of fixos) if (f.v > 0 && f.t >= t0 && f.t - t0 <= 864e5 && pago < v - 0.005) { const u = Math.min(f.v, v - pago); pago += u; f.v -= u; }
+      if (disse(r) === 'sim') pago = v;
       pagou += pago; if (v - pago > 0.005) { total += v - pago; nomes.add(limpa(r.cofre)); }
-      if (pago > 0.005) itens.push({ d, nome: limpa(r.cofre), v: pago, ok: true });
-      if (v - pago > 0.005) itens.push({ id: r.id, d, nome: limpa(r.cofre), v: v - pago, ok: false });
+      if (pago > 0.005) itens.push({ id: r.id, d, nome: limpa(r.cofre), v: pago, ok: true, troca: true });
+      if (v - pago > 0.005) itens.push({ id: r.id, d, nome: limpa(r.cofre), v: v - pago, ok: false, troca: true });
       continue;
     }
     const c = r.manual?.conta || '';
@@ -995,18 +1002,21 @@ function _desvioContaFixa(per, m) {
 let _detAberto = false, _praId = '';
 const _praDe = x => _marcas[x.id]?.pra || '';
 const _podePra = x => !x.guardou && !x.ok && !!x.id;
+const _chavePra = x => (x.ok ? 'ok|' : '') + x.id;   // a mesma retirada pode ter uma parte que pagou a conta e outra que não
 function _praForm(x, idas) {
   const outras = new Set(idas.filter(o => _podePra(o) && !_praDe(o) && o.id !== x.id).map(o => o.id)).size;
+  const bts = '<div class="cf-res-bts"><button class="cf-saldo-bt" type="submit">Salvar</button><button class="cf-saldo-bt" data-cf-pra="" type="button">Cancelar</button></div>';
+  if (x.ok) return `<form class="cf-pra" data-cf-pra-form="${_esc(x.id)}" data-nao-conta><label class="cf-campo-saldo"><small>Não foi a conta? Diga pra que foi</small><input class="rx-valor" name="pra" maxlength="30" autocomplete="off" required placeholder="Ex.: Exame de faixa"></label>${bts}</form>`;
   return `<form class="cf-pra" data-cf-pra-form="${_esc(x.id)}"><label class="cf-campo-saldo"><small>Pra que foi?</small><input class="rx-valor" name="pra" maxlength="30" autocomplete="off" placeholder="Ex.: Viagem" value="${_esc(_praDe(x))}"></label>
     ${outras ? `<label class="cf-pra-todas"><input type="checkbox" name="todas"> <span>${outras > 1 ? `Usar também nas outras ${outras} retiradas sem destino` : 'Usar também na outra retirada sem destino'}</span></label>` : ''}
-    <div class="cf-res-bts"><button class="cf-saldo-bt" type="submit">Salvar</button><button class="cf-saldo-bt" data-cf-pra="" type="button">Cancelar</button></div></form>`;
+    ${x.troca ? `<button class="cf-saldo-bt" data-cf-foi-conta="${_esc(x.id)}" type="button">✅ Pagou a conta</button>` : ''}${bts}</form>`;
 }
 function _detalhesHtml(idas) {
   if (!idas.length) return '';
   return `<details class="cf-graf-det"${_detAberto ? ' open' : ''}><summary data-cf-det>Detalhes</summary>${idas.map(x => {
-    const pra = _praDe(x), fim = !_podePra(x) ? (x.ok ? ' · pagou a conta' : '')
+    const pra = _praDe(x), fim = x.ok && x.troca ? ` · <button class="cf-pra-bt" data-cf-pra="${_esc(_chavePra(x))}" type="button">pagou a conta ✏️</button>` : !_podePra(x) ? (x.ok ? ' · pagou a conta' : '')
       : ` · <button class="cf-pra-bt" data-cf-pra="${_esc(x.id)}" type="button">${_esc(pra || (x.conta ? 'outros fins' : 'pra quê?'))} ✏️</button>`;
-    return `<div class="cf-pct-lin"><span>${_dataBr(x.d).slice(0, 5)} · <b class="${x.guardou ? 'mp-v-mais' : 'mp-v-menos'}">${x.guardou ? 'Guardou' : 'Retirou'}</b> · ${_esc(x.nome)}${fim}</span><span><b>${brl(x.v)}</b></span></div>${_podePra(x) && x.id === _praId ? _praForm(x, idas) : ''}`;
+    return `<div class="cf-pct-lin"><span>${_dataBr(x.d).slice(0, 5)} · <b class="${x.guardou ? 'mp-v-mais' : 'mp-v-menos'}">${x.guardou ? 'Guardou' : 'Retirou'}</b> · ${_esc(x.nome)}${fim}</span><span><b>${brl(x.v)}</b></span></div>${(_podePra(x) || x.troca) && _chavePra(x) === _praId ? _praForm(x, idas) : ''}`;
   }).join('')}</details>`;
 }
 // "Retirou pra viagem", "Retirou pra outros fins": soma por destino, só dos cofrinhos de conta
@@ -2508,6 +2518,9 @@ async function _clique(e) {
   if (e.target.closest('[data-cf-det]')) { _detAberto = !e.target.closest('details').open; return; }
   const pr = e.target.closest('[data-cf-pra]');
   if (pr) { _praId = pr.dataset.cfPra; _detAberto = true; _pintarLista(); _ov.querySelector('[data-cf-pra-form] input')?.focus(); return; }
+  const fc = e.target.closest('[data-cf-foi-conta]');
+  if (fc) { fc.disabled = true; try { _marcas = await MP.salvarMarcas([fc.dataset.cfFoiConta], { foiConta: 'sim', pra: '' }); } catch (er) { fc.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
+    _praId = ''; _pintarLista(); return showToast('Salvo ✓', 'success'); }
   const rq = e.target.closest('[data-cf-res]');
   if (rq) { rq.disabled = true; try { _marcas = await MP.salvarMarca(rq.dataset.cfRes, { res: rq.dataset.res }); } catch (er) { rq.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
     _pintarLista(); showToast('Anotado ✓', 'success'); return; }
@@ -2767,9 +2780,9 @@ async function _salvar(e) {
   if (fpr) {
     e.preventDefault();
     const id = fpr.dataset.cfPraForm, pra = fpr.pra.value.trim();
-    const mais = fpr.todas?.checked && pra ? [...fpr.closest('details').querySelectorAll('.cf-pra-bt')].map(b => b.dataset.cfPra).filter(x => x !== id && !_marcas[x]?.pra) : [];
+    const mais = fpr.todas?.checked && pra ? [...fpr.closest('details').querySelectorAll('.cf-pra-bt')].map(b => b.dataset.cfPra).filter(x => !x.startsWith('ok|') && x !== id && !_marcas[x]?.pra) : [];
     fpr.querySelectorAll('button').forEach(b => { b.disabled = true; });
-    try { _marcas = await MP.salvarMarcas([id, ...new Set(mais)], { pra }); }
+    try { _marcas = await MP.salvarMarcas([id, ...new Set(mais)], { pra, ...('naoConta' in fpr.dataset ? { foiConta: 'nao' } : {}) }); }
     catch (er) { fpr.querySelectorAll('button').forEach(b => { b.disabled = false; }); return showToast(`Não salvou: ${er.message}`, 'error'); }
     _praId = ''; _pintarLista(); return showToast('Salvo ✓', 'success');
   }
