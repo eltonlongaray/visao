@@ -10285,6 +10285,10 @@ body:has(#cf-ov) #visao-pet { display: none !important; }
 #cf-ov .cf-form-transf { border-left-color: #0ea5e9; }
 #cf-ov .cf-acoes { display: flex; gap: 14px; margin-top: 6px; }
 #cf-ov .cf-item-pend { border-left: 4px solid #f59e0b; }
+/* (02/01, Élton) Aviso com cara de aviso: fundo âmbar, contorno tracejado e espaço dos cards */
+#cf-ov .cf-aviso { display: flex; align-items: center; gap: 12px; margin: 22px 0; padding: 14px 16px; border: 1.5px dashed #f59e0b; border-radius: 14px; background: rgba(245,158,11,.14); color: var(--text); font-size: 14px; line-height: 1.4; }
+#cf-ov .cf-aviso i { font-style: normal; font-size: 26px; line-height: 1; flex: none; }
+#cf-ov .cf-aviso b { display: block; color: #f59e0b; font-size: 15px; margin-bottom: 2px; }
 #cf-ov .cf-pend { font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--border); border-left: 4px solid #f59e0b; border-radius: 10px; padding: 9px 12px; margin-bottom: 8px; }
 #cf-ov .cf-mp { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-left: 4px solid #0ea5e9; border-radius: 10px; padding: 10px 12px; margin-top: 20px; }
 #cf-ov .cf-mp span { flex: 1; }
@@ -10590,6 +10594,14 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-graf-det summary::-webkit-details-marker { display: none; }
 #cf-ov .cf-graf-det[open] summary { margin-bottom: 6px; }
 #cf-ov .cf-graf-det .cf-pct-lin { font-size: .9em; }
+#cf-ov .cf-graf-det .cf-pct-lin { align-items: center; }
+#cf-ov .cf-graf-det .cf-pct-lin > span:last-child { white-space: nowrap; }
+#cf-ov .cf-pra-bt { background: none; border: 0; border-bottom: 1px dashed rgba(245,158,11,.6); color: var(--text); font: inherit; padding: 6px 0 2px; cursor: pointer; overflow-wrap: anywhere; text-align: left; }
+#cf-ov .cf-pra { border: 1px solid rgba(245,158,11,.4); border-radius: 12px; padding: 12px; margin: 4px 0 10px; display: flex; flex-direction: column; gap: 10px; }
+#cf-ov .cf-pra .cf-saldo-bt { margin: 0; min-height: 44px; flex: 1; }
+#cf-ov .cf-pra .cf-res-bts { display: flex; gap: 10px; }
+#cf-ov .cf-pra-todas { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); min-height: 44px; }
+#cf-ov .cf-pra-todas input { width: 20px; height: 20px; flex: none; accent-color: #f59e0b; }
 #cf-ov .cf-graf-pct { display: block; margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(245,158,11,.4); border-left: 4px solid #f59e0b; border-radius: 12px; background: var(--bg, #0b0f1a); text-align: left; }
 #cf-ov .cf-pct-tit { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
 #cf-ov .cf-pct-lin { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; color: var(--muted); }

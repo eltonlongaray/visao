@@ -102,11 +102,15 @@ export async function lerDadosFin() {
   const d = (await lerRaioX()) || {};
   return { marcas: d.mp_marcas || {}, regras: d.mp_regras || {} };
 }
-export async function salvarMarca(id, campos) {
+export const salvarMarca = (id, campos) => salvarMarcas([id], campos);
+export async function salvarMarcas(ids, campos) {
   const d = await mexerDados(d => {
-    const m = { ...(d.mp_marcas || {}) }, novo = { ...(m[id] || {}), ...campos };
-    Object.keys(novo).forEach(k => { if (!novo[k]) delete novo[k]; });
-    if (Object.keys(novo).length) m[id] = novo; else delete m[id];
+    const m = { ...(d.mp_marcas || {}) };
+    for (const id of ids) {
+      const novo = { ...(m[id] || {}), ...campos };
+      Object.keys(novo).forEach(k => { if (!novo[k]) delete novo[k]; });
+      if (Object.keys(novo).length) m[id] = novo; else delete m[id];
+    }
     d.mp_marcas = m;
   });
   return d.mp_marcas;
