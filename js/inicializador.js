@@ -30,7 +30,7 @@ import { renderFinanceiro } from './screens/tela-financeiro.js';
 import { renderTermos } from './screens/tela-termos.js';
 import { renderPrivacidade } from './screens/tela-privacidade.js';
 import { renderLegalConsent } from './screens/tela-aceite-legal.js';
-import { renderAjustes } from './screens/tela-ajustes.js?v=20261230a';
+import { renderAjustes } from './screens/tela-ajustes.js?v=20261230b';
 import { renderManual } from './screens/tela-manual.js?v=20261229b';
 import * as biometric from './biometria.js';
 import { showLock, hideLock, initAutoLock, isLocked } from './bloqueio.js';
@@ -187,6 +187,12 @@ document.addEventListener('visibilitychange', () => {
 // ═══════════════════════════════════════════════════════════════
 // Link de convite de desafio (?convite=CODIGO): guarda antes do login/cadastro
 guardarConviteDoLink();
+// Link do mapa pago (?castelo=CODIGO): fica guardado e o 🏰 Meu castelo já abre com ele no campo
+try {
+  const q = new URLSearchParams(location.search), cod = (q.get('castelo') || '').trim();
+  if (/^[\w-]{20,}$/.test(cod)) localStorage.setItem('falcon_castelo_mapa', cod);
+  if (q.has('castelo')) { q.delete('castelo'); const r = q.toString(); history.replaceState(history.state, '', location.pathname + (r ? '?' + r : '') + location.hash); }
+} catch { /* sem storage: a pessoa cola o link */ }
 
 setTimeout(() => {
   if ((location.hash === '' || location.hash === '#') && !location.pathname.startsWith('/agenda-online/')) {

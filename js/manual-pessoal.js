@@ -47,6 +47,10 @@ const PARTES = [
     const l = (await _ler(supabase.from('renda_fontes').select('*').eq('owner_id', uid).order('ordem'))).filter(f => f.tipo !== 'grupo');
     return _nomes(l.map(f => { const e = estiloDe(f)?.nome; return e && e !== f.nome ? `${f.nome} (${e})` : f.nome; }));
   } },
+  { nome: 'Meu castelo', cap: 'Meu castelo', ler: async ({ uid }) => {
+    const c = await _ler(supabase.from('castelos').select('etapas').eq('dono', uid).maybeSingle());
+    return c ? `${c.etapas.filter(e => e.pronta).length} de ${c.etapas.length} etapas prontas` : '';
+  } },
   { nome: 'Agenda Online', cap: 'Agenda Online', ler: async ({ uid }) => (await _ler(supabase.from('agenda_config').select('ativo').eq('user_id', uid).maybeSingle()))?.ativo ? 'link ligado, cliente marca sozinho' : '' },
   { nome: 'Rifa', cap: 'Rifa', ler: async ({ uid }) => _nomes((await _ler(supabase.from('rifas').select('titulo').eq('owner_id', uid))).map(r => r.titulo)) },
 ];

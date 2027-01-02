@@ -82,13 +82,6 @@ export async function renderAjustes(app) {
             </div>
             <label class="ajustes-toggle"><input type="checkbox" id="adminPreviewToggle"><span class="ajustes-toggle-slider"></span></label>
           </div>
-          <button type="button" class="ajustes-row clickable" id="rowMapasAcao">
-            <span class="ajustes-row-main">
-              <span class="ajustes-row-title">🗺️ Mapas de ação</span>
-              <span class="ajustes-row-sub">Escrever o mapa do cliente, mandar o link e ver quem pagou.</span>
-            </span>
-            <span class="ajustes-row-arrow">›</span>
-          </button>
         </section>` : '';
 
   app.innerHTML = `
@@ -247,7 +240,6 @@ export async function renderAjustes(app) {
 // ═══════════════════════════════════════════════════════════════
 async function wire(app) {
   // ── Accordion: abre/fecha ──
-  app.querySelector('#rowMapasAcao')?.addEventListener('click', () => import('../mapas-acao.js?v=20261230a').then(m => m.abrirMapasAcao()).catch(() => showToast('Sem internet pra abrir os mapas', 'error')));
   app.querySelectorAll('.ajustes-acc-head').forEach(head => {
     head.addEventListener('click', () => {
       const sec = head.closest('.ajustes-acc');
