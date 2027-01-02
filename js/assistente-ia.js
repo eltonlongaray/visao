@@ -7492,7 +7492,7 @@ async function _cofreNaTela(t) {
   let achou;
   try { const c = await import('./controle-financeiro.js'); achou = await c.abrirControle({ aba: 'cofres', cofre: pedido }); }
   catch (e) { return `Não consegui abrir os Cofrinhos agora 😕 ${_esc(e.message || '')}`; }
-  if (pedido.conferir) return 'Abri a lista dos teus cofrinhos. Põe o valor que aparece no banco e toca em <b>Salvar</b>: eu anoto a diferença.';
+  if (pedido.conferir) return 'Abri a lista dos teus cofrinhos. Toca em <b>📷 Ler prints do Mercado Pago</b> ou põe o valor de cada um. Depois confere e toca em <b>Salvar</b>: eu anoto a diferença.';
   return achou ? `Abri o cofrinho <b>${_esc(achou)}</b>. ${pedido.nome ? 'Escreve o nome novo e toca em <b>Salvar</b>.' : 'Escolhe com qual ele se junta. Dá pra desfazer depois.'}` : `Abri os teus Cofrinhos. No cartão dele, toca em <b>${bt}</b>.`;
 }
 async function tentarCofrinho(text) {

@@ -297,7 +297,7 @@ O valor entra sozinho, mas às vezes o Falcon não sabe do que se trata. Esses f
 - [[Planejamento financeiro]] e [[Educação financeira]] ainda estão em construção.
 - O agente não faz pagamento nem Pix. O Falcon só registra.
 
-# 🐷 Cofrinhos, reserva e investir | js/plano-cofre.js js/cofres.js js/rendimento.js js/raio-x.js
+# 🐷 Cofrinhos, reserva e investir | js/plano-cofre.js js/cofres.js js/rendimento.js js/ler-prints.js js/raio-x.js
 (organizar os cofrinhos, valor da reserva e a ordem antes de investir)
 Cofrinho é dinheiro separado com um destino. A ordem do Falcon é: primeiro as contas, depois a reserva, e só então o mercado financeiro.
 ## A ordem antes de investir
@@ -350,8 +350,11 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Mudar a taxa vale do dia em diante. [[Usar a regra geral]] volta pra taxa de todos, e [[Esse cofrinho não rende]] desliga só nele.
 ## Conferir saldos com o banco
 1. Na aba [[Cofrinhos]], toque em [[✅ Conferir saldos]]. Aparecem todos, com o valor que o Falcon tem.
-2. Ponha o valor do Mercado Pago em cada um. Pode deixar vazio o que não quiser conferir.
+2. Toque em [[📷 Ler prints do Mercado Pago]] e escolha os prints da lista de cofrinhos. O Falcon põe o valor em cada um. Ou ponha um por um, na mão.
 3. Se tiver diferença, o Falcon mostra quanto é e sugere o motivo: [[Rendimento]], [[Movimento que faltou]] ou [[Correção]]. Toque em outro se for o caso e depois em [[Salvar]].
+- De 30 em 30 dias aparece [[📅 Hora de conferir os cofrinhos]], com [[Conferir agora]] e [[Amanhã]]. Fora disso, o Falcon não pede pra atualizar saldo. A contagem só recomeça quando todos os que têm saldo forem conferidos.
+- O print é lido no próprio aparelho e a imagem não é enviada. Nada é salvo antes de tocar em [[Salvar]], então confira os valores. Na primeira vez precisa de internet e demora mais.
+- Valor tapado por um botão no print não é lido: o Falcon diz quais faltaram. Cofrinho que está no print e não está no Falcon aparece pra marcar e criar.
 - Nada muda em silêncio. Cada ajuste fica no [[📋 Histórico]] do cofrinho, com o dia, o valor e o motivo.
 - Diferença grande vem com ⚠️: quase sempre é um movimento que faltou, não rendimento.
 - Cofrinho com meta e prazo: o valor por semana é refeito com o saldo certo. O que faltou até ali continua valendo.

@@ -888,7 +888,7 @@ function _abaTransacoes() {
   const pend = itens.filter(_pendente).length;
   // (11/12, Élton) Registrar fica no botão flutuante ＋ (abre um pop-up); aqui vai o gráfico
   const vazio = `<div class="ag-vazio">Nenhuma transação ${_p.tipo === 'semana' ? 'nessa semana' : 'nesse mês'}${_rotuloPeriodo().startsWith('Est') ? ' ainda' : ''}.</div>`;
-  return `${_graficoHtml()}${_uberHtml()}${_negociosCardsHtml()}${_saldosHtml()}${_limitesHtml(true)}
+  return `${_pedeConferir()}${_graficoHtml()}${_uberHtml()}${_negociosCardsHtml()}${_saldosHtml()}${_limitesHtml(true)}
     ${pend ? `<div class="cf-aviso" role="status"><i aria-hidden="true">⚠️</i><div><b>Falta dizer o que ${pend === 1 ? 'é' : 'são'}</b><span>${pend} ${pend === 1 ? 'movimento do Mercado Pago está marcado' : 'movimentos do Mercado Pago estão marcados'} aqui embaixo, esperando a tua resposta.</span></div></div>` : ''}
     <div class="tab-switch cf-seg-filtro">${FILTROS.map(([k, t]) => `<button class="tab-btn ${_filtro === k ? 'active' : ''}" data-cf-filtro="${k}" type="button">${t}</button>`).join('')}</div>
     ${_pixHtml() ? `<div class="cf-pix-ate">${_pixHtml()}</div>` : ''}
@@ -1576,9 +1576,35 @@ function _contaAjuste(box, escolhido) {
 function _conferirHtml() {
   const l = _cofres().map(nome => ({ nome, v: _saldoDe(nome), cf: CO.cofres(_rx)[CO.idDe(_rx, nome)]?.conferido })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1) || a.nome.localeCompare(b.nome, 'pt-BR'));
   return `<form class="mp-res cf-conf" data-cf-conf autocomplete="off"><div class="mp-res-tit">✅ Conferir saldos</div>
-      <p class="mp-nota">Abra os cofrinhos no Mercado Pago e ponha aqui o valor de cada um. Deixe vazio o que não quiser conferir agora.</p>
+      <label class="btn-primary cf-prints"><input type="file" accept="image/*" multiple data-cf-prints>📷 Ler prints do Mercado Pago</label>
+      <div class="cf-prints-tx" aria-live="polite"><small class="mp-nota">Tire print da lista de cofrinhos no Mercado Pago, quantos precisar. A imagem é lida no teu celular e não vai pra lugar nenhum. Ou ponha o valor de cada um aqui embaixo.</small></div>
+      <div class="cf-prints-sobra"></div>
       ${l.map(x => `<div class="cf-conf-item" data-cf-de="${x.v ?? ''}" data-nome="${_esc(x.nome)}"><label><span><b class="cf-nome">${_esc(x.nome)}</b><small>${x.v === null ? 'Saldo não informado' : `No Falcon: ${brl(x.v)}`}${x.cf ? ` · conferido em ${_dataBr(diaISO(new Date(x.cf)))}` : ''}</small></span><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" aria-label="Valor de ${_esc(x.nome)} no Mercado Pago"></label>${_AJUSTE}</div>`).join('')}
       <div class="cf-bts cf-conf-pe"><button class="btn-secondary" data-cf-conf-x type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div></form>`;
+}
+// 📅 De 30 em 30 dias pede a conferência (o rendimento é estimado). Fora disso, não pede nada.
+const K_DEPOIS = 'falcon_cf_conferir_depois';
+function _pedeConferir() {
+  if (!_rx?.cofres || _confer || !Object.keys(_saldos).some(c => c.startsWith('cofre:'))) return '';
+  const em = Date.parse(_rx.cofres_conferido || _rx.cofres_copia?.em || ''); if (!em || Date.now() - em < 30 * 864e5) return '';
+  let dep = 0; try { dep = Number(localStorage.getItem(K_DEPOIS) || 0); } catch (_) {} if (Date.now() < dep) return '';
+  return `<div class="mp-res cf-pergunta"><div class="mp-res-tit">📅 Hora de conferir os cofrinhos</div><p>Faz ${Math.floor((Date.now() - em) / 864e5)} dias. O rendimento é estimado, então confere com o banco: manda os prints ou põe um por um.</p>
+      <div class="cf-bts"><button class="btn-secondary" data-cf-conferir-depois type="button">Amanhã</button><button class="btn-primary" data-cf-conferir type="button">Conferir agora</button></div></div>`;
+}
+async function _lerPrints(inp) {
+  const arqs = [...inp.files], f = inp.closest('form'), tx = f.querySelector('.cf-prints-tx'), rot = inp.closest('label'); inp.value = ''; if (!arqs.length) return;
+  const diz = t => { tx.innerHTML = `<small class="mp-nota">${t}</small>`; }; rot.classList.add('cf-lendo'); inp.disabled = true;
+  try {
+    const LP = await import('./ler-prints.js'), lidos = await LP.lerPrints(arqs, diz); if (!f.isConnected) return;
+    const itens = [...f.querySelectorAll('.cf-conf-item')], r = LP.casar(lidos, itens.map(x => ({ nome: x.dataset.nome, nomes: CO.cofres(_rx)[CO.idDe(_rx, x.dataset.nome)]?.nomes || [] })));
+    for (const a of r.achados) {
+      const it = itens.find(x => x.dataset.nome === a.nome), i = it.querySelector('[name=valor]'); i.value = _emReal(a.valor, true); it.classList.add('cf-lido'); it.classList.toggle('cf-duvida', a.duvida); _contaAjuste(it);
+    }
+    f.querySelector('.cf-prints-sobra').innerHTML = r.sobra.length ? `<small class="mp-nota">Está no print e não achei no Falcon. Marque pra criar:</small>${r.sobra.map(x => `<label class="cf-plano-lembrar"><input type="checkbox" data-cf-criar="${_esc(x.nome)}" data-valor="${x.valor}"><span>${_esc(x.nome)} <b>${brl(x.valor)}</b></span></label>`).join('')}` : '';
+    const duv = r.achados.filter(a => a.duvida).map(a => a.nome), nomes = l => l.map(n => `<b class="cf-nome">${_esc(n)}</b>`).join(', '), vazios = itens.filter(x => !x.querySelector('[name=valor]').value).map(x => x.dataset.nome);
+    diz(!lidos.length ? '⚠️ Não achei cofrinhos nesse print. Ele tem que mostrar a lista, com o nome e o valor.' : `✅ Li <b>${r.achados.length}</b> de ${itens.length}. Confira os valores e toque em Salvar.${duv.length ? `<br>⚠️ Olhe bem: ${nomes(duv)}.` : ''}${vazios.length ? `<br>Ficou sem valor: ${nomes(vazios)}. Ponha na mão ou mande outro print.` : ''}`);
+  } catch (er) { diz(`⚠️ Não consegui ler: ${_esc(er.message)}. Dá pra pôr os valores na mão.`); }
+  finally { rot.classList.remove('cf-lendo'); inp.disabled = false; }
 }
 // O Pet pediu: { conferir: true } ou { juntar: nome } ou { nome: nome }
 function _pedirCofre(pedido) {
@@ -1608,7 +1634,8 @@ async function _mexerIdentidade(fn, nomes, msg) {
 async function _cliqueIdentidade(e) {
   const q = s => e.target.closest(s), falhou = (b, er) => { if (b) b.disabled = false; showToast(`Não salvou: ${er.message}`, 'error'); };
   const mt = q('[data-cf-motivo]'); if (mt) { _contaAjuste(mt.closest('[data-cf-de]'), mt.dataset.cfMotivo); return true; }
-  if (q('[data-cf-conferir]')) { _confer = true; _saldoAberto = ''; _planoAberto = ''; _pintarLista(); _ov.querySelector('#cf-scroll').scrollTop = 0; return true; }
+  if (q('[data-cf-conferir-depois]')) { try { localStorage.setItem(K_DEPOIS, String(new Date().setHours(24, 0, 0, 0))); } catch (_) {} _pintarLista(); return true; }
+  if (q('[data-cf-conferir]')) { if (_aba !== 'cofres') _irAba('cofres'); _confer = true; _saldoAberto = ''; _planoAberto = ''; _pintarLista(); _ov.querySelector('#cf-scroll').scrollTop = 0; return true; }
   if (q('[data-cf-conf-x]')) { _confer = false; _pintarLista(); return true; }
   if (q('[data-cf-nome-x]')) { _nomeando = ''; _pintarLista(); return true; }
   if (q('[data-cf-juntar-x]')) { _juntando = null; _pintarLista(); return true; }
@@ -1656,12 +1683,14 @@ async function _salvarIdentidade(e) {
       // Valor diferente do calculado: entra como ajuste anotado, depois da junção
       if (v !== null && (previa.saldo === null || Math.abs(v - previa.saldo) > 0.005)) { await _salvarSaldo('cofre:' + previa.nome, v); _sal = _calcSaldos(_j.todos); _pintarLista(); }
     } else {
-      const l = [...fc.querySelectorAll('.cf-conf-item')].filter(x => /\d/.test(x.querySelector('[name=valor]').value)).map(x => ({ nome: x.dataset.nome, para: _num(x.querySelector('[name=valor]').value), motivo: x.querySelector('[name=motivo]').value }));
+      const criar = [...fc.querySelectorAll('[data-cf-criar]')].filter(x => x.checked).map(x => ({ nome: x.dataset.cfCriar, para: Number(x.dataset.valor), novo: true }));
+      const l = [...fc.querySelectorAll('.cf-conf-item')].filter(x => /\d/.test(x.querySelector('[name=valor]').value)).map(x => ({ nome: x.dataset.nome, para: _num(x.querySelector('[name=valor]').value), motivo: x.querySelector('[name=motivo]').value })).concat(criar);
       if (!l.length) { bt.disabled = false; showToast('Ponha o valor de pelo menos um cofrinho', 'error'); return true; }
       const mud = l.filter(x => { const v = _saldoDe(x.nome); return v === null || Math.abs(x.para - v) > 0.005; }).length;
-      _rx = await MP.mexerDados(d => l.forEach(x => _ajustar(d, x.nome, x.para, x.motivo))); _saldos = _rx.saldos || {};
+      const todos = _cofres().filter(n => _saldoDe(n) !== null).every(n => l.some(x => x.nome === n));   // só vale como conferência do mês se viu todos os que têm saldo
+      _rx = await MP.mexerDados(d => { l.forEach(x => { _ajustar(d, x.nome, x.para, x.motivo); if (x.novo && !(d.planos_cofre || {})[x.nome]) _marcarSemMeta(d, CO.nomeAtual(d, x.nome), true); }); if (todos) d.cofres_conferido = new Date().toISOString(); }); _saldos = _rx.saldos || {};
       _confer = false; _sal = _calcSaldos(_j.todos); _pintarLista(); _lembrarPlanos(); _ov.querySelector('#cf-scroll').scrollTop = 0;
-      showToast(`${l.length === 1 ? '1 conferido' : `${l.length} conferidos`}${mud ? `, ${mud === 1 ? '1 ajuste anotado' : `${mud} ajustes anotados`}` : ', tudo batendo'} ✓`, 'success');
+      showToast(`${l.length === 1 ? '1 conferido' : `${l.length} conferidos`}${mud ? `, ${mud === 1 ? '1 ajuste anotado' : `${mud} ajustes anotados`}` : ', tudo batendo'} ✓${todos ? '' : ' Faltou conferir os outros.'}`, 'success');
     }
   } catch (er) { bt.disabled = false; showToast(`Não salvou: ${er.message}`, 'error'); }
   return true;
@@ -1720,7 +1749,7 @@ function _rendeFormHtml(nome) {
 function _rendeGeralHtml() {
   if (_rendeAberto === GERAL) return `<div class="mp-res">${_rendeFormHtml(GERAL)}</div>`;
   const r = RD.regraDoDia(_rendeGeral(), null, diaISO(new Date()));
-  if (!_rendeGeral() && (_novoNomeHtml() || _repetidoHtml())) return '';   // uma pergunta de cada vez
+  if (!_rendeGeral() && (_novoNomeHtml() || _repetidoHtml() || _pedeConferir())) return '';   // uma pergunta de cada vez
   if (!_rendeGeral()) return `<div class="mp-res cf-pergunta"><div class="mp-res-tit">📈 Rendimento automático</div><p>O Falcon calcula todo dia útil quanto os teus cofrinhos renderam, com o CDI do Banco Central.</p><div class="cf-bts cf-um"><button class="btn-primary" data-cf-rende="${GERAL}" type="button">Dizer quanto rendem</button></div></div>`;
   return `<div class="mp-res cf-rende-geral"><div class="cf-rende-top"><span>📈 Regra geral: <b>${_regraTxt(r)}</b></span><button class="cf-saldo-bt" data-cf-rende="${GERAL}" type="button">✏️ Mudar</button></div></div>`;
 }
@@ -1784,7 +1813,7 @@ function _abaCofres() {
   const todos = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const reservas = todos.filter(n => !MP.ehCofreDeConta(n)), contas = todos.filter(n => MP.ehCofreDeConta(n));
   return `<small class="mp-nota mp-nota-top">Guardar e resgatar não é ganho nem gasto: é o seu dinheiro mudando de lugar.</small>
-    ${_novoNomeHtml() || _repetidoHtml()}
+    ${_novoNomeHtml() || _repetidoHtml() || _pedeConferir()}
     ${_devendoHtml(dividas)}
     ${_rendeGeralHtml()}
     <button class="btn-primary cf-add" data-cf-conferir type="button">✅ Conferir saldos</button>
@@ -2242,7 +2271,7 @@ function _valorOnde(fd, nome) {
 
 // === BLOCO 8: AÇÕES ===
 function _irAba(aba) {
-  _aba = aba; _pintarAbas(); _pintarLista();
+  _aba = aba; _confer = false; _pintarAbas(); _pintarLista();
   if (aba === 'raiox') _pintarRaioX();
 }
 // (11/12, Élton) Registrar e editar abrem num pop-up, com Gasto | Ganho | Transferência em cima
@@ -2679,6 +2708,7 @@ function _digitou(e) {
 }
 
 async function _mudou(e) {
+  if (e.target.matches?.('[data-cf-prints]')) return _lerPrints(e.target);
   // (17/12, Élton) Cofre: "Devolução de aporte" abre o campo de qual negócio; "Do meu dinheiro" tira a marca
   const dt = e.target.closest('[data-cf-devtipo]');
   if (dt) {
