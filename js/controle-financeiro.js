@@ -1009,6 +1009,15 @@ function _idasCofrinhos(per, m, itensConta) {
   }
   return l.sort((a, b) => a.d.localeCompare(b.d));
 }
+// (02/01, Élton) Gastou mais do que ganhou no período: diz quanto, e se o dinheiro guardado cobriu.
+// saldo = o "Sobrou/Faltou" do alto; o que entrou além dos ganhos é saldo + o que faltou.
+function _gastouMaisHtml(ganhos, gastos, saldo) {
+  const falta = Math.round((gastos - ganhos) * 100) / 100, entrou = Math.round((saldo + falta) * 100) / 100;
+  if (falta < 0.01) return '';
+  const fim = entrou < 0.01 ? '' : entrou >= falta ? ` O dinheiro que tu tinha guardado cobriu${entrou - falta >= 0.01 ? ` e sobrou <b>${brl(entrou - falta)}</b>` : ''}.`
+    : ` O dinheiro que tu tinha guardado cobriu <b>${brl(entrou)}</b>.`;
+  return `<div class="cf-graf-mais">Gastou <b class="mp-v-menos">${brl(falta)}</b> a mais do que ganhou.${fim}</div>`;
+}
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
   const fatias = _periodosGrafico(_p).map(per => {
@@ -1094,6 +1103,7 @@ function _graficoHtml() {
           <span class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></span>
           <small>${_esc(f.rot)}<br>${_esc(f.sub)}</small></button>`).join('')}</div>
       <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
+      ${_gastouMaisHtml(at.g, at.p, saldo)}
       ${resLinha}
       </div>
     </div>${pergHtml}`;
