@@ -10386,6 +10386,30 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-plano-form span > small { font-weight: 400; color: var(--muted); }
 #cf-ov .cf-campo-saldo .rx-valor { flex: none; width: 100%; height: 46px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
 #cf-ov .cf-campo-saldo .rx-valor:focus { border-color: #f59e0b; outline: none; }
+/* (02/01/2027) Identidade do cofrinho: mudar nome, juntar e conferir saldos */
+#cf-ov .cf-cofre-acoes button { margin-left: 0; white-space: normal; }
+#cf-ov .cf-novo-form { display: flex; flex-direction: column; gap: 8px; }
+#cf-ov .cf-cofre .cf-novo-form { padding: 12px; border: 1px solid var(--border); border-radius: 14px; }
+#cf-ov .cf-novo-form p, #cf-ov .cf-pergunta p, #cf-ov .cf-conf p { margin: 4px 0; font-size: 14px; line-height: 1.45; }
+#cf-ov .cf-novo-form label { display: flex; flex-direction: column; gap: 6px; }
+#cf-ov .cf-novo-form .cf-lbl { font-size: 15px; font-weight: 700; }
+#cf-ov .cf-novo-form input:not([type=hidden]), #cf-ov .cf-conf .rx-valor { flex: none; width: 100%; height: 46px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+#cf-ov .cf-novo-form input:focus, #cf-ov .cf-conf .rx-valor:focus { border-color: #f59e0b; outline: none; }
+#cf-ov .cf-nome { color: var(--text); overflow-wrap: anywhere; }
+#cf-ov .cf-pergunta { border: 1px solid rgba(245,158,11,.4); border-left: 4px solid #f59e0b; }
+#cf-ov .cf-pergunta .cf-pct-lin { gap: 12px; }
+#cf-ov .cf-pergunta .cf-pct-lin span { white-space: nowrap; }
+#cf-ov .cf-pergunta summary { padding: 12px 0 4px; color: #f59e0b; font-size: 14px; cursor: pointer; }
+#cf-ov .cf-opcoes { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+#cf-ov .cf-opcoes button { width: 100%; min-height: 44px; margin: 0; overflow-wrap: anywhere; }
+#cf-ov .cf-conf-item { padding: 12px 0; border-top: 1px solid var(--border); }
+#cf-ov .cf-conf-item label { display: grid; grid-template-columns: 1fr 118px; align-items: center; gap: 12px; }
+#cf-ov .cf-conf-item label small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+#cf-ov .cf-conf-pe { position: sticky; bottom: 0; margin: 0 -2px; padding: 12px 2px; background: var(--card); border-top: 1px solid var(--border); }
+#cf-ov .cf-ajuste { margin: 8px 0; }
+#cf-ov .cf-ajuste > small { display: block; margin-bottom: 6px; font-size: 13px; }
+#cf-ov .cf-ajuste-grande > small { color: #f59e0b; }
+#cf-ov .cf-ajuste .cf-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 /* Meta: bloco fixo, com o desenho de um retrátil aberto */
 #cf-ov .cf-meta-bloco { padding: 10px 12px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
 #cf-ov .cf-meta-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -12px 10px; padding: 0 12px 10px; border-bottom: 1px solid var(--border); font-size: 15px; }

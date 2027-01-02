@@ -7473,7 +7473,25 @@ async function _rendaDepois() { _rendaCache = { t: 0, f: null }; try { (await im
 // ═══════════════════════════════════════════════════════════════
 // (29/12, Élton) "exclui o cofrinho Viagem": abre os Cofrinhos com a confirmação no cartão
 const _RE_COFRE = /^(?:(?:pet|falcon|por favor|pode|quero|preciso)[\s,]+)*(?:exclu\w*|apag\w*|remov\w*|delet\w*|ocult\w*|escond\w*)\s+(?:(?:o|esse|este|meu)\s+){0,2}(?:cofrinho|cofre)\b\s*(?:duplicado\s*)?(?:(?:de nome|chamado)\s+)?["“”']?(.*?)["“”'.!?\s]*$/i;
+// (02/01/2027, Élton) "confere os cofrinhos", "junta o cofrinho Faculdade", "muda o nome do cofrinho Viagem": abre na tela certa
+const _INI_COFRE = '^(?:(?:pet|falcon|por favor|pode|quero|preciso)[\\s,]+)*';
+const _RE_CONFERE = new RegExp(_INI_COFRE + '(?:confer\\w*|reconcili\\w*)\\s+(?:(?:o|os|meus?)\\s+)*(?:saldos?\\s+(?:d[eo]s?\\s+)?(?:meus?\\s+)?)?(?:cofrinhos?|cofres?)[.!?\\s]*$', 'i');
+const _RE_JUNTA = new RegExp(_INI_COFRE + '(?:junt\\w*|mescl\\w*|un(?:e|ir))\\s+(?:(?:o|os|meus?)\\s+)*(?:cofrinhos?|cofres?)(?:\\s+repetidos?)?\\s*["“”\']?(.*?)["“”\'.!?\\s]*$', 'i');
+const _RE_NOME_COFRE = new RegExp(_INI_COFRE + '(?:mud\\w*|troc\\w*|alter\\w*|renome\\w*)\\s+(?:o\\s+)?(?:nome\\s+d[eo]\\s+)?(?:meu\\s+)?(?:cofrinho|cofre)\\s+["“”\']?(.*?)["“”\'.!?\\s]*$', 'i');
+async function _cofreNaTela(t) {
+  const nome = _RE_NOME_COFRE.test(t) && /nome|renome/i.test(t) ? _RE_NOME_COFRE.exec(t)[1] : '', junta = _RE_JUNTA.exec(t);
+  const pedido = _RE_CONFERE.test(t) ? { conferir: true } : junta ? { juntar: junta[1].split(/\s+(?:com|e)\s+(?:o\s+)?/i)[0] } : nome ? { nome } : null;
+  if (!pedido) return undefined;
+  const bt = pedido.conferir ? '✅ Conferir saldos' : pedido.nome ? '✏️ Mudar nome' : '🔗 Juntar com outro';
+  if (document.getElementById('cf-ov')) return `Na aba Cofrinhos, toca em <b>${bt}</b>.`;
+  let achou;
+  try { const c = await import('./controle-financeiro.js'); achou = await c.abrirControle({ aba: 'cofres', cofre: pedido }); }
+  catch (e) { return `Não consegui abrir os Cofrinhos agora 😕 ${_esc(e.message || '')}`; }
+  if (pedido.conferir) return 'Abri a lista dos teus cofrinhos. Põe o valor que aparece no banco e toca em <b>Salvar</b>: eu anoto a diferença.';
+  return achou ? `Abri o cofrinho <b>${_esc(achou)}</b>. ${pedido.nome ? 'Escreve o nome novo e toca em <b>Salvar</b>.' : 'Escolhe com qual ele se junta. Dá pra desfazer depois.'}` : `Abri os teus Cofrinhos. No cartão dele, toca em <b>${bt}</b>.`;
+}
 async function tentarCofrinho(text) {
+  const tela = await _cofreNaTela(String(text || '').trim()); if (tela) return tela;
   const m = _RE_COFRE.exec(String(text || '').trim());
   if (!m) return undefined;
   if (document.getElementById('cf-ov')) return 'No cartão do cofrinho, toca em <b>🗑️ Excluir</b>.';

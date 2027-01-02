@@ -179,10 +179,10 @@ export async function aoEntrar(uid = '') {
   const K = 'falcon_plano_cofre2_' + uid;
   try { if (Date.now() - Number(localStorage.getItem(K) || 0) < 6 * 3600e3) return; } catch (_) {}
   const { lerRaioX } = await import('./raio-x.js');
-  const planos = (await lerRaioX())?.planos_cofre || {}, hoje = _iso(new Date());
+  const dados = (await lerRaioX()) || {}, planos = dados.planos_cofre || {}, hoje = _iso(new Date());
   const vivos = Object.fromEntries(Object.entries(planos).filter(([, p]) => p.fim >= hoje && p.ini <= hoje));
   if (!Object.keys(vivos).length) return;
-  const [MP, TX] = await Promise.all([import('./mp-conexao.js'), import('./transacoes.js')]);
+  const [MP, TX, CO] = await Promise.all([import('./mp-conexao.js'), import('./transacoes.js'), import('./cofres.js')]);
   const ini = segundaDe(Object.values(vivos).map(p => p.ini).sort()[0]);
   const movs = (await TX.lerTransacoes(ini, hoje)).map(t => TX.paraMovimento(t).item);
   if (await MP.mpConectado()) {
@@ -192,6 +192,6 @@ export async function aoEntrar(uid = '') {
       movs.push(...(j.itens || []));
     }
   }
-  await atualizarLembretes(vivos, movs, hoje, Object.keys(planos));
+  await atualizarLembretes(vivos, CO.comNomes(dados, movs), hoje, Object.keys(planos));
   try { localStorage.setItem(K, String(Date.now())); } catch (_) {}
 }
