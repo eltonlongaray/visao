@@ -43,4 +43,5 @@ assert.deepEqual(d.cofres[C.idDe(d, 'Férias')].ajustes.map(x => [x.de, x.para, 
 C.ajustar(d, 'Novo', { de: null, para: 0 }); assert.equal(d.saldos['cofre:Novo'].valor, 0); assert.equal(d.cofres[C.idDe(d, 'Novo')].ajustes[0].motivo, 'inicial');
 C.ajustar(d, 'Novo', { de: 0, para: 0 }); assert.equal(d.cofres[C.idDe(d, 'Novo')].ajustes.length, 1);
 assert.equal(C.motivoProvavel(393, 393.17), 'rendimento'); assert.equal(C.motivoProvavel(50, 49.9), 'correcao'); assert.equal(C.motivoProvavel(100, 150), 'faltou');
+{ const e = {}, h = [m('2027-01-01', 'Inner AI - Dia 10'), m('2027-01-02', 'Internet Casa - Dia 10')]; C.comecar(e, h.map(i => i.cofre)); assert.equal(C.repetidos(e, h).length, 0); }   // mesma semana, só o Dia igual: são dois
 console.log('cofres: tudo certo');
