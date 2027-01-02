@@ -1037,19 +1037,34 @@ function _guardadoHtml(real, saldo, temOutros, per) {
 // falta repor até voltar a zero, desde 28/12/2026 (a conta fica em PC.aRepor). Cofre de conta fixa não entra.
 const RES_DESDE = '2026-12-28';
 const _ehSeguranca = n => _ehReserva(n) && (/seguran|emerg/i.test(n) || /^\s*reserva\s*$/i.test(n));
-function _reporHtml(todos, per, hoje) {
-  const nomes = new Map();
-  for (const i of todos) if (i.tipo === 'cofre' && i.direcao !== 'guardou' && i.cofre && !MP.ehCofreDeConta(i.cofre)) nomes.set(PC.normal(i.cofre), i.cofre);
-  return [...nomes.values()].map(nome => {
-    const p = _planoReal(nome), seg = _ehSeguranca(nome); if (!p && !seg) return '';
-    const { pegou, falta } = PC.aRepor(p, todos, nome, { desde: RES_DESDE, hoje, ini: per.ini, fim: per.fim, soMeta: !seg });
-    const n = `<b class="cf-nome">${_esc(nome)}</b>`, v = x => `<b>${brl(x)}</b>`, comMeta = p && p.fim >= hoje;
+// Por cofrinho: pegou (no período), falta (emprestado ainda sem repor) e aporte (semanas da meta que ficaram pra trás)
+function _dividas(per, hoje) {
+  if (!_j || _j.cortado || _j.erros.length) return [];   // sem a lista inteira, cobraria o que não deve
+  const nomes = new Map(), cent = v => Math.round(v * 100) / 100;
+  for (const n of [..._j.todos.filter(i => i.tipo === 'cofre' && i.cofre).map(i => i.cofre), ...Object.keys(_planos())]) if (!MP.ehCofreDeConta(n) && !_estaOculto(n)) nomes.set(PC.normal(n), n);
+  return [...nomes.values()].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(nome => {
+    const p = _planoReal(nome), seg = _ehSeguranca(nome), comMeta = !!p && p.fim >= hoje;
+    if (!comMeta && !seg) return null;
+    const { pegou, falta } = PC.aRepor(p, _j.todos, nome, { desde: RES_DESDE, hoje, ini: per.ini, fim: per.fim, soMeta: !seg });
+    return { nome, p, comMeta, pegou, falta, aporte: comMeta ? Math.max(0, cent(_situacaoDe(nome).atraso - falta)) : 0 };
+  }).filter(Boolean);
+}
+function _reporHtml(per, hoje) {
+  return _dividas(per, hoje).map(({ nome, p, comMeta, pegou, falta }) => {
+    const n = `<b class="cf-nome">${_esc(nome)}</b>`, v = x => `<b>${brl(x)}</b>`;
     const alem = falta > 0 && comMeta ? `, além dos ${v(p.valor)} da semana` : '';
     let t = '';
     if (pegou > 0) t = `🐷 Tu pegou ${v(pegou)} emprestado de ${n}. ${falta <= 0 ? (comMeta ? '✅ A meta está em dia.' : '✅ Já repôs tudo.') : Math.abs(falta - pegou) < 0.01 ? `Falta repor esse valor${alem}.` : `Hoje falta repor ${v(falta)}${alem}.`}`;
     else if (falta > 0 && hoje >= per.ini && hoje <= per.fim) t = `🐷 Ainda falta repor ${v(falta)} em ${n}${alem}.`;
     return _avisoHtml(t, per, falta > 0 ? 'cf-graf-repor' : '');
   }).join('');
+}
+// (02/01, Élton) Aba Cofrinhos: fixo no alto, sem ✕, quanto a pessoa deve pra cada cofrinho. Some quando zera.
+function _devendoHtml(dividas) {
+  const l = dividas.filter(x => x.falta + x.aporte > 0.005); if (!l.length) return '';
+  const tot = l.reduce((a, x) => a + x.falta + x.aporte, 0), lin = (n, v) => `<div class="cf-pct-lin"><span>${n}</span><span><b>${brl(v)}</b></span></div>`;
+  return `<div class="mp-res cf-devendo"><div class="mp-res-tit">⏳ Falta repor nos cofrinhos</div>${l.map(x => `<div class="cf-devendo-item"><div class="cf-pct-lin"><b class="cf-nome">${_esc(x.nome)}</b><b class="cf-devendo-v">${brl(x.falta + x.aporte)}</b></div>${x.falta > 0 ? lin('Pegou emprestado', x.falta) : ''}${x.aporte > 0 ? lin('Aporte da semana que faltou', x.aporte) : ''}</div>`).join('')}
+    ${l.length > 1 ? `<div class="cf-pct-lin cf-graf-tot"><span>Total</span><span>${brl(tot)}</span></div>` : ''}<small class="mp-nota">Vai baixando conforme tu guarda.</small></div>`;
 }
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
@@ -1138,7 +1153,7 @@ function _graficoHtml() {
           <small>${_esc(f.rot)}<br>${_esc(f.sub)}</small></button>`).join('')}</div>
       <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
       ${_guardadoHtml(real, saldo, !!(aporte || devolveu || investiu || resgInv), at.per)}
-      ${_reporHtml(_j.todos, at.per, hoje)}
+      ${_reporHtml(at.per, hoje)}
       ${resLinha}
       </div>
     </div>${pergHtml}`;
@@ -1395,13 +1410,14 @@ function _abaCofres() {
   if (!nomes.size) return `<div class="ag-vazio">Nenhum cofrinho ainda. Crie um com meta aqui embaixo e registre o que for guardando. Se o Mercado Pago estiver conectado, os cofrinhos de lá aparecem sozinhos.</div>
     ${_novoPlanoHtml()}
     <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar num cofre</button>${_ocultosHtml()}`;
+  const dividas = _dividas(_p, diaISO(new Date()));
   const card = nome => {
     const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) };
     // (29/12, Élton) O nome é o botão retrátil. Fechado mostra o saldo e o aviso do que faltou.
     const k = 'cofre:' + nome, mexendo = _saldoAberto === k || [_planoAberto, _excluindo, _hist?.nome].includes(nome), aberto = mexendo || _dobraAberta(k, false);
-    const v = _sal?.atual[k], falta = !c.conta && !_j.cortado && !_j.erros.length && _situacaoDe(nome)?.atraso;
+    const v = _sal?.atual[k], dv = dividas.find(x => x.nome === nome || PC.normal(x.nome) === PC.normal(nome)), dev = dv ? dv.falta + dv.aporte : 0;
     return `<div class="cf-cofre">
-        <button class="cf-dobra-top" data-cf-dobra="${_esc(k)}" type="button" aria-expanded="${aberto}"><span class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small class="cf-so-fechado">${v != null ? `Saldo <b>${brl(v)}</b>` : 'Saldo não informado'}</small>${falta ? `<small class="cf-so-fechado">⏳ Faltou ${PC.reais(falta)} na meta</small>` : ''}</span><i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(aberto)}</i></button>
+        <button class="cf-dobra-top" data-cf-dobra="${_esc(k)}" type="button" aria-expanded="${aberto}"><span class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small class="cf-so-fechado">${v != null ? `Saldo <b>${brl(v)}</b>` : 'Saldo não informado'}</small>${dev ? `<small class="cf-so-fechado">⏳ Falta repor ${brl(dev)}</small>` : ''}</span><i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(aberto)}</i></button>
         <div class="cf-dobra-corpo cf-cofre-corpo"${aberto ? '' : ' hidden'}>
         <small class="cf-cofre-mes">${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small>
         ${_saldoCampo(nome)}
@@ -1415,6 +1431,7 @@ function _abaCofres() {
   const todos = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const reservas = todos.filter(n => !MP.ehCofreDeConta(n)), contas = todos.filter(n => MP.ehCofreDeConta(n));
   return `<small class="mp-nota mp-nota-top">Guardar e resgatar não é ganho nem gasto: é o seu dinheiro mudando de lugar.</small>
+    ${_devendoHtml(dividas)}
     ${_novoPlanoHtml()}
     ${reservas.length ? `<div class="mp-res"><div class="mp-res-tit">Reservas e objetivos</div>${reservas.map(card).join('')}</div>` : ''}
     ${contas.length ? `<div class="mp-res"><div class="mp-res-tit">Contas do mês <small>(o que você separa já conta como gasto fixo; pagar com ele não conta de novo)</small></div>${contas.map(card).join('')}</div>` : ''}
