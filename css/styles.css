@@ -10600,6 +10600,8 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-devendo .cf-nome { color: var(--text); overflow-wrap: anywhere; }
 #cf-ov .cf-devendo .cf-devendo-v { color: #f59e0b; white-space: nowrap; }
 #cf-ov .cf-devendo .cf-devendo-item .cf-pct-lin + .cf-pct-lin { font-size: 13px; padding: 2px 0; }
+#cf-ov .cf-so-prazo { display: flex; flex-direction: column; gap: 10px; }
+#cf-ov .cf-so-prazo[hidden], #cf-ov .cf-plano-lembrar[hidden] { display: none; }
 #cf-ov .cf-graf-mais.cf-graf-repor { background: rgba(245,158,11,.14); }
 #cf-ov .cf-graf-mais.cf-graf-alerta { background: rgba(248,113,113,.12); }
 #cf-ov .cf-graf-mov { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }

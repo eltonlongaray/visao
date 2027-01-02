@@ -341,12 +341,16 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - O rendimento não vem pela conexão. Por isso o saldo daqui fica um pouco menor que o de lá. De vez em quando, toque no campo [[Saldo]] e ponha o valor certo.
 ## Criar a reserva no Falcon
 1. No Controle financeiro, abra [[Raio-X]] e veja o valor sugerido da reserva.
-2. Vá na aba [[Cofrinhos]] e toque em [[🎯 Novo cofrinho com meta]].
+2. Vá na aba [[Cofrinhos]] e toque em [[＋ Novo cofrinho]].
 3. Em [[Pra que é esse cofrinho?]], escreva "Reserva de Segurança".
 4. Em [[Quanto quer juntar?]], ponha o valor sugerido. Diga também quanto já tem guardado.
 5. Escolha até quando, no máximo 5 anos, e o dia da semana. O Falcon mostra quanto guardar por semana.
 6. Se não couber no que sobra, aumente o prazo. Se for longe demais, comece com uma meta menor, como 1 mês de gastos.
 7. Deixe marcado [[Me lembrar no Ritual toda semana]] e toque em [[Salvar]].
+## Cofrinho sem meta ou sem prazo
+- Só nome e saldo: em [[＋ Novo cofrinho]], deixe [[Quanto quer juntar?]] vazio e salve. A meta pode vir depois.
+- Meta sem data: marque [[Sem prazo]]. O cofrinho mostra a meta e o progresso, sem valor por semana nem lembrete.
+- Cofrinho vazio: ponha 0 no saldo, e ele grava R$ 0,00. Campo vazio é "não informado", e o app não calcula como se fosse zero.
 ## Conferir os cofrinhos da pessoa
 1. Veja quais contas vencem nos próximos dias e compare o guardado com o valor da conta.
 2. Avise o que não vai dar, começando pelo vencimento mais perto.
