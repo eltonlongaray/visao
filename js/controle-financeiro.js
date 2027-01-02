@@ -1010,9 +1010,18 @@ function _idasCofrinhos(per, m, itensConta) {
   }
   return l.sort((a, b) => a.d.localeCompare(b.d));
 }
+// (02/01, Élton) Avisos do gráfico com ✕: fechou, não volta nesse aparelho. Se o valor mudar ou for outra semana, é
+// outro aviso e aparece de novo. Guarda só um número que resume o texto, nunca valor nem nome.
+const K_AVISOS = 'falcon_cf_avisos_lidos';
+const _avisosLidos = () => { try { const l = JSON.parse(localStorage.getItem(K_AVISOS) || '[]'); return Array.isArray(l) ? l : []; } catch (_) { return []; } };
+function _avisoHtml(t, per, cls = '') {
+  let h = 5381; for (const c of per.tipo + per.ini + t) h = (h * 33 ^ c.charCodeAt(0)) >>> 0;
+  const id = h.toString(36);
+  return !t || _avisosLidos().includes(id) ? '' : `<div class="cf-graf-mais ${cls}"><div>${t}</div><button class="cf-aviso-x" data-cf-aviso-x="${id}" type="button" aria-label="Fechar aviso">✕</button></div>`;
+}
 // (02/01, Élton) No alto vai o valor real (ganhos − gastos, igual às barras). Aqui embaixo, o que o dinheiro
 // guardado fez com ele: cobriu o que faltou, ou recebeu parte do que sobrou. saldo = real + idas e voltas dos guardados.
-function _guardadoHtml(real, saldo, temOutros) {
+function _guardadoHtml(real, saldo, temOutros, per) {
   const c = v => Math.round(v * 100) / 100, mov = c(saldo - real), fica = c(saldo), r = c(real), b = v => `<b>${brl(Math.abs(v))}</b>`;
   let bom = true, t = '';
   if (r < 0) {
@@ -1022,7 +1031,7 @@ function _guardadoHtml(real, saldo, temOutros) {
     const foi = temOutros ? 'separou' : 'guardou';
     t = fica >= 0 ? `🐷 Desse valor, tu ${foi} ${b(mov)}. ${fica > 0 ? `Livre pra usar: ${b(fica)}.` : 'Não restou nada solto.'}` : `🐷 Tu ${foi} ${b(mov)}, que é ${b(fica)} a mais do que sobrou.`;
   } else if (mov > 0) t = `🐷 Tu também tirou ${b(mov)} do que tinha guardado. Livre pra usar: ${b(fica)}.`;
-  return t ? `<div class="cf-graf-mais${bom ? '' : ' cf-graf-alerta'}">${t}</div>` : '';
+  return _avisoHtml(t, per, bom ? '' : 'cf-graf-alerta');
 }
 // (02/01, Élton) Tirou da Reserva de Segurança ou de cofrinho com meta = pegou emprestado de si mesmo: diz quanto
 // falta repor até voltar a zero, desde 28/12/2026 (a conta fica em PC.aRepor). Cofre de conta fixa não entra.
@@ -1039,7 +1048,7 @@ function _reporHtml(todos, per, hoje) {
     let t = '';
     if (pegou > 0) t = `🐷 Tu pegou ${v(pegou)} emprestado de ${n}. ${falta <= 0 ? (comMeta ? '✅ A meta está em dia.' : '✅ Já repôs tudo.') : Math.abs(falta - pegou) < 0.01 ? `Falta repor esse valor${alem}.` : `Hoje falta repor ${v(falta)}${alem}.`}`;
     else if (falta > 0 && hoje >= per.ini && hoje <= per.fim) t = `🐷 Ainda falta repor ${v(falta)} em ${n}${alem}.`;
-    return t ? `<div class="cf-graf-mais ${falta > 0 ? 'cf-graf-repor' : ''}">${t}</div>` : '';
+    return _avisoHtml(t, per, falta > 0 ? 'cf-graf-repor' : '');
   }).join('');
 }
 function _graficoHtml() {
@@ -1128,7 +1137,7 @@ function _graficoHtml() {
           <span class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></span>
           <small>${_esc(f.rot)}<br>${_esc(f.sub)}</small></button>`).join('')}</div>
       <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
-      ${_guardadoHtml(real, saldo, !!(aporte || devolveu || investiu || resgInv))}
+      ${_guardadoHtml(real, saldo, !!(aporte || devolveu || investiu || resgInv), at.per)}
       ${_reporHtml(_j.todos, at.per, hoje)}
       ${resLinha}
       </div>
@@ -2266,6 +2275,8 @@ async function _clique(e) {
     catch (er) { showToast(er.message, 'error'); b.disabled = false; b.textContent = '⚡ Conectar'; }
     return;
   }
+  const ax = e.target.closest('[data-cf-aviso-x]');
+  if (ax) { try { localStorage.setItem(K_AVISOS, JSON.stringify([..._avisosLidos(), ax.dataset.cfAvisoX].slice(-60))); } catch (_) {} ax.closest('.cf-graf-mais').remove(); return; }
   if (e.target.closest('[data-mp-desc]')) {
     const ok = await confirmModal({ title: 'Tem certeza que quer desconectar?', message: 'O Falcon para de ver o que entra e sai da sua conta do Mercado Pago, e as rifas com Mercado Pago param de confirmar sozinhas. O que você registrou na mão continua aqui. Dá pra conectar de novo depois.', confirmText: 'Sim, desconectar', cancelText: 'Não, manter conectado', danger: true });
     if (!ok) return;

@@ -10589,8 +10589,10 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 #cf-ov .cf-graf-pct small { width: 100%; font-size: 12px; }
 #cf-ov .cf-graf-pct .cf-graf-tot { font-weight: 700; color: var(--text); }
 /* (17/12, Élton) Reservas num quadradinho, alinhado à esquerda */
-#cf-ov .cf-graf-mais { margin: 10px 0 8px; padding: 9px 12px; border-radius: 10px; background: rgba(74,222,128,.1); color: var(--text); font-size: 13px; line-height: 1.45; text-align: left; }
+#cf-ov .cf-graf-mais { display: flex; align-items: flex-start; gap: 4px; margin: 10px 0 8px; padding: 9px 4px 9px 12px; border-radius: 10px; background: rgba(74,222,128,.1); color: var(--text); font-size: 13px; line-height: 1.45; text-align: left; }
 #cf-ov .cf-graf-mais b { white-space: nowrap; }
+#cf-ov .cf-graf-mais > div { flex: 1; min-width: 0; }
+#cf-ov .cf-aviso-x { flex: none; width: 40px; height: 40px; margin: -9px 0; padding: 0; background: none; border: 0; color: var(--muted); font-size: 15px; cursor: pointer; }
 #cf-ov .cf-graf-mais b.cf-nome { white-space: normal; }
 #cf-ov .cf-graf-mais.cf-graf-repor { background: rgba(245,158,11,.14); }
 #cf-ov .cf-graf-mais.cf-graf-alerta { background: rgba(248,113,113,.12); }
