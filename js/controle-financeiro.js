@@ -993,7 +993,7 @@ function _detalhesHtml(idas) {
 function _destinosHtml(itens) {
   const por = new Map();
   for (const x of itens) { if (x.ok) continue; const n = _praDe(x) || 'outros fins', k = PC.normal(n), a = por.get(k) || { n, v: 0 }; a.v += x.v; por.set(k, a); }
-  return [...por.values()].map(a => `🐷 Retirou pra ${_esc(a.n)} <b>${brl(a.v)}</b>`);
+  return [...por.values()].map(a => `🐷 Retirou das contas pra ${_esc(a.n)} <b>${brl(a.v)}</b>`);
 }
 function _idasCofrinhos(per, m, itensConta) {
   const limpa = n => String(n).replace(/\s*-\s*dia\b.*$/i, '').trim(), sem = c => String(c || '').replace(/^cofre:/, '');
@@ -1099,7 +1099,9 @@ function _graficoHtml() {
     if (i.tipo === 'gasto' && _cat(i) === 'negocio') { aporte += Number(i.valor) || 0; continue; }
     if (_ehDev(i)) { devolveu += Number(i.valor) || 0; continue; }
     if (!i.manual && i.tipo === 'gasto' && _cat(i) === 'investimento') { investiu += Number(i.valor) || 0; porRes.__inv = (porRes.__inv || 0) + (Number(i.valor) || 0); continue; }
-    const mc = _movCofre(i); if (mc) { if (mc > 0) cofT += mc; else cofG -= mc; continue; }
+    const mc = _movCofre(i);
+    // (02/01, Élton) Cofrinho com meta é reserva de objetivo: entra na linha das reservas. Sem meta = "outros cofres"
+    if (mc) { const obj = !!_planoDe(i.manual?.tipo === 'gasto' ? String(i.manual.conta).slice(6) : i.cofre); if (mc > 0) obj ? tirou += mc : cofT += mc; else obj ? guard -= mc : cofG -= mc; continue; }
     const mv = _movReserva(i); if (!mv) continue;
     if (_ehInvest(mv[0]) && !_ehReserva(mv[0])) { if (mv[1] > 0) resgInv += mv[1]; else investiu -= mv[1]; }
     else if (mv[1] > 0) tirou += mv[1]; else guard -= mv[1];
@@ -1113,7 +1115,7 @@ function _graficoHtml() {
   // (17/12, Élton) Quanto do que ganhou no período ficou em cada reserva (tirar mais do que guardou dá negativo)
   const gTot = at.g, resTot = porRes;
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
-  const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🐷 Retirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou nos cofrinhos <b>${brl(cofG)}</b>`, cofT && `🐷 Retirou dos cofrinhos <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, desvio.pagou > 0.005 && `🐷 Pagou contas <b>${brl(desvio.pagou)}</b>`, ..._destinosHtml(desvio.itens)].filter(Boolean);
+  const mov = [guard && `🐷 Guardou nas reservas <b>${brl(guard)}</b>`, tirou && `🐷 Retirou das reservas <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou em outros cofres <b>${brl(cofG)}</b>`, cofT && `🐷 Retirou de outros cofres <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, desvio.pagou > 0.005 && `🐷 Pagou contas <b>${brl(desvio.pagou)}</b>`, ..._destinosHtml(desvio.itens)].filter(Boolean);
   // (28/12, Élton) Botão Detalhes: cada ida e volta dos cofrinhos (data, guardou ou retirou, cofre, valor, pra quê)
   const idas = _idasCofrinhos(at.per, m, desvio.itens);
   const detCofre = _detalhesHtml(idas);
