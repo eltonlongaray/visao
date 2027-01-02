@@ -993,7 +993,7 @@ function _detalhesHtml(idas) {
 function _destinosHtml(itens) {
   const por = new Map();
   for (const x of itens) { if (x.ok) continue; const n = _praDe(x) || 'outros fins', k = PC.normal(n), a = por.get(k) || { n, v: 0 }; a.v += x.v; por.set(k, a); }
-  return [...por.values()].map(a => `🐷 Retirou pra ${_esc(a.n)} <b>${brl(a.v)}</b>`);
+  return [...por.values()].map(a => `🐷 Retirou das contas pra ${_esc(a.n)} <b>${brl(a.v)}</b>`);
 }
 function _idasCofrinhos(per, m, itensConta) {
   const limpa = n => String(n).replace(/\s*-\s*dia\b.*$/i, '').trim(), sem = c => String(c || '').replace(/^cofre:/, '');
@@ -1036,8 +1036,9 @@ function _guardadoHtml(real, saldo, temOutros, per) {
 // (02/01, Élton) Tirou da Reserva de Segurança ou de cofrinho com meta = pegou emprestado de si mesmo: diz quanto
 // falta repor até voltar a zero, desde 28/12/2026 (a conta fica em PC.aRepor). Cofre de conta fixa não entra.
 const RES_DESDE = '2026-12-28';
-const _ehSeguranca = n => _ehReserva(n) && (/seguran|emerg/i.test(n) || /^\s*reserva\s*$/i.test(n));
+const _ehSeguranca = n => _ehReserva(n) && (/seguran|emerg|financeir/i.test(n) || /^\s*reserva\s*$/i.test(n));
 // Por cofrinho: pegou (no período), falta (emprestado ainda sem repor) e aporte (semanas da meta que ficaram pra trás)
+const _ehReservaReal = n => !MP.ehCofreDeConta(n) && (_ehSeguranca(n) || /oportunidade/i.test(n) || !!_planoDe(n));
 function _dividas(per, hoje) {
   if (!_j || _j.cortado || _j.erros.length) return [];   // sem a lista inteira, cobraria o que não deve
   const nomes = new Map(), cent = v => Math.round(v * 100) / 100;
@@ -1092,28 +1093,32 @@ function _graficoHtml() {
   // (17/12, Élton) Reserva no resultado da semana: guardar sai da conta e tirar entra (as barras seguem
   // só com ganho e gasto de verdade). Embaixo, quanto de cada reserva ficou guardado sobre o que ganhou.
   const at = fatias[2], porRes = {};
-  let guard = 0, tirou = 0, investiu = 0, resgInv = 0, aporte = 0, devolveu = 0, cofG = 0, cofT = 0;
+  let guard = 0, tirou = 0, investiu = 0, resgInv = 0, aporte = 0, devolveu = 0, cofG = 0, cofT = 0, somaG = 0, somaT = 0; const linRes = {};
   for (const i of _j.todos) {
     if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < at.per.ini || d > at.per.fim) continue;
     // (17/12, Élton) Dinheiro teu que foi pro negócio sai da conta; o que o negócio te devolve no Pix entra
     if (i.tipo === 'gasto' && _cat(i) === 'negocio') { aporte += Number(i.valor) || 0; continue; }
     if (_ehDev(i)) { devolveu += Number(i.valor) || 0; continue; }
     if (!i.manual && i.tipo === 'gasto' && _cat(i) === 'investimento') { investiu += Number(i.valor) || 0; porRes.__inv = (porRes.__inv || 0) + (Number(i.valor) || 0); continue; }
-    const mc = _movCofre(i); if (mc) { if (mc > 0) cofT += mc; else cofG -= mc; continue; }
+    // (02/01, Élton) Reserva de verdade (segurança, oportunidade ou cofrinho com meta) aparece pelo NOME; o resto, mesmo
+    // com "Reserva" no nome, soma em "outros cofres". Só muda a linha: o resultado é o mesmo.
+    const poe = (nome, v) => { if (_ehReservaReal(nome)) { const a = linRes[PC.normal(nome)] ||= { nome, g: 0, t: 0 }; if (v > 0) a.t += v; else a.g -= v; } else if (v > 0) cofT += v; else cofG -= v; };
+    const mc = _movCofre(i);
+    if (mc) { const nm = i.manual?.tipo === 'gasto' ? String(i.manual.conta).slice(6) : i.cofre; if (mc > 0) somaT += mc; else somaG -= mc; poe(nm, mc); continue; }
     const mv = _movReserva(i); if (!mv) continue;
     if (_ehInvest(mv[0]) && !_ehReserva(mv[0])) { if (mv[1] > 0) resgInv += mv[1]; else investiu -= mv[1]; }
-    else if (mv[1] > 0) tirou += mv[1]; else guard -= mv[1];
+    else { if (mv[1] > 0) tirou += mv[1]; else guard -= mv[1]; poe(mv[0], mv[1]); }
     const kr = _ehInvest(mv[0]) && !_ehReserva(mv[0]) ? '__inv' : mv[0]; porRes[kr] = (porRes[kr] || 0) - mv[1];
   }
   // (28/12, Élton) Cofre de conta fixa: tirar pra pagar a conta não aparece; tirar pra outra coisa avisa
   const desvio = _desvioContaFixa(at.per, m);
-  const saldo = at.g - at.p - guard + tirou - investiu + resgInv - aporte + devolveu - cofG + cofT;
+  const saldo = at.g - at.p - guard + tirou - investiu + resgInv - aporte + devolveu - somaG + somaT;
   const real = Math.round((at.g - at.p) * 100) / 100;
   const topoGraf = `<small>${real < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${real >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${real > 0 ? '+' : ''}${brl(real)}</b>`;
   // (17/12, Élton) Quanto do que ganhou no período ficou em cada reserva (tirar mais do que guardou dá negativo)
   const gTot = at.g, resTot = porRes;
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
-  const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🐷 Retirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou nos cofrinhos <b>${brl(cofG)}</b>`, cofT && `🐷 Retirou dos cofrinhos <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, desvio.pagou > 0.005 && `🐷 Pagou contas <b>${brl(desvio.pagou)}</b>`, ..._destinosHtml(desvio.itens)].filter(Boolean);
+  const mov = [...Object.values(linRes).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).flatMap(x => [x.g > 0.005 && `🐷 Guardou em ${_esc(x.nome)} <b>${brl(x.g)}</b>`, x.t > 0.005 && `🐷 Retirou de ${_esc(x.nome)} <b>${brl(x.t)}</b>`]), investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou em outros cofres <b>${brl(cofG)}</b>`, cofT && `🐷 Retirou de outros cofres <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, desvio.pagou > 0.005 && `🐷 Pagou contas <b>${brl(desvio.pagou)}</b>`, ..._destinosHtml(desvio.itens)].filter(Boolean);
   // (28/12, Élton) Botão Detalhes: cada ida e volta dos cofrinhos (data, guardou ou retirou, cofre, valor, pra quê)
   const idas = _idasCofrinhos(at.per, m, desvio.itens);
   const detCofre = _detalhesHtml(idas);
