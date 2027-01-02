@@ -210,6 +210,10 @@ function _mesesEntre(a, b) {
   return out;
 }
 
+// (02/01/2027) A busca termina enquanto a pessoa preenche saldo ou meta de um cofrinho: não repinta por cima do que
+// ela escreveu. Salvar e Cancelar repintam, já com os dados novos.
+const _escrevendoCofre = lista => _aba === 'cofres' && lista.dataset.de === _p.tipo + _p.ini && [...lista.querySelectorAll('.cf-plano-form input, .cf-plano-form select, .cf-campos input')]
+  .some(x => x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.tagName === 'SELECT' ? [...x.options].some(o => o.selected !== o.defaultSelected && o.defaultSelected) : x.value !== x.defaultValue);
 async function _carregarPeriodo() {
   if (!_ov) return;
   _pintarPeriodo();
@@ -255,7 +259,7 @@ async function _carregarPeriodo() {
   _j = { itens, mesItens, mesRef, todos, desde, cortado: mpResp.some(j => j.total > (j.itens || []).length), erros };
   _sal = _calcSaldos(todos);
   lista.classList.remove('cf-carregando');
-  _pintarLista();
+  if (!_escrevendoCofre(lista)) _pintarLista();
   if (_aba === 'raiox') _pintarRaioX();
   if (_hist && _aba === 'cofres') _abrirHist(_hist.nome);
   _avisarLimites();
@@ -515,6 +519,7 @@ function _pintarLista() {
   const sc = _ov.querySelector('#cf-scroll'), top = sc.scrollTop;
   _pintarPeriodo();
   _ov.querySelector('#cf-lista').innerHTML = _avisosHtml() + ({ raiox: _abaRaioX, negocios: _abaNegocios, pessoal: _abaPessoal, transacoes: _abaTransacoes, cofres: _abaCofres }[_aba])();
+  _ov.querySelector('#cf-lista').dataset.de = _p.tipo + _p.ini;
   _ligarPlanos();
   sc.scrollTop = top;
 }
@@ -1038,7 +1043,7 @@ function _guardadoHtml(real, saldo, temOutros, per) {
 const RES_DESDE = '2026-12-28';
 const _ehSeguranca = n => _ehReserva(n) && (/seguran|emerg|financeir/i.test(n) || /^\s*reserva\s*$/i.test(n));
 // Por cofrinho: pegou (no período), falta (emprestado ainda sem repor) e aporte (semanas da meta que ficaram pra trás)
-const _ehReservaReal = n => !MP.ehCofreDeConta(n) && (_ehSeguranca(n) || /oportunidade/i.test(n) || !!_planoDe(n));
+const _ehReservaReal = n => !MP.ehCofreDeConta(n) && (_ehSeguranca(n) || /oportunidade/i.test(n) || !!_planoDe(n) || !!_metaLivre(n));
 function _dividas(per, hoje) {
   if (!_j || _j.cortado || _j.erros.length) return [];   // sem a lista inteira, cobraria o que não deve
   const nomes = new Map(), cent = v => Math.round(v * 100) / 100;
@@ -1173,7 +1178,7 @@ const _planoReal = nome => PC.comecoReal(_planos()[_planoDe(nome)], d => PC.guar
 const NOVO_PLANO = '__novo';
 const _noMp = nome => _conectado && (_j?.todos || []).some(i => !i.manual && i.tipo === 'cofre' && PC.normal(i.cofre) === PC.normal(nome));
 const _guardouHoje = nome => PC.guardadoNoCofre(_j.todos, nome, diaISO(new Date()));
-const _emReal = v => v ? Number(v).toFixed(2).replace('.', ',') : '';
+const _emReal = (v, zero = false) => v || (zero && v === 0) ? Number(v).toFixed(2).replace('.', ',') : '';
 // O que já tem no cofre. Meta nova: sem os depósitos de hoje (eles contam pro plano que começa hoje)
 function _jaNoCofre(nome) {
   if (nome === NOVO_PLANO) return 0;
@@ -1184,29 +1189,34 @@ function _jaNoCofre(nome) {
 }
 function _planoFormHtml(nome) {
   const p = _planoReal(nome) || {}, dia = p.dia ?? 1, ja = _jaNoCofre(nome), novo = nome === NOVO_PLANO;
-  const meta = p.valor ? p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total : 0;
+  const livre = novo || p.valor ? null : _metaLivre(nome), tem = !!p.valor || !!livre, sabe = p.valor || _saldoDe(nome) !== null;
+  const meta = p.valor ? p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total : livre?.meta || 0;
   return `<form class="cf-saldo-form cf-plano-form" data-cf-plano-salvar="${_esc(nome)}">
       ${novo ? `<label><span>Pra que é esse cofrinho?</span><input class="rx-nome" name="nome" maxlength="50" placeholder="Ex.: Viagem, IPVA, Reserva" autocomplete="off" required></label>` : ''}
-      <label><span>Quanto quer juntar?</span><input class="rx-valor" name="meta" inputmode="decimal" placeholder="R$ 0,00" value="${_emReal(meta)}" required></label>
-      <label><span>Quanto já tem guardado nele?${!novo && !p.valor && _guardouHoje(nome) ? ' <small>(sem contar o que guardou hoje)</small>' : ''}</span><input class="rx-valor" name="ja" inputmode="decimal" placeholder="R$ 0,00" value="${_emReal(ja)}"></label>
+      <label><span>Quanto quer juntar?${novo ? ' <small>(opcional: dá pra criar sem meta)</small>' : ''}</span><input class="rx-valor" name="meta" inputmode="decimal" placeholder="R$ 0,00" value="${_emReal(meta)}"${novo ? '' : ' required'}></label>
+      <label><span>Quanto já tem guardado nele?${!novo && !p.valor && _guardouHoje(nome) ? ' <small>(sem contar o que guardou hoje)</small>' : ''}</span><input class="rx-valor" name="ja" inputmode="decimal" placeholder="R$ 0,00" value="${sabe ? _emReal(ja, true) : ''}"></label>
       ${p.valor ? `<span>Começou em <small>(o Falcon conta as semanas a partir daqui)</small></span>
       <input type="date" name="ini" value="${_esc(p.ini)}" aria-label="Começou em">` : ''}
-      <span>Até quando?</span>
+      <label class="cf-plano-lembrar"><input type="checkbox" name="semprazo"${livre ? ' checked' : ''}><span>Sem prazo <small>(mostra só a meta e o progresso)</small></span></label>
+      <div class="cf-so-prazo"><span>Até quando?</span>
       <input type="date" name="fim" value="${_esc(p.fim || '')}" aria-label="Até quando">
       <label><span>Guardar em qual dia da semana?</span><select name="dia">${DIAS.map((d, i) => `<option value="${i}"${i === dia ? ' selected' : ''}>${d}</option>`).join('')}</select></label>
+      <label class="cf-plano-lembrar"><input type="checkbox" name="lembrar"${p.valor && p.lembrar === false ? '' : ' checked'}><span>Me lembrar no Ritual toda semana</span></label></div>
       <div class="cf-plano-conta" aria-live="polite">Diga quanto e até quando: o Falcon calcula o valor da semana.</div>
-      <label class="cf-plano-lembrar"><input type="checkbox" name="lembrar"${p.valor && p.lembrar === false ? '' : ' checked'}><span>Me lembrar no Ritual toda semana</span></label>
-      <div class="cf-bts${novo || p.valor ? '' : ' cf-um'}">${novo || p.valor ? '<button class="btn-secondary" data-cf-plano-x type="button">Cancelar</button>' : ''}<button class="btn-primary" type="submit">${novo || p.valor ? 'Salvar' : 'Salvar meta'}</button></div>
-      ${novo || p.valor ? '' : `<button class="btn-secondary cf-sem-meta" data-cf-sem-meta="${_esc(nome)}" type="button">Sem meta por enquanto</button>`}
-      ${p.valor ? `<button class="mt-link-mini" data-cf-plano-tirar="${_esc(nome)}" type="button">Tirar essa meta</button>` : ''}
+      <div class="cf-bts${novo || tem ? '' : ' cf-um'}">${novo || tem ? '<button class="btn-secondary" data-cf-plano-x type="button">Cancelar</button>' : ''}<button class="btn-primary" type="submit">${novo || tem ? 'Salvar' : 'Salvar meta'}</button></div>
+      ${novo || tem ? '' : `<button class="btn-secondary cf-sem-meta" data-cf-sem-meta="${_esc(nome)}" type="button">Sem meta por enquanto</button>`}
+      ${tem ? `<button class="mt-link-mini" data-cf-plano-tirar="${_esc(nome)}" type="button">Tirar essa meta</button>` : ''}
     </form>`;
 }
 // Lê o formulário e devolve o plano pronto (ou o que falta)
 function _lerPlano(f) {
   const hoje = diaISO(new Date()), meta = _num(f.meta.value), ja = _num(f.ja.value), fim = f.fim.value;
-  if (!(meta > 0)) return { erro: 'Diga quanto quer juntar' };
+  const alvo = f.dataset.cfPlanoSalvar, temJa = /\d/.test(f.ja.value);
+  if (!(meta > 0)) return alvo === NOVO_PLANO ? { semMeta: true, ja: temJa ? ja : null } : { erro: 'Diga quanto quer juntar' };
+  if (f.semprazo.checked) return { livre: { meta }, ja: temJa ? ja : null };
+  if (!temJa) return { erro: 'Diga quanto já tem guardado. Se não tem nada, ponha 0' };
   if (ja >= meta) return { erro: 'Você já tem esse valor guardado. Coloque uma meta maior.' };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fim) || fim < hoje) return { erro: 'Escolha até quando, de hoje em diante' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fim) || fim < hoje) return { erro: 'Escolha até quando, ou marque Sem prazo' };
   const nome = f.dataset.cfPlanoSalvar, velho = _planoReal(nome), ini = velho ? f.ini.value : hoje;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ini) || (ini > hoje && ini !== velho.ini)) return { erro: 'Escolha o dia em que começou, até hoje' };
   if (ini < `${hoje.slice(0, 4) - 5}${hoje.slice(4)}`) return { erro: 'O começo pode ser de até 5 anos atrás' };
@@ -1241,10 +1251,13 @@ async function _buscarDesde(f, mes) {
   if (f.isConnected) _contaDoPlano(f);
 }
 function _contaDoPlano(f) {
-  const { p, n, s, buscar } = _lerPlano(f), el = f.querySelector('.cf-plano-conta');
+  const { p, n, s, buscar, livre, ja, semMeta } = _lerPlano(f), el = f.querySelector('.cf-plano-conta');
+  f.querySelector('.cf-so-prazo').hidden = f.semprazo.checked; f.semprazo.closest('label').hidden = !!semMeta && !f.semprazo.checked;
+  if (semMeta) { f.querySelector('.cf-so-prazo').hidden = true; el.textContent = ja === null ? 'Sem meta, e o saldo fica como não informado.' : `Sem meta, começando com ${brl(ja)}.`; return; }
+  if (livre) { el.innerHTML = ja === null ? 'Saldo não informado: o progresso aparece quando tu puser quanto já tem.' : ja >= livre.meta ? '✅ Meta completa!' : `Faltam <b>${brl(livre.meta - ja)}</b> pra chegar na meta.`; return; }
   if (buscar) { if (_planoDesde !== buscar) _buscarDesde(f, buscar); return; }
   const faltou = s?.atraso && s.proxima ? `<br>⏳ Faltou <b>${brl(s.atraso)}</b> até aqui: na ${DIAS[p.dia].toLowerCase()}, ${_dataBr(s.proxima.data)}, separa <b>${brl(s.proxima.valor)}</b>.` : '';
-  el.innerHTML = p ? `Guardar <b>${brl(p.valor)}</b> por semana, ${n} ${n === 1 ? 'vez' : 'vezes'}.${faltou}` : 'Diga quanto e até quando: o Falcon calcula o valor da semana.';
+  el.innerHTML = p ? `Guardar <b>${brl(p.valor)}</b> por semana, ${n} ${n === 1 ? 'vez' : 'vezes'}.${faltou}` : /\d/.test(f.ja.value) ? 'Diga quanto e até quando: o Falcon calcula o valor da semana.' : 'Diga quanto já tem guardado (0 se não tem nada) e até quando.';
 }
 function _abrirPlano(nome) {
   _planoAberto = nome; _pintarLista();
@@ -1270,15 +1283,22 @@ function _saldoCampo(nome) {
 // (29/12, Élton) Meta = bloco fixo com o desenho de um retrátil aberto (borda cinza, título e linha).
 // Sem meta, os campos já ficam à vista (ou só o Editar, se escolheu "Sem meta por enquanto"). Não abre nem fecha: quem abre e fecha é o nome do cofrinho.
 function _metaBloco(nome) {
-  const p = _planoReal(nome), editando = _planoAberto === nome, sem = !p && !editando && _semMeta(nome);
-  const alvo = p && (p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total);
+  const p = _planoReal(nome), editando = _planoAberto === nome, livre = p ? null : _metaLivre(nome), sem = !p && !livre && !editando && _semMeta(nome);
+  const alvo = livre ? livre.meta : p && (p.meta || (p.ja || 0) + PC.situacao(p, 0, p.ini).total);
   return `<div class="cf-meta-bloco">
-      <div class="cf-meta-topo"><span class="cf-lbl">🎯 Meta</span>${p ? `<b>${brl(alvo)}</b>` : `<small>${sem ? 'Sem meta por enquanto' : 'Sem meta'}</small>`}</div>
-      ${sem ? `<button class="cf-saldo-bt cf-meta-editar" data-cf-plano="${_esc(nome)}" type="button">✏️ Editar</button>` : p && !editando ? _planoHtml(nome) : _planoFormHtml(nome)}
+      <div class="cf-meta-topo"><span class="cf-lbl">🎯 Meta</span>${alvo ? `<b>${brl(alvo)}</b>` : `<small>${sem ? 'Sem meta por enquanto' : 'Sem meta'}</small>`}</div>
+      ${sem ? `<button class="cf-saldo-bt cf-meta-editar" data-cf-plano="${_esc(nome)}" type="button">✏️ Editar</button>` : p && !editando ? _planoHtml(nome) : livre && !editando ? _metaLivreHtml(nome, livre) : _planoFormHtml(nome)}
     </div>${editando || _noMp(nome) ? '' : `<button class="cf-saldo-bt cf-conta-nova" data-cf-guardei="${_esc(nome)}" type="button">＋ Guardei nesse cofrinho</button>${_conectado ? '<small class="mp-nota">Se guardou no Mercado Pago, não precisa registrar: entra sozinho.</small>' : ''}`}`;
 }
 // Situação da meta hoje (null = sem meta)
 const _situacaoDe = nome => { const p = _planoReal(nome); return p && PC.situacao(p, PC.guardadoNoCofre(_j.todos, nome, p.ini), diaISO(new Date())); };
+function _metaLivreHtml(nome, { meta }) {
+  const v = _saldoDe(nome), pct = v === null ? 0 : Math.max(0, Math.min(100, Math.floor(v / meta * 100)));
+  return `<div class="cf-lim cf-plano"><span class="cf-lim-top"><span>Sem prazo</span><b>${v === null ? '' : pct + '%'}</b></span>
+      <span class="cf-lim-barra"><i style="width:${pct}%"></i></span>
+      <small class="cf-lim-txt">${v === null ? '❔ Saldo não informado. Ponha o saldo ali em cima pra ver o progresso.' : v >= meta - 0.005 ? '✅ Meta completa!' : `Tem ${brl(v)}. Faltam ${brl(meta - v)}.`}</small>
+    </div><button class="cf-saldo-bt cf-meta-editar" data-cf-plano="${_esc(nome)}" type="button">✏️ Editar</button>`;
+}
 function _planoHtml(nome) {
   const p = _planoReal(nome);
   const s = _situacaoDe(nome);
@@ -1332,19 +1352,29 @@ function _histHtml(nome) {
       ${h.carregando ? '<div class="ag-load">Carregando…</div>' : `<button class="mt-link-mini" data-cf-hist-mais="${_esc(nome)}" type="button">Ver antes de ${desde}</button>`}
     </div>`;
 }
-const _novoPlanoHtml = () => _planoAberto === NOVO_PLANO ? `<div class="mp-res"><div class="mp-res-tit">🎯 Novo cofrinho com meta</div>${_planoFormHtml(NOVO_PLANO)}</div>`
-  : `<button class="btn-primary cf-add" data-cf-plano="${NOVO_PLANO}" type="button">🎯 Novo cofrinho com meta</button>`;
+const _novoPlanoHtml = () => _planoAberto === NOVO_PLANO ? `<div class="mp-res"><div class="mp-res-tit">🐷 Novo cofrinho</div>${_planoFormHtml(NOVO_PLANO)}</div>`
+  : `<button class="btn-primary cf-add" data-cf-plano="${NOVO_PLANO}" type="button">＋ Novo cofrinho</button>`;
 function _lembrarPlanos() {
   const hoje = diaISO(new Date()), vivos = Object.fromEntries(Object.entries(_planos()).filter(([, p]) => p.fim >= hoje));
   if (!Object.keys(vivos).length || !_j || _j.cortado || _j.erros.length) return;
   PC.atualizarLembretes(vivos, _j.todos, hoje, Object.keys(_planos())).catch(e => console.warn('[plano-cofre]', e.message));
 }
-async function _salvarPlano(nome, plano) {
+async function _salvarPlano(nome, plano, livre = null) {
   const velho = _planoDe(nome);
-  _rx = await MP.mexerDados(d => { const ps = { ...(d.planos_cofre || {}) }; if (velho) delete ps[velho]; if (plano) ps[nome] = plano; d.planos_cofre = ps; _marcarSemMeta(d, nome, !plano); });
+  _rx = await MP.mexerDados(d => { const ps = { ...(d.planos_cofre || {}) }; if (velho) delete ps[velho]; if (plano) ps[nome] = plano; d.planos_cofre = ps; _marcarSemMeta(d, nome, !plano && !livre);
+    const ms = Object.fromEntries(Object.entries(d.cofres_metas || {}).filter(([n]) => PC.normal(n) !== PC.normal(nome)));
+    if (livre) ms[nome] = livre; d.cofres_metas = ms;
+    // Criou de novo um que tinha sido excluído: volta a aparecer
+    const ko = Object.keys(d.cofres_ocultos || {}).find(n => PC.normal(n) === PC.normal(nome)); if (ko) delete d.cofres_ocultos[ko];
+  });
 }
 // (29/12, Élton) "Sem meta por enquanto": a pessoa escolhe e o quadro recolhe os campos até ela tocar em Editar.
 // Fica em fin_raiox.dados.cofres_sem_meta = { [nome]: true }; salvar uma meta tira, tirar a meta põe.
+// (02/01/2027, Élton) Meta sem prazo: só o alvo e o progresso, sem valor por semana nem lembrete.
+// fin_raiox.dados.cofres_metas = { [nome]: { meta } } (com prazo continua em planos_cofre; nunca os dois)
+const _metas = () => _rx?.cofres_metas || {};
+const _metaLivre = nome => _metas()[Object.keys(_metas()).find(n => PC.normal(n) === PC.normal(nome))] || null;
+const _saldoDe = nome => { const k = Object.keys(_sal?.atual || {}).find(c => c.startsWith('cofre:') && PC.normal(c.slice(6)) === PC.normal(nome)); return k ? _sal.atual[k] : null; };
 const _semMeta = nome => Object.keys(_rx?.cofres_sem_meta || {}).some(n => PC.normal(n) === PC.normal(nome));
 function _marcarSemMeta(d, nome, sem) {
   const o = Object.fromEntries(Object.entries(d.cofres_sem_meta || {}).filter(([n]) => PC.normal(n) !== PC.normal(nome)));
@@ -1360,25 +1390,26 @@ const _ocultos = () => _rx?.cofres_ocultos || {};
 const _ocultoDe = nome => Object.keys(_ocultos()).find(n => PC.normal(n) === PC.normal(nome)) || '';
 function _estaOculto(nome) {
   const o = _ocultos()[_ocultoDe(nome)]; if (!o) return false;
-  if (_planoDe(nome) || Object.keys(_saldos).some(c => PC.normal(c) === PC.normal('cofre:' + nome))) return false;
+  if (_planoDe(nome) || _metaLivre(nome) || Object.keys(_saldos).some(c => PC.normal(c) === PC.normal('cofre:' + nome))) return false;
   const alvo = 'cofre:' + PC.normal(nome), em = Date.parse(o.em);
   return !(_j?.todos || []).some(i => Date.parse(i.manual?.created_at || i.data) > em && _efeitos(i).some(([c]) => PC.normal(c) === alvo));
 }
 async function _mudarOculto(nome, esconder) {
   const igual = n => PC.normal(n) === PC.normal(nome), k = c => c.startsWith('cofre:') && igual(c.slice(6));
   _rx = await MP.mexerDados(d => {
-    const ps = { ...(d.planos_cofre || {}) }, ss = { ...(d.saldos || {}) }, os = { ...(d.cofres_ocultos || {}) };
+    const ps = { ...(d.planos_cofre || {}) }, ss = { ...(d.saldos || {}) }, os = { ...(d.cofres_ocultos || {}) }, ms = { ...(d.cofres_metas || {}) }, km = Object.keys(ms).find(igual);
     const kp = Object.keys(ps).find(igual), ks = Object.keys(ss).find(k), ko = Object.keys(os).find(igual);
     if (esconder) {
       if (ko) delete os[ko];
-      os[nome] = { em: new Date().toISOString(), ...(ks ? { saldo: ss[ks] } : {}), ...(kp ? { plano: ps[kp] } : {}) };
-      if (kp) delete ps[kp]; if (ks) delete ss[ks];
+      os[nome] = { em: new Date().toISOString(), ...(ks ? { saldo: ss[ks] } : {}), ...(kp ? { plano: ps[kp] } : {}), ...(km ? { meta: ms[km] } : {}) };
+      if (km) delete ms[km]; if (kp) delete ps[kp]; if (ks) delete ss[ks];
     } else if (ko) {
       if (os[ko].plano && !kp) ps[nome] = os[ko].plano;
+      if (os[ko].meta && !kp && !km) ms[nome] = os[ko].meta;
       if (os[ko].saldo && !ks) ss['cofre:' + nome] = os[ko].saldo;
       delete os[ko];
     }
-    d.planos_cofre = ps; d.saldos = ss; d.cofres_ocultos = os;
+    d.planos_cofre = ps; d.saldos = ss; d.cofres_ocultos = os; d.cofres_metas = ms;
   });
   _saldos = _rx.saldos || {}; _excluindo = ''; _planoAberto = ''; _saldoAberto = '';
   if (_hist?.nome === nome) _hist = null;
@@ -1410,7 +1441,7 @@ function _pedirExcluir(pedido) {
 function _abaCofres() {
   const r = _resumo(), nomes = new Set([...Object.keys(r.cofres), ..._usadas.cofres, ...Object.keys(_saldos).filter(c => c.startsWith('cofre:')).map(c => c.slice(6))]);
   for (const i of _j.todos) if (i.tipo === 'cofre' && i.cofre) nomes.add(i.cofre);
-  for (const n of Object.keys(_planos())) if (![...nomes].some(x => PC.normal(x) === PC.normal(n))) nomes.add(n);
+  for (const n of [...Object.keys(_planos()), ...Object.keys(_metas()), ...Object.keys(_rx?.cofres_sem_meta || {})]) if (![...nomes].some(x => PC.normal(x) === PC.normal(n))) nomes.add(n);
   for (const n of [...nomes]) if (_estaOculto(n)) nomes.delete(n);
   if (!nomes.size) return `<div class="ag-vazio">Nenhum cofrinho ainda. Crie um com meta aqui embaixo e registre o que for guardando. Se o Mercado Pago estiver conectado, os cofrinhos de lá aparecem sozinhos.</div>
     ${_novoPlanoHtml()}
@@ -1698,7 +1729,7 @@ function _cofres() {
   const doMp = (_j?.todos || []).filter(i => i.tipo === 'cofre' && i.cofre).map(i => i.cofre);
   // (26/12) + os que só têm saldo ou meta: cofrinho novo já aparece no Registrar Transação
   const doSaldo = Object.keys(_saldos).filter(c => c.startsWith('cofre:')).map(c => c.slice(6)), vistos = new Set();
-  return [..._usadas.cofres, ...doMp, ...doSaldo, ...Object.keys(_planos())].filter(n => !_estaOculto(n) && !vistos.has(PC.normal(n)) && vistos.add(PC.normal(n))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return [..._usadas.cofres, ...doMp, ...doSaldo, ...Object.keys(_planos()), ...Object.keys(_metas()), ...Object.keys(_rx?.cofres_sem_meta || {})].filter(n => !_estaOculto(n) && !vistos.has(PC.normal(n)) && vistos.add(PC.normal(n))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 // (11/12, Élton) Nada de select padrão do celular no registrar: tudo vira botão.
 // O valor escolhido vai num campo escondido com o mesmo nome (o FormData lê igual).
@@ -2448,21 +2479,25 @@ async function _salvar(e) {
   const fp = e.target.closest('[data-cf-plano-salvar]');
   if (fp) {
     e.preventDefault();
-    const { p, erro, buscar } = _lerPlano(fp);
+    const { p, erro, buscar, livre, ja, semMeta } = _lerPlano(fp);
     if (erro || buscar) return showToast(erro || 'Buscando os depósitos. Tente salvar de novo em instantes.', 'error');
     const alvo = fp.dataset.cfPlanoSalvar, novo = alvo === NOVO_PLANO, nome = novo ? fp.nome.value.replace(/\s+/g, ' ').trim() : alvo;
     if (!nome) return showToast('Diga pra que é o cofrinho', 'error');
-    if (novo && MP.ehCofreDeConta(nome)) return showToast('Tire o "dia" do nome: esse formato é das contas do mês', 'error');
-    if (novo && _planoDe(nome)) return showToast('Já existe uma meta com esse nome', 'error');
+    if (novo && !semMeta && MP.ehCofreDeConta(nome)) return showToast('Nome com "Dia" é de conta do mês: crie sem meta, ou tire o "Dia"', 'error');
+    if (novo && (semMeta ? _cofres().some(n => PC.normal(n) === PC.normal(nome)) : _planoDe(nome) || _metaLivre(nome))) return showToast(semMeta ? 'Já existe um cofrinho com esse nome' : 'Já existe uma meta com esse nome', 'error');
     const bt = fp.querySelector('[type="submit"]'); bt.disabled = true;
+    const saldo = p ? p.ja : ja, antes = novo ? null : _jaNoCofre(nome), sabia = !novo && _saldoDe(nome) !== null;
     try {
-      if (novo && !Object.keys(_saldos).some(c => PC.normal(c) === PC.normal('cofre:' + nome))) await _salvarSaldo('cofre:' + nome, p.ja);
-      await _salvarPlano(nome, p);
+      // Cofrinho novo, ou meta sem prazo com o "já tem" mudado: vale como saldo. Vazio = não informado, nunca zero.
+      if (novo ? saldo !== null && !Object.keys(_saldos).some(c => PC.normal(c) === PC.normal('cofre:' + nome))
+        : livre && ja !== null && (!sabia || Math.abs(ja - antes) > 0.005)) await _salvarSaldo('cofre:' + nome, saldo + (novo || _planoDe(nome) ? 0 : _guardouHoje(nome)));
+      await _salvarPlano(nome, p || null, livre || null);
     } catch (er) { bt.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
     _planoAberto = '';
     if (novo) try { localStorage.setItem('falcon_cf_dobra_cofre:' + nome, '1'); } catch (_) {}
-    try { await PC.acertarLembretes(nome, p, undefined, Object.keys(_planos())); showToast('Meta salva ✓', 'success'); } catch (_) { showToast('Meta salva, mas os lembretes não entraram no Ritual. Toque nela e salve de novo.', 'error'); }
-    if (_ov) _carregarPeriodo();
+    const feito = semMeta ? 'Cofrinho criado ✓' : 'Meta salva ✓';
+    try { await PC.acertarLembretes(nome, p || null, undefined, Object.keys(_planos())); showToast(feito, 'success'); } catch (_) { showToast(`${feito.slice(0, -2)}, mas os lembretes do Ritual não mudaram. Toque nela e salve de novo.`, 'error'); }
+    if (_ov) { _pintarLista(); _carregarPeriodo(); }
     return;
   }
   const fl = e.target.closest('[data-cf-lim-salvar]');
