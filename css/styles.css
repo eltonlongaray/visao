@@ -10289,6 +10289,7 @@ body:has(#cf-ov) #visao-pet { display: none !important; }
 #cf-ov .cf-aviso { display: flex; align-items: center; gap: 12px; margin: 22px 0; padding: 14px 16px; border: 1.5px dashed #f59e0b; border-radius: 14px; background: rgba(245,158,11,.14); color: var(--text); font-size: 14px; line-height: 1.4; }
 #cf-ov .cf-aviso i { font-style: normal; font-size: 26px; line-height: 1; flex: none; }
 #cf-ov .cf-aviso b { display: block; color: #f59e0b; font-size: 15px; margin-bottom: 2px; }
+#cf-ov .cf-pix-ate { font-size: 12.5px; line-height: 1.45; color: var(--muted); margin: 2px 4px 12px; }
 #cf-ov .cf-pend { font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--border); border-left: 4px solid #f59e0b; border-radius: 10px; padding: 9px 12px; margin-bottom: 8px; }
 #cf-ov .cf-mp { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-left: 4px solid #0ea5e9; border-radius: 10px; padding: 10px 12px; margin-top: 20px; }
 #cf-ov .cf-mp span { flex: 1; }

@@ -67,6 +67,9 @@ export async function lerSaidas() {
   try { pedir = Date.now() - Number(localStorage.getItem(K) || 0) > 2 * 3600e3; } catch (_) {}
   const j = await _chamar('saidas', { pedir });
   if (j.pedido) try { localStorage.setItem(K, String(Date.now())); } catch (_) {}
+  // (02/01, Élton) Pedido há menos de 30 min e ainda sem relatório mais novo = o Mercado Pago está gerando
+  let em = 0; try { em = Number(localStorage.getItem(K) || 0); } catch (_) {}
+  j.gerando = !!em && Date.now() - em < 30 * 60e3 && !(Date.parse(j.gerado || '') >= em - 60e3);
   return j;
 }
 

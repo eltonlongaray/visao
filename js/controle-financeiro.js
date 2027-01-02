@@ -65,6 +65,7 @@ const CONTA_MP = 'Mercado Pago';
 
 let _ov = null, _aba = 'transacoes', _filtro = 'todas', _p = null, _conectado = false;
 let _cacheMp = {}, _cacheMan = {}, _saidasMp = null;   // _saidasMp: Pix enviados do MP (relatório), uma vez por abertura
+let _pixInfo = null, _pixTimer = 0;   // (02/01) até que hora os Pix enviados estão atualizados, e a nova busca sozinha
           // AAAA-MM → movimentos (não busca o mesmo mês de novo)
 let _padroes = {};
 let _marcas = {}, _regras = {}, _saldos = {}, _rx = {}, _rendas = [], _negocios = [], _usadas = { contas: [], cofres: [] };
@@ -225,7 +226,7 @@ async function _carregarPeriodo() {
   const meses = [...new Set([...mesesBusca(_p), mesRef, ..._mesesEntre(desde, hojeMes), ...doGrafico])].sort();
   // (28/12, Élton) Mês que vem também busca o que foi lançado nele; o Mercado Pago só até o mês de hoje
   const mesesMp = meses.filter(m => m <= hojeMes);
-  if (_conectado && !_saidasMp) _saidasMp = MP.lerSaidas().catch(() => ({ saidas: [] }));
+  if (_conectado && !_saidasMp) _saidasMp = MP.lerSaidas().catch(() => ({ saidas: [], erro: 'sem resposta' }));
   if (!_uberBusca) _uberBusca = _carregarUber().catch(() => { _uber = null; });
   const [, mpResp, manRows, saidasResp] = await Promise.all([
     _uberBusca,
@@ -237,6 +238,7 @@ async function _carregarPeriodo() {
   ]);
   if (pedido !== _p || !_ov) return;   // trocou de período no meio
   if (mpResp.some(j => j.connected === false)) { _conectado = false; _cacheMp = {}; }
+  _pixInfo = _conectado ? saidasResp : null; _esperarPix(0);
   _virt = {};
   const man = manRows.map(t => { const { item, marca } = paraMovimento(t); _virt[item.id] = marca; return item; });
   const vistosT = new Set();
@@ -259,6 +261,36 @@ async function _carregarPeriodo() {
   _lembrarPlanos();
   _guardarDoNegocio(itens.filter(i => !i.manual));
 }
+
+// (02/01, Élton) O Pix enviado só vem no relatório do Mercado Pago. Enquanto ele gera um novo, o app pergunta de
+// novo sozinho (1, 2, 4 e 8 min). Se a pessoa está escrevendo ou com algo aberto, espera pra não apagar nada.
+function _esperarPix(vez) {
+  clearTimeout(_pixTimer);
+  if (!_ov || !_pixInfo?.gerando || vez > 3) return;
+  const ov = _ov, antes = _pixInfo.gerado;
+  const tentar = async () => {
+    if (_ov !== ov) return;
+    const r = await MP.lerSaidas().catch(() => null);
+    if (_ov !== ov) return;
+    if (!r || r.erro || r.gerado === antes) { if (vez >= 3 && _pixInfo) { _pixInfo.gerando = false; _pintarPix(); } return _esperarPix(vez + 1); }
+    _saidasMp = Promise.resolve(r);
+    const aplicar = () => {
+      if (_ov !== ov) return;
+      const mexendo = _form || _praId || ov.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+      if (mexendo) { _pixTimer = setTimeout(aplicar, 15e3); return; }
+      _carregarPeriodo().catch(() => {});
+    };
+    aplicar();
+  };
+  _pixTimer = setTimeout(tentar, 60e3 * 2 ** vez);
+}
+function _pixHtml() {
+  if (!_conectado || !_pixInfo) return '';
+  const d = new Date(_pixInfo.ate || ''), ok = !isNaN(d);
+  const ate = ok ? `atualizado até <b>${_dataBr(diaISO(d))} às ${d.toTimeString().slice(0, 5)}</b>` : _pixInfo.erro ? 'o Mercado Pago não respondeu agora' : 'ainda sem lista do Mercado Pago';
+  return `⏱️ Pix pra outro banco: ${ate}. ${_pixInfo.gerando ? 'Buscando os mais novos, aparece aqui sozinho.' : 'Os mais novos podem demorar umas horas.'}`;
+}
+function _pintarPix() { const el = _ov?.querySelector('.cf-pix-ate'); if (el) el.innerHTML = _pixHtml(); }
 
 // (12/12) Pix enviado do MP (vem do relatório, umas horas depois). Se já tem um lançado na mão saindo do
 // Mercado Pago com o mesmo valor (até 1 dia de diferença), fica o da mão (já classificado) e ele passa a mexer
@@ -838,6 +870,7 @@ function _abaTransacoes() {
   return `${_graficoHtml()}${_uberHtml()}${_negociosCardsHtml()}${_saldosHtml()}${_limitesHtml(true)}
     ${pend ? `<div class="cf-aviso" role="status"><i aria-hidden="true">⚠️</i><div><b>Falta dizer o que ${pend === 1 ? 'é' : 'são'}</b><span>${pend} ${pend === 1 ? 'movimento do Mercado Pago está marcado' : 'movimentos do Mercado Pago estão marcados'} aqui embaixo, esperando a tua resposta.</span></div></div>` : ''}
     <div class="tab-switch cf-seg-filtro">${FILTROS.map(([k, t]) => `<button class="tab-btn ${_filtro === k ? 'active' : ''}" data-cf-filtro="${k}" type="button">${t}</button>`).join('')}</div>
+    ${_pixHtml() ? `<div class="cf-pix-ate">${_pixHtml()}</div>` : ''}
     ${doTipo.length ? _porDia(doTipo) : vazio}
     ${_mpHtml()}`;
 }

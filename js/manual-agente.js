@@ -283,6 +283,7 @@ O valor entra sozinho, mas às vezes o Falcon não sabe do que se trata. Esses f
 5. Se quiser, mude o nome e a descrição e toque em [[Salvar]].
 - Gasto fixo com nome próprio fica memorizado: o próximo igual já vem marcado. Pra desfazer, toque em [[Esquecer]].
 - Se não souber o que é, pergunte pra pessoa. Não chute.
+- Pix enviado pra outro banco pode demorar umas horas: vem num relatório do Mercado Pago. Em cima da lista, "Pix pra outro banco" mostra até que dia e hora está atualizado. O app busca os novos sozinho com a tela aberta. Se a pessoa lançar na mão saindo do Mercado Pago, com o mesmo valor e data, não duplica quando o automático chegar.
 ## Outras funções
 - [[＋ Novo limite]]: valor máximo no mês pra um grupo ou um gasto.
 - [[＋ Informar saldo]]: quanto tem em cada conta agora.
