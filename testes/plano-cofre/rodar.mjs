@@ -64,4 +64,22 @@ if (new Date('2026-12-28T12:00:00Z').getTimezoneOffset() === 180) assert.equal(P
 const cheio = 'Férias Floripa - 19/02 _175', lem = (...nomes) => P.textosDosLembretes([T('2027-01-04', 'Separar R$ 175 pro cofrinho Férias Floripa')], cheio, certo, sc, H, nomes).map(x => x.title);
 assert.deepEqual(lem(cheio, 'Reserva de Férias Floripa'), ['Separar R$ 283,39 pro cofrinho ' + cheio]);
 assert.deepEqual(lem(cheio, 'Férias Floripa'), []);                                         // existe outro com esse nome: não mexe
+// (02/01/2027) Tirou do cofrinho = empréstimo; o valor da semana é aporte e não abate
+const mR = { valor: 50, dia: 1, ini: '2026-12-28', fim: '2027-12-27', meta: 3000, ja: 400 }, R = 'Reserva de Segurança';
+const mm = (d, v, h = '09:00') => ({ tipo: 'cofre', status: 'approved', cofre: R, direcao: v > 0 ? 'guardou' : 'resgatou', valor: Math.abs(v), data: `${d}T${h}:00-03:00` });
+const rep = (p, hoje, movs, soMeta = false, ini = '2026-12-28', fim = '2027-01-03') => Object.values(P.aRepor(p, movs, R, { desde: '2026-12-28', hoje, ini, fim, soMeta }));
+const b1 = [mm('2026-12-29', 50), mm('2026-12-30', -221.16)];
+assert.deepEqual(rep(mR, '2027-01-02', b1), [221.16, 221.16]);                              // os 50 são da semana
+assert.deepEqual(rep(mR, '2027-01-02', [mm('2026-12-30', -221.16), mm('2026-12-31', 50)]), [221.16, 221.16]);   // em qualquer ordem
+assert.deepEqual(rep(mR, '2027-01-05', [...b1, mm('2027-01-04', 50)]), [221.16, 221.16]);   // só o aporte da semana seguinte
+assert.deepEqual(rep(mR, '2027-01-05', [...b1, mm('2027-01-04', 150)]), [221.16, 121.16]);  // 50 de aporte + 100 repondo
+assert.deepEqual(rep(mR, '2027-01-05', [...b1, mm('2027-01-04', 271.16)]), [221.16, 0]);    // o valor que o cofrinho pede quita
+assert.equal(P.situacao(mR, 50 - 221.16, '2027-01-02').proxima.valor, 271.16);
+assert.deepEqual(rep(mR, '2027-01-19', [...b1, mm('2027-01-04', 271.16)]), [221.16, 0]);    // falhar o aporte depois não vira empréstimo
+assert.deepEqual(rep(null, '2027-01-02', b1), [221.16, 221.16]);                            // sem meta: guardou antes de tirar
+assert.deepEqual(rep(null, '2027-01-06', [...b1, mm('2027-01-05', 100)]), [221.16, 121.16]);// sem meta: o que entra depois abate
+assert.deepEqual(rep(null, '2027-01-02', [mm('2026-12-20', -300)]), [0, 0]);                // antes de 28/12 não conta
+const mF = { valor: 100, dia: 1, ini: '2026-12-28', fim: '2027-01-11', meta: 300, ja: 0 };
+assert.deepEqual(rep(mF, '2027-01-06', [mm('2026-12-28', 300), mm('2027-01-05', -300)], true, '2027-01-04', '2027-01-10'), [0, 0]);   // juntou tudo e usou
+assert.deepEqual(rep(mF, '2027-01-20', [mm('2026-12-28', 100), mm('2026-12-29', -80)], true), [0, 0]);   // prazo terminou
 console.log('plano-cofre: tudo certo');

@@ -89,6 +89,38 @@ export function editarPlano(velho, novo, guardado, hoje) {
   return p;
 }
 
+// (02/01/2027, Élton) Tirou de um cofrinho com meta (ou da Reserva de Segurança) = pegou emprestado de si mesmo.
+// O valor da semana é aporte e não paga o empréstimo: só o que passar dele abate. Com meta, a conta segue a
+// própria meta (situacao), pra bater com o "Faltou até aqui" do cofrinho. Sem meta, tudo que entrar depois abate.
+// Devolve { pegou: tirado entre ini e fim, falta: ainda por repor até hoje }. soMeta = objetivo que não é
+// segurança: depois do prazo ou de já ter juntado tudo, usar o dinheiro é o combinado, não é empréstimo.
+export function aRepor(p, movs, nome, { desde, hoje, ini, fim, soMeta }) {
+  const alvo = normal(nome), meus = movs.filter(i => i.tipo === 'cofre' && i.status === 'approved' && normal(i.cofre) === alvo)
+    .map(i => ({ d: _dia(i.data), t: Date.parse(i.data) || 0, v: Number(i.valor) || 0, tira: i.direcao !== 'guardou' }))
+    .filter(x => x.d <= hoje).sort((a, b) => a.d.localeCompare(b.d) || a.t - b.t);
+  const noPeriodo = x => x.d >= ini && x.d <= fim;
+  let falta = 0, pegou = 0;
+  if (p?.valor && p.fim < hoje && soMeta) return { pegou, falta };
+  if (!p?.valor || p.fim < hoje) {
+    for (const x of meus) { if (x.d < desde) continue; if (x.tira) { falta += x.v; if (noPeriodo(x)) pegou += x.v; } else falta = Math.max(0, _cent(falta - x.v)); }
+    return { pegou: _cent(pegou), falta: _cent(falta) };
+  }
+  const total = situacao(p, 0, p.ini).total, conta = meus.filter(x => x.d >= p.ini);
+  let net = 0, k = 0;
+  const [y, m, d] = segundaDe(p.ini > desde ? p.ini : desde).split('-').map(Number);
+  for (let n = 1; ; n++) {
+    const prox = _iso(new Date(y, m - 1, d + 7 * n));   // segunda seguinte: a parte dessa semana já conta
+    for (; k < conta.length && conta[k].d < prox; k++) {
+      const x = conta[k], pronto = soMeta && net >= total - 0.005;
+      net += x.tira ? -x.v : x.v;
+      if (x.tira && x.d >= desde && !pronto) { falta += x.v; if (noPeriodo(x)) pegou += x.v; }
+    }
+    falta = Math.min(_cent(falta), situacao(p, _cent(net), prox).atraso);
+    if (prox > hoje) break;
+  }
+  return { pegou: _cent(pegou), falta: _cent(falta) };
+}
+
 // === BLOCO 2: LEMBRETES DO RITUAL ===
 // Só mexe em tarefa não feita, de hoje em diante, com o texto exato que o plano escreve.
 const _RE = /^Separar R\$ [\d.,]+ pro cofrinho (.+)$/;

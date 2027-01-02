@@ -1024,31 +1024,21 @@ function _guardadoHtml(real, saldo, temOutros) {
   } else if (mov > 0) t = `🐷 Tu também tirou ${b(mov)} do que tinha guardado. Livre pra usar: ${b(fica)}.`;
   return t ? `<div class="cf-graf-mais${bom ? '' : ' cf-graf-alerta'}">${t}</div>` : '';
 }
-// (02/01, Élton) Tirou da reserva de SEGURANÇA = pegou emprestado de si mesmo: mostra quanto falta repor até voltar
-// a zero. Conta semana a semana desde 28/12/2026: guardar na mesma reserva abate; guardar além disso é economia nova.
-// Reserva com outro objetivo no nome ("Reserva de Férias") não entra: ela existe pra ser gasta.
+// (02/01, Élton) Tirou da Reserva de Segurança ou de cofrinho com meta = pegou emprestado de si mesmo: diz quanto
+// falta repor até voltar a zero, desde 28/12/2026 (a conta fica em PC.aRepor). Cofre de conta fixa não entra.
 const RES_DESDE = '2026-12-28';
 const _ehSeguranca = n => _ehReserva(n) && (/seguran|emerg/i.test(n) || /^\s*reserva\s*$/i.test(n));
-function _dividaReserva(todos, per, m, hoje) {
-  const semanas = {}, pegou = {}, nomes = {};
-  for (const i of todos) {
-    if (i.status !== 'approved') continue;
-    const mv = _movReserva(i); if (!mv || !_ehSeguranca(mv[0])) continue;
-    const d = dataEfetiva(i, m); if (d < RES_DESDE || d > hoje) continue;
-    const k = PC.normal(mv[0]), sem = PC.segundaDe(d); nomes[k] ||= mv[0];
-    (semanas[k] ||= {})[sem] = (semanas[k][sem] || 0) + mv[1];
-    if (d >= per.ini && d <= per.fim) pegou[k] = (pegou[k] || 0) + mv[1];
-  }
-  const c = v => Math.round(v * 100) / 100;
-  return Object.keys(semanas).map(k => ({ nome: nomes[k], pegou: c(pegou[k] || 0),
-    falta: Object.keys(semanas[k]).sort().reduce((dv, s) => Math.max(0, c(dv + semanas[k][s])), 0) }));
-}
-function _reporHtml(todos, per, m, hoje) {
-  return _dividaReserva(todos, per, m, hoje).map(({ nome, pegou, falta }) => {
-    const n = `<b class="cf-nome">${_esc(nome)}</b>`, v = x => `<b>${brl(x)}</b>`;
+function _reporHtml(todos, per, hoje) {
+  const nomes = new Map();
+  for (const i of todos) if (i.tipo === 'cofre' && i.direcao !== 'guardou' && i.cofre && !MP.ehCofreDeConta(i.cofre)) nomes.set(PC.normal(i.cofre), i.cofre);
+  return [...nomes.values()].map(nome => {
+    const p = _planoReal(nome), seg = _ehSeguranca(nome); if (!p && !seg) return '';
+    const { pegou, falta } = PC.aRepor(p, todos, nome, { desde: RES_DESDE, hoje, ini: per.ini, fim: per.fim, soMeta: !seg });
+    const n = `<b class="cf-nome">${_esc(nome)}</b>`, v = x => `<b>${brl(x)}</b>`, comMeta = p && p.fim >= hoje;
+    const alem = falta > 0 && comMeta ? `, além dos ${v(p.valor)} da semana` : '';
     let t = '';
-    if (pegou > 0) t = `🐷 Tu pegou ${v(pegou)} emprestado da tua ${n}. ${falta <= 0 ? '✅ Já repôs tudo.' : Math.abs(falta - pegou) < 0.01 ? 'Falta repor esse valor.' : `Hoje falta repor ${v(falta)}.`}`;
-    else if (falta > 0 && hoje >= per.ini && hoje <= per.fim) t = `🐷 Ainda falta repor ${v(falta)} na tua ${n}.`;
+    if (pegou > 0) t = `🐷 Tu pegou ${v(pegou)} emprestado de ${n}. ${falta <= 0 ? (comMeta ? '✅ A meta está em dia.' : '✅ Já repôs tudo.') : Math.abs(falta - pegou) < 0.01 ? `Falta repor esse valor${alem}.` : `Hoje falta repor ${v(falta)}${alem}.`}`;
+    else if (falta > 0 && hoje >= per.ini && hoje <= per.fim) t = `🐷 Ainda falta repor ${v(falta)} em ${n}${alem}.`;
     return t ? `<div class="cf-graf-mais ${falta > 0 ? 'cf-graf-repor' : ''}">${t}</div>` : '';
   }).join('');
 }
@@ -1139,7 +1129,7 @@ function _graficoHtml() {
           <small>${_esc(f.rot)}<br>${_esc(f.sub)}</small></button>`).join('')}</div>
       <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
       ${_guardadoHtml(real, saldo, !!(aporte || devolveu || investiu || resgInv))}
-      ${_reporHtml(_j.todos, at.per, m, hoje)}
+      ${_reporHtml(_j.todos, at.per, hoje)}
       ${resLinha}
       </div>
     </div>${pergHtml}`;
