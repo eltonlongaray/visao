@@ -1009,14 +1009,19 @@ function _idasCofrinhos(per, m, itensConta) {
   }
   return l.sort((a, b) => a.d.localeCompare(b.d));
 }
-// (02/01, Élton) Gastou mais do que ganhou no período: diz quanto, e se o dinheiro guardado cobriu.
-// saldo = o "Sobrou/Faltou" do alto; o que entrou além dos ganhos é saldo + o que faltou.
-function _gastouMaisHtml(ganhos, gastos, saldo) {
-  const falta = Math.round((gastos - ganhos) * 100) / 100, entrou = Math.round((saldo + falta) * 100) / 100;
-  if (falta < 0.01) return '';
-  const fim = entrou < 0.01 ? '' : entrou >= falta ? ` O dinheiro que tu tinha guardado cobriu${entrou - falta >= 0.01 ? ` e sobrou <b>${brl(entrou - falta)}</b>` : ''}.`
-    : ` O dinheiro que tu tinha guardado cobriu <b>${brl(entrou)}</b>.`;
-  return `<div class="cf-graf-mais">Gastou <b class="mp-v-menos">${brl(falta)}</b> a mais do que ganhou.${fim}</div>`;
+// (02/01, Élton) No alto vai o valor real (ganhos − gastos, igual às barras). Aqui embaixo, o que o dinheiro
+// guardado fez com ele: cobriu o que faltou, ou recebeu parte do que sobrou. saldo = real + idas e voltas dos guardados.
+function _guardadoHtml(real, saldo, temOutros) {
+  const c = v => Math.round(v * 100) / 100, mov = c(saldo - real), fica = c(saldo), r = c(real), b = v => `<b>${brl(Math.abs(v))}</b>`;
+  let bom = true, t = '';
+  if (r < 0) {
+    if (mov > 0 && fica >= 0) t = `✅ <b>Não ficou no vermelho.</b> Tu usou ${b(mov)} do que tinha guardado${fica > 0 ? ` e ainda restou ${b(fica)}` : ''}.`;
+    else { bom = false; t = mov > 0 ? `⚠️ Tu usou ${b(mov)} do que tinha guardado, mas ainda faltou ${b(fica)}.` : `⚠️ Gastou mais do que ganhou e não usou dinheiro guardado pra cobrir.`; }
+  } else if (mov < 0) {
+    const foi = temOutros ? 'separou' : 'guardou';
+    t = fica >= 0 ? `🐷 Desse valor, tu ${foi} ${b(mov)}. ${fica > 0 ? `Livre pra usar: ${b(fica)}.` : 'Não restou nada solto.'}` : `🐷 Tu ${foi} ${b(mov)}, que é ${b(fica)} a mais do que sobrou.`;
+  } else if (mov > 0) t = `🐷 Tu também tirou ${b(mov)} do que tinha guardado. Livre pra usar: ${b(fica)}.`;
+  return t ? `<div class="cf-graf-mais${bom ? '' : ' cf-graf-alerta'}">${t}</div>` : '';
 }
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
@@ -1060,7 +1065,8 @@ function _graficoHtml() {
   // (28/12, Élton) Cofre de conta fixa: tirar pra pagar a conta não aparece; tirar pra outra coisa avisa
   const desvio = _desvioContaFixa(at.per, m);
   const saldo = at.g - at.p - guard + tirou - investiu + resgInv - aporte + devolveu - cofG + cofT;
-  const topoGraf = `<small>${saldo < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${saldo >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${saldo > 0 ? '+' : ''}${brl(saldo)}</b>`;
+  const real = Math.round((at.g - at.p) * 100) / 100;
+  const topoGraf = `<small>${real < 0 ? 'Faltou' : 'Sobrou'}</small><b class="${real >= 0 ? 'mp-v-mais' : 'mp-v-menos'}">${real > 0 ? '+' : ''}${brl(real)}</b>`;
   // (17/12, Élton) Quanto do que ganhou no período ficou em cada reserva (tirar mais do que guardou dá negativo)
   const gTot = at.g, resTot = porRes;
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
@@ -1103,7 +1109,7 @@ function _graficoHtml() {
           <span class="cf-graf-par"><i class="cf-g" style="height:${alt(f.g)}%"></i><i class="cf-p" style="height:${alt(f.p)}%"></i></span>
           <small>${_esc(f.rot)}<br>${_esc(f.sub)}</small></button>`).join('')}</div>
       <div class="cf-graf-leg"><span><i class="cf-g"></i>Ganhos <b class="mp-v-mais">${brl(at.g)}</b></span><span><i class="cf-p"></i>Gastos <b class="mp-v-menos">${brl(at.p)}</b></span></div>
-      ${_gastouMaisHtml(at.g, at.p, saldo)}
+      ${_guardadoHtml(real, saldo, !!(aporte || devolveu || investiu || resgInv))}
       ${resLinha}
       </div>
     </div>${pergHtml}`;

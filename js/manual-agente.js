@@ -249,7 +249,7 @@ Caminho: Home › Organização Financeira › [[Controle financeiro]]. No alto,
 - [[Negócios]]: ganhos, custos e lucro de cada negócio.
 - [[Pessoal]]: resultado do período, saldo das contas, limites e pra onde foi o dinheiro.
 - [[Transações]]: a lista de tudo que entrou e saiu, com filtros.
-- No gráfico, Ganhos e Gastos não contam o que entrou ou saiu dos cofrinhos. Só o "Sobrou" (ou "Faltou") conta tudo. Se gastou mais do que ganhou, uma linha diz quanto e se o dinheiro guardado cobriu.
+- No gráfico, o "Sobrou" ou "Faltou" do alto é ganhos menos gastos, sem contar os cofrinhos. O quadro logo embaixo diz o que o dinheiro guardado fez: se cobriu o que faltou, ou quanto do que sobrou foi guardado e quanto ficou livre.
 - No gráfico da semana, [[Detalhes]] lista cada ida e volta dos cofrinhos: o dia, se guardou ou retirou, qual cofrinho e o valor. Retirada de cofrinho de conta (com "Dia" no nome) diz se pagou a conta ou foi pra outros fins. Só vira "pagou a conta" se, em até 24 horas, teve um pagamento marcado como Gasto fixo.
 - Pra dizer o destino de uma retirada, toque em "outros fins" ou "pra quê?" nos [[Detalhes]], escreva (ex.: Viagem) e toque em [[Salvar]]. Dá pra usar o mesmo destino nas outras retiradas da semana.
 - [[Cofrinhos]]: o que está guardado, com meta e histórico.
