@@ -185,8 +185,8 @@ export function repetidos(d, itens, fora = () => false) {
   const pares = [];
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
     const a = cofres(d)[ids[i]], b = cofres(d)[ids[j]], s = semelhanca(a.nome, b.nome), pa = _epoca(per, a), pb = _epoca(per, b);
-    // Só o "Dia" igual é pista fraca: não vale se os dois mexeram na mesma época, nem se nenhum veio do Mercado Pago
-    if (s < 0.5 || nao.has(_par(ids[i], ids[j])) || _mesmaEpoca(pa, pb) || (s < 1 && !pa && !pb)) continue;
+    // Só o "Dia" igual é pista fraca: não vale se os dois mexeram na mesma época ou na mesma semana, nem se nenhum veio do Mercado Pago
+    if (s < 0.5 || nao.has(_par(ids[i], ids[j])) || _mesmaEpoca(pa, pb) || (s < 1 && (!pa && !pb || pa && pb && Math.abs(pa[1] - pb[1]) < 7 * 864e5))) continue;
     const [fica, foi] = quemFica(d, per, ids[i], ids[j]);
     pares.push({ fica, foi, s });
   }
