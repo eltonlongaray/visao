@@ -935,6 +935,23 @@ function _desvioContaFixa(per, m) {
   }
   return { total, pagou, nomes: [...nomes], itens: itens.sort((a, b) => a.d.localeCompare(b.d)) };
 }
+// (02/01, Élton) Detalhes da semana: toda ida e volta dos cofrinhos, dizendo se guardou ou retirou.
+// As retiradas dos cofres de conta já vêm do _desvioContaFixa, com o pra quê.
+function _idasCofrinhos(per, m, itensConta) {
+  const limpa = n => String(n).replace(/\s*-\s*dia\b.*$/i, '').trim(), sem = c => String(c || '').replace(/^cofre:/, '');
+  const ehC = c => String(c || '').startsWith('cofre:') || _ehReserva(c) || _ehInvest(c), nome = c => c === 'invest' ? 'Investimento' : sem(c);
+  const l = itensConta.map(x => ({ ...x, guardou: false, pra: x.ok ? 'pagou a conta' : 'outros fins' }));
+  for (const i of _j.todos) {
+    if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < per.ini || d > per.fim) continue;
+    const v = Number(i.valor) || 0, t = i.manual, put = (nome, guardou) => l.push({ d, nome: limpa(nome), v, guardou, pra: '' });
+    if (!t && i.tipo === 'cofre' && MP.ehCofreDeConta(i.cofre)) { if (i.direcao === 'guardou') put(i.cofre, true); continue; }
+    if (t?.tipo === 'transf') { if (ehC(t.conta)) put(nome(t.conta), false); if (ehC(t.destino)) put(nome(t.destino), true); continue; }
+    const mc = _movCofre(i);
+    if (mc) { put(t ? nome(t.conta) : i.cofre, mc < 0); continue; }
+    const mv = _movReserva(i); if (mv) put(mv[0], mv[1] < 0);
+  }
+  return l.sort((a, b) => a.d.localeCompare(b.d));
+}
 function _graficoHtml() {
   const m = _todas(), hoje = diaISO(new Date());
   const fatias = _periodosGrafico(_p).map(per => {
@@ -982,8 +999,9 @@ function _graficoHtml() {
   const gTot = at.g, resTot = porRes;
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
   const mov = [guard && `🐷 Guardou na reserva <b>${brl(guard)}</b>`, tirou && `🛟 Tirou da reserva <b>${brl(tirou)}</b>`, investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou nos cofrinhos <b>${brl(cofG)}</b>`, cofT && `🐷 Tirou dos cofrinhos <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, desvio.pagou > 0.005 && `🐷 Pagou contas <b>${brl(desvio.pagou)}</b>`, desvio.total > 0.005 && `🐷 Retirou pra outros fins <b>${brl(desvio.total)}</b>`].filter(Boolean);
-  // (28/12, Élton) Botão Detalhes: cada saque dos cofres de conta (data, cofre, valor, pra quê)
-  const detCofre = desvio.itens.length ? `<details class="cf-graf-det"><summary>Detalhes</summary>${desvio.itens.map(x => `<div class="cf-pct-lin"><span>${_dataBr(x.d).slice(0, 5)} · ${_esc(x.nome)} · ${x.ok ? 'pagou a conta' : 'outros fins'}</span><span><b>${brl(x.v)}</b></span></div>`).join('')}</details>` : '';
+  // (28/12, Élton) Botão Detalhes: cada ida e volta dos cofrinhos (data, guardou ou retirou, cofre, valor, pra quê)
+  const idas = _idasCofrinhos(at.per, m, desvio.itens);
+  const detCofre = idas.length ? `<details class="cf-graf-det"><summary>Detalhes</summary>${idas.map(x => `<div class="cf-pct-lin"><span>${_dataBr(x.d).slice(0, 5)} · <b class="${x.guardou ? 'mp-v-mais' : 'mp-v-menos'}">${x.guardou ? 'Guardou' : 'Retirou'}</b> · ${_esc(x.nome)}${x.pra ? ` · ${x.pra}` : ''}</span><span><b>${brl(x.v)}</b></span></div>`).join('')}</details>` : '';
   const resLinha = (mov.length ? `<div class="cf-graf-res cf-graf-mov">${mov.map(x => `<span>${x}</span>`).join('')}${detCofre}</div>` : '')
     // (17/12, Élton) Na semana só as linhas de cima; o quadradinho (reservas, total e meta) só no Mês
     + (_j.todos.length && _p.tipo === 'mes' ? (() => {

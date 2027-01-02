@@ -248,6 +248,7 @@ Caminho: Home › Organização Financeira › [[Controle financeiro]]. No alto,
 - [[Raio-X]]: a estimativa do mês. O que ganha, as contas, as dívidas e os objetivos.
 - [[Negócios]]: ganhos, custos e lucro de cada negócio.
 - [[Pessoal]]: resultado do período, saldo das contas, limites e pra onde foi o dinheiro.
+- No gráfico da semana, [[Detalhes]] lista cada ida e volta dos cofrinhos: o dia, se guardou ou retirou, qual cofrinho e o valor. Retirada de cofrinho de conta (com "Dia" no nome) diz se pagou a conta ou foi pra outros fins. Só vira "pagou a conta" se, em até 24 horas, teve um pagamento marcado como Gasto fixo.
 - [[Transações]]: a lista de tudo que entrou e saiu, com filtros.
 - [[Cofrinhos]]: o que está guardado, com meta e histórico.
 ## Registrar uma transação
