@@ -33,6 +33,7 @@ import { datasDoFalcon } from './seletor-data.js';
 import * as PU from './pet-uber.js?v=20261214f';
 import { usaApp } from './raio-x.js';
 import * as PC from './plano-cofre.js';
+import * as CO from './cofres.js';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -79,7 +80,7 @@ let _saldoAberto = '';                       // conta com o "informar saldo" abe
 const _todas = () => ({ ..._marcas, ..._virt });
 
 // === BLOCO 2: CARREGAR ===
-export async function abrirControle({ aba, excluir } = {}) {
+export async function abrirControle({ aba, excluir, cofre } = {}) {
   if (document.getElementById('cf-ov')) return;
   _ov = document.createElement('div');
   _ov.className = 'modal-overlay'; _ov.id = 'cf-ov';
@@ -116,13 +117,14 @@ export async function abrirControle({ aba, excluir } = {}) {
     sc.querySelectorAll('.cf-campos.aberto').forEach(x => { if (x !== f) { x.reset(); x.classList.remove('aberto'); } });
     f.classList.add('aberto'); _saldoAberto = f.dataset.cfSaldoSalvar;
   });
-  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = ''; _hist = null; _planoAberto = ''; _excluindo = ''; _detAberto = false; _praId = '';
+  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = ''; _hist = null; _planoAberto = ''; _excluindo = ''; _detAberto = false; _praId = ''; _confer = false; _nomeando = ''; _juntando = null;
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
   await _carregarBase();
   await _gerarRepetidas();
   await _carregarPeriodo();
   if (excluir && _ov) return _pedirExcluir(excluir);
+  if (cofre && _ov) return _pedirCofre(cofre);
 }
 
 // === (12/12, Élton) 🔁 Repetir todo mês ===
@@ -212,7 +214,7 @@ function _mesesEntre(a, b) {
 
 // (02/01/2027) A busca termina enquanto a pessoa preenche saldo ou meta de um cofrinho: não repinta por cima do que
 // ela escreveu. Salvar e Cancelar repintam, já com os dados novos.
-const _escrevendoCofre = lista => _aba === 'cofres' && lista.dataset.de === _p.tipo + _p.ini && [...lista.querySelectorAll('.cf-plano-form input, .cf-plano-form select, .cf-campos input')]
+const _escrevendoCofre = lista => _aba === 'cofres' && lista.dataset.de === _p.tipo + _p.ini && [...lista.querySelectorAll('.cf-plano-form input, .cf-plano-form select, .cf-campos input, .cf-conf input:not([type=hidden]), .cf-novo-form input:not([type=hidden])')]
   .some(x => x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.tagName === 'SELECT' ? [...x.options].some(o => o.selected !== o.defaultSelected && o.defaultSelected) : x.value !== x.defaultValue);
 async function _carregarPeriodo() {
   if (!_ov) return;
@@ -248,7 +250,11 @@ async function _carregarPeriodo() {
   const man = manRows.map(t => { const { item, marca } = paraMovimento(t); _virt[item.id] = marca; return item; });
   const vistosT = new Set();
   const saidas = _conectado ? _casarSaidas(saidasResp?.saidas || [], man) : [];
-  const todos = [...(_conectado ? mpResp.flatMap(j => j.itens || []) : []), ...saidas, ...man].filter(i => !vistosT.has(i.id) && vistosT.add(i.id));
+  const crus = [...(_conectado ? mpResp.flatMap(j => j.itens || []) : []), ...saidas, ...man].filter(i => !vistosT.has(i.id) && vistosT.add(i.id));
+  // (02/01) Cada movimento vai pro cofrinho dele, mesmo que o nome tenha mudado
+  await _identificar(crus, !erros.length && !mpResp.some(j => j.total > (j.itens || []).length)).catch(e => console.warn('[cofres]', e.message));
+  if (pedido !== _p || !_ov) return;
+  const todos = CO.comNomes(_rx, crus);
   // (14/12, Élton) Gasto padrão memorizado: o próximo igual já vem com nome e "o que foi"
   for (const i of todos) { if (i.manual || i.tipo !== 'gasto' || _marcas[i.id]?.cat) continue; const k = _chavePadrao(i), pd = k && _padroes[k]; if (pd) _virt[i.id] = { ..._marcas[i.id], ...pd, padrao: true }; }
   _contaDoCofre(todos);
@@ -256,7 +262,7 @@ async function _carregarPeriodo() {
   const m = _todas();
   const itens = todos.filter(i => { const d = dataEfetiva(i, m); return d >= _p.ini && d <= _p.fim; });
   const mesItens = _p.tipo === 'semana' ? todos.filter(i => dataEfetiva(i, m).slice(0, 7) === mesRef) : null;
-  _j = { itens, mesItens, mesRef, todos, desde, cortado: mpResp.some(j => j.total > (j.itens || []).length), erros };
+  _j = { itens, mesItens, mesRef, todos, crus, desde, cortado: mpResp.some(j => j.total > (j.itens || []).length), erros };
   _sal = _calcSaldos(todos);
   lista.classList.remove('cf-carregando');
   if (!_escrevendoCofre(lista)) _pintarLista();
@@ -406,12 +412,12 @@ function _quando(i) {
   if (c && diaISO(c) === i.manual.data) return c.getTime();
   const [y, m, d] = i.manual.data.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime();
 }
-function _calcSaldos(todos) {
+function _calcSaldos(todos, saldos = _saldos) {
   const _fimDeHoje = new Date().setHours(23, 59, 59, 999);
   const porConta = {};
   for (const i of todos) for (const [c, d] of _efeitos(i)) (porConta[c] ||= []).push({ i, d, t: _quando(i) });
   const porItem = {}, atual = {};
-  for (const [c, ancora] of Object.entries(_saldos)) {
+  for (const [c, ancora] of Object.entries(saldos)) {
     const T = Date.parse(ancora.em), V = Number(ancora.valor) || 0;
     const movs = (porConta[c] || []).sort((a, b) => a.t - b.t || String(a.i.id).localeCompare(String(b.i.id)));
     const ate = movs.filter(x => x.t <= T).reduce((s, x) => s + x.d, 0);   // o que já tinha acontecido quando informou
@@ -426,8 +432,9 @@ function _calcSaldos(todos) {
   }
   return { porItem, atual };
 }
-async function _salvarSaldo(conta, valor) {
-  const d = await MP.mexerDados(d => {
+async function _salvarSaldo(conta, valor, motivo) {
+  const d = _rx = await MP.mexerDados(d => {
+    if (conta.startsWith('cofre:')) return _ajustar(d, conta.slice(6), valor, motivo);
     const s = { ...(d.saldos || {}) };
     if (valor === null) delete s[conta]; else s[conta] = { valor, em: new Date().toISOString() };
     d.saldos = s;
@@ -1174,18 +1181,20 @@ let _planoAberto = '';
 const _planos = () => _rx?.planos_cofre || {};
 const _planoDe = nome => Object.keys(_planos()).find(n => PC.normal(n) === PC.normal(nome)) || '';
 // O plano com o começo certo (meta criada no meio da semana em que já guardou)
-const _planoReal = nome => PC.comecoReal(_planos()[_planoDe(nome)], d => PC.guardadoNoCofre(_j.todos, nome, d));
+// (02/01/2027, Élton) Um número só: o "já tem" da meta sai do saldo do cofrinho. Sem saldo informado, vale o da meta.
+function _planoReal(nome) {
+  const g = d => PC.guardadoNoCofre(_j.todos, nome, d), p = PC.comecoReal(_planos()[_planoDe(nome)], g), s = p && _saldoDe(nome);
+  return p && s !== null ? { ...p, ja: Math.round((s - g(p.ini)) * 100) / 100 } : p;
+}
 const NOVO_PLANO = '__novo';
 const _noMp = nome => _conectado && (_j?.todos || []).some(i => !i.manual && i.tipo === 'cofre' && PC.normal(i.cofre) === PC.normal(nome));
 const _guardouHoje = nome => PC.guardadoNoCofre(_j.todos, nome, diaISO(new Date()));
 const _emReal = (v, zero = false) => v || (zero && v === 0) ? Number(v).toFixed(2).replace('.', ',') : '';
-// O que já tem no cofre. Meta nova: sem os depósitos de hoje (eles contam pro plano que começa hoje)
+// O que já tem no cofre: o saldo dele. Sem saldo, o que a meta sabe.
 function _jaNoCofre(nome) {
   if (nome === NOVO_PLANO) return 0;
-  const p = _planoReal(nome), hj = _guardouHoje(nome);
-  if (p) return Math.max(0, (p.ja || 0) + PC.guardadoNoCofre(_j.todos, nome, p.ini));
-  const k = Object.keys(_sal?.atual || {}).find(c => c.startsWith('cofre:') && PC.normal(c.slice(6)) === PC.normal(nome));
-  return k ? Math.max(0, _sal.atual[k] - hj) : 0;
+  const p = _planoReal(nome), s = _saldoDe(nome);
+  return s !== null ? s : p ? Math.max(0, (p.ja || 0) + PC.guardadoNoCofre(_j.todos, nome, p.ini)) : 0;
 }
 function _planoFormHtml(nome) {
   const p = _planoReal(nome) || {}, dia = p.dia ?? 1, ja = _jaNoCofre(nome), novo = nome === NOVO_PLANO;
@@ -1194,7 +1203,7 @@ function _planoFormHtml(nome) {
   return `<form class="cf-saldo-form cf-plano-form" data-cf-plano-salvar="${_esc(nome)}">
       ${novo ? `<label><span>Pra que é esse cofrinho?</span><input class="rx-nome" name="nome" maxlength="50" placeholder="Ex.: Viagem, IPVA, Reserva" autocomplete="off" required></label>` : ''}
       <label><span>Quanto quer juntar?${novo ? ' <small>(opcional: dá pra criar sem meta)</small>' : ''}</span><input class="rx-valor" name="meta" inputmode="decimal" placeholder="R$ 0,00" value="${_emReal(meta)}"${novo ? '' : ' required'}></label>
-      <label><span>Quanto já tem guardado nele?${!novo && !p.valor && _guardouHoje(nome) ? ' <small>(sem contar o que guardou hoje)</small>' : ''}</span><input class="rx-valor" name="ja" inputmode="decimal" placeholder="R$ 0,00" value="${sabe ? _emReal(ja, true) : ''}"></label>
+      <label><span>Quanto já tem guardado nele?</span><input class="rx-valor" name="ja" inputmode="decimal" placeholder="R$ 0,00" value="${sabe ? _emReal(ja, true) : ''}"></label>
       ${p.valor ? `<span>Começou em <small>(o Falcon conta as semanas a partir daqui)</small></span>
       <input type="date" name="ini" value="${_esc(p.ini)}" aria-label="Começou em">` : ''}
       <label class="cf-plano-lembrar"><input type="checkbox" name="semprazo"${livre ? ' checked' : ''}><span>Sem prazo <small>(mostra só a meta e o progresso)</small></span></label>
@@ -1224,7 +1233,8 @@ function _lerPlano(f) {
   if (!n) return { erro: 'Esse dia da semana não aparece até essa data' };
   if (n > 260) return { erro: 'Escolha uma data de até 5 anos' };
   const guardado = d => PC.guardadoNoCofre(_j.todos, nome, d), pronto = q => { const p = PC.comecoReal(q, guardado); return { p, n, s: PC.situacao(p, guardado(p.ini), hoje) }; };
-  if (!velho) return pronto({ ...novo, valor: PC.porSemana(meta, ja, novo) });
+  // Meta nova começa hoje: o que já entrou hoje conta como guardado da semana, não como o que tinha antes
+  if (!velho) { novo.ja = Math.round((ja - (nome === NOVO_PLANO ? 0 : _guardouHoje(nome))) * 100) / 100; return pronto({ ...novo, valor: PC.porSemana(meta, novo.ja, novo) }); }
   // (29/12, Élton) Editar guarda o começo e o que faltou. Mudou o começo: precisa dos depósitos desde lá
   if (ini !== velho.ini && (_j.cortado || _j.erros.length)) return { erro: 'Não deu pra ler todos os depósitos agora. Tente mudar o começo daqui a pouco.' };
   const mesIni = PC.segundaDe(ini).slice(0, 7);
@@ -1243,7 +1253,8 @@ async function _buscarDesde(f, mes) {
       Promise.all(meses.map(async m => _cacheMan[m] ||= await lerTransacoes(`${m}-01`, _fimMes(m)))),
     ]);
     const tem = new Set(_j.todos.map(i => i.id));
-    _j.todos.push(...[...mp.flatMap(j => j.itens || []), ...man.flat().map(t => paraMovimento(t).item)].filter(i => i.tipo === 'cofre' && !tem.has(i.id) && tem.add(i.id)));
+    const mais = [...mp.flatMap(j => j.itens || []), ...man.flat().map(t => paraMovimento(t).item)].filter(i => i.tipo === 'cofre' && !tem.has(i.id) && tem.add(i.id));
+    _j.crus.push(...mais); _j.todos.push(...CO.comNomes(_rx, mais));
     if (mp.some(j => j.total > (j.itens || []).length)) _j.cortado = true;
     _j.desde = mes;
   } catch (_) { if (f.isConnected) f.querySelector('.cf-plano-conta').textContent = 'Não deu pra buscar os depósitos. Escolha a data de novo.'; return; }
@@ -1273,9 +1284,11 @@ function _ligarPlanos() {
 // Tocar nele já digita, e Cancelar/Salvar aparecem embaixo.
 function _saldoCampo(nome) {
   const k = 'cofre:' + nome, tem = k in _saldos, v = _sal?.atual[k] ?? (tem ? Number(_saldos[k].valor) : null);
-  return `<form class="cf-campos${_saldoAberto === k ? ' aberto' : ''}" data-cf-saldo-salvar="${_esc(k)}" autocomplete="off">
+  const cf = CO.cofres(_rx)[CO.idDe(_rx, nome)]?.conferido;
+  return `<form class="cf-campos${_saldoAberto === k ? ' aberto' : ''}" data-cf-saldo-salvar="${_esc(k)}" data-cf-de="${tem ? v : ''}" autocomplete="off">
       <label class="cf-campo-saldo"><span class="cf-lbl">Saldo</span><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${tem ? brl(v) : ''}" required></label>
-      <div class="cf-campos-pe"><small class="mp-nota">Ponha quanto tem agora. Daí pra frente o Falcon soma e desconta sozinho.</small>
+      ${cf && tem ? `<small class="mp-nota cf-conferido">Conferido em ${_dataBr(diaISO(new Date(cf)))}</small>` : ''}
+      <div class="cf-campos-pe">${_AJUSTE}<small class="mp-nota">Ponha quanto tem agora. Daí pra frente o Falcon soma e desconta sozinho.</small>
         <div class="cf-bts"><button class="btn-secondary" data-cf-saldo-x type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
         ${tem ? `<button class="mt-link-mini" data-cf-saldo-tirar="${_esc(k)}" type="button">Parar de acompanhar esse saldo</button>` : ''}</div>
     </form>`;
@@ -1329,9 +1342,11 @@ async function _abrirHist(nome, mais = false) {
       Promise.all(meses.map(async m => _cacheMan[m] ||= await lerTransacoes(`${m}-01`, _fimMes(m)))),
     ]);
     const alvo = 'cofre:' + PC.normal(nome), itens = [];
-    for (const i of [...mp.flatMap(j => j.itens || []), ...man.flat().map(t => paraMovimento(t).item)])
+    for (const i of CO.comNomes(_rx, [...mp.flatMap(j => j.itens || []), ...man.flat().map(t => paraMovimento(t).item)]))
       for (const [c, v] of _efeitos(i)) if (PC.normal(c) === alvo) itens.push({ i, v });
-    itens.sort((a, b) => _quando(b.i) - _quando(a.i));
+    for (const aj of CO.cofres(_rx)[CO.idDe(_rx, nome)]?.ajustes || []) if (aj.para !== null && diaISO(new Date(aj.em)).slice(0, 7) >= h.de) itens.push({ aj });
+    const qd = x => x.aj ? Date.parse(x.aj.em) : _quando(x.i);
+    itens.sort((a, b) => qd(b) - qd(a));
     Object.assign(h, { itens, carregando: false, cortado: mp.some(j => j.total > (j.itens || []).length) });
   } catch (e) { Object.assign(h, { carregando: false, erro: e.message }); }
   if (_hist === h && _ov && _aba === 'cofres') _pintarLista();
@@ -1339,7 +1354,11 @@ async function _abrirHist(nome, mais = false) {
 function _histHtml(nome) {
   const h = _hist?.nome === nome ? _hist : null;
   if (!h) return '';
-  const linha = ({ i, v }) => {
+  const linha = ({ i, v, aj }) => {
+    if (aj) {
+      const dif = aj.de === null ? null : aj.para - aj.de, q = diaISO(new Date(aj.em)).split('-').reverse().join('/');
+      return `<div class="cf-hist"><span><b>${dif === null ? 'Saldo informado' : 'Ajuste'}</b><small>${q}${dif === null ? '' : ' · ' + (CO.MOTIVOS[aj.motivo] || 'Correção')}</small></span><b class="${dif > 0 ? 'mp-v-mais' : ''}">${dif === null ? brl(aj.para) : `${dif > 0 ? '+' : '−'}${brl(Math.abs(dif))}`}</b></div>`;
+    }
     const t = i.manual, oque = v > 0 ? 'Aporte' : t?.tipo === 'gasto' ? 'Pagamento' : 'Resgate';
     const [y, m, d] = String(i.data).slice(0, 10).split('-');
     return `<div class="cf-hist"><span><b>${oque}</b><small>${d}/${m}/${y} · ${t ? _esc(t.descricao) : 'Mercado Pago'}</small></span><b class="${v > 0 ? 'mp-v-mais' : ''}">${v > 0 ? '+' : '−'}${brl(Math.abs(v))}</b></div>`;
@@ -1361,7 +1380,7 @@ function _lembrarPlanos() {
 }
 async function _salvarPlano(nome, plano, livre = null) {
   const velho = _planoDe(nome);
-  _rx = await MP.mexerDados(d => { const ps = { ...(d.planos_cofre || {}) }; if (velho) delete ps[velho]; if (plano) ps[nome] = plano; d.planos_cofre = ps; _marcarSemMeta(d, nome, !plano && !livre);
+  _rx = await MP.mexerDados(d => { _garantir(d); CO.registrar(d, nome); const ps = { ...(d.planos_cofre || {}) }; if (velho) delete ps[velho]; if (plano) ps[nome] = plano; d.planos_cofre = ps; _marcarSemMeta(d, nome, !plano && !livre);
     const ms = Object.fromEntries(Object.entries(d.cofres_metas || {}).filter(([n]) => PC.normal(n) !== PC.normal(nome)));
     if (livre) ms[nome] = livre; d.cofres_metas = ms;
     // Criou de novo um que tinha sido excluído: volta a aparecer
@@ -1374,7 +1393,7 @@ async function _salvarPlano(nome, plano, livre = null) {
 // fin_raiox.dados.cofres_metas = { [nome]: { meta } } (com prazo continua em planos_cofre; nunca os dois)
 const _metas = () => _rx?.cofres_metas || {};
 const _metaLivre = nome => _metas()[Object.keys(_metas()).find(n => PC.normal(n) === PC.normal(nome))] || null;
-const _saldoDe = nome => { const k = Object.keys(_sal?.atual || {}).find(c => c.startsWith('cofre:') && PC.normal(c.slice(6)) === PC.normal(nome)); return k ? _sal.atual[k] : null; };
+const _saldoDe = nome => { const k = Object.keys(_sal?.atual || {}).find(c => c.startsWith('cofre:') && PC.normal(c.slice(6)) === PC.normal(nome)); return k ? Math.round(_sal.atual[k] * 100) / 100 : null; };
 const _semMeta = nome => Object.keys(_rx?.cofres_sem_meta || {}).some(n => PC.normal(n) === PC.normal(nome));
 function _marcarSemMeta(d, nome, sem) {
   const o = Object.fromEntries(Object.entries(d.cofres_sem_meta || {}).filter(([n]) => PC.normal(n) !== PC.normal(nome)));
@@ -1437,20 +1456,212 @@ function _pedirExcluir(pedido) {
   return parte[0];
 }
 
+// === (02/01/2027, Élton) IDENTIDADE, JUNTAR E CONFERIR (a conta fica em cofres.js) ===
+let _confer = false, _nomeando = '', _juntando = null;   // _juntando = { nome, com? }
+const _nomeDoId = id => CO.cofres(_rx)[id]?.nome || '';
+const _nomesDosMovs = itens => itens.flatMap(i => [i.cofre, ...[i.manual?.conta, i.manual?.destino].map(c => String(c || '').startsWith('cofre:') ? c.slice(6) : '')]).filter(Boolean);
+const _tipos = () => MP.tiposDosCofres(Object.fromEntries(Object.values(CO.cofres(_rx)).filter(c => c.conta !== undefined).map(c => [c.nome, c.conta])));
+// Salvou algo antes da primeira leitura completa: dá os ids agora e deixa a união de saldo e meta pra quando ler tudo
+function _garantir(d) { if (!d.cofres && CO.comecar(d, _nomesDosMovs(_j?.crus || []))) d.cofres_unir = true; }
+function _ajustar(d, nome, para, motivo) {
+  _garantir(d);
+  const ok = _j && !_j.cortado && !_j.erros.length;
+  CO.ajustar(d, nome, { de: _saldoDe(nome), para, motivo, guardado: x => PC.guardadoNoCofre(_j.todos, nome, x), plano: ok ? _planoReal(nome) : null, hoje: diaISO(new Date()) });
+}
+// Primeira vez: cópia de segurança, um id pra cada cofrinho, e saldo e meta viram um número só.
+async function _identificar(crus, completo) {
+  const nomes = _nomesDosMovs(crus), manuais = _nomesDosMovs(crus.filter(i => i.manual)), falta = _rx?.cofres && manuais.some(n => !CO.idDe(_rx, n));
+  const temAlgo = nomes.length || Object.keys(_planos()).length || Object.keys(_saldos).some(c => c.startsWith('cofre:')) || Object.keys(_metas()).length || Object.keys(_rx?.cofres_sem_meta || {}).length;
+  if (completo && temAlgo && (!_rx?.cofres || _rx.cofres_unir) || falta) {
+    _rx = await MP.mexerDados(d => {
+      const novo = completo && CO.comecar(d, [...nomes, ..._usadas.cofres]);
+      if (d.cofres) for (const n of manuais) CO.registrar(d, n);   // nome que a própria pessoa escreveu
+      if (completo && (novo || d.cofres_unir)) { if (!d.cofres_voltou) _unirSaldoEMeta(d, CO.comNomes(d, crus)); delete d.cofres_unir; }
+    });
+    _saldos = _rx.saldos || {};
+  }
+  _tipos();
+}
+// O saldo informado manda. Sem saldo, vale o que a meta já sabia (foi a pessoa que disse).
+function _unirSaldoEMeta(d, itens) {
+  const atual = _calcSaldos(itens, d.saldos || {}).atual, hoje = diaISO(new Date()), agora = new Date().toISOString();
+  for (const [nome, salvo] of Object.entries(d.planos_cofre || {})) {
+    const g = x => PC.guardadoNoCofre(itens, nome, x), p = PC.comecoReal(salvo, g), k = 'cofre:' + nome, daMeta = Math.round(((p.ja || 0) + g(p.ini)) * 100) / 100;
+    if (!(k in atual)) { if (p.ja !== undefined) CO.ajustar(d, nome, { de: null, para: Math.max(0, daMeta), agora, conferiu: false }); continue; }
+    const s = Math.round(atual[k] * 100) / 100;
+    if (p.meta && Math.abs(s - daMeta) > 0.005) d.planos_cofre[nome] = PC.editarPlano(p, { meta: p.meta, tem: s, dia: p.dia, ini: p.ini, fim: p.fim, lembrar: p.lembrar }, g, hoje);
+  }
+}
+// Nome que só o Mercado Pago conhece: pergunta antes de virar cofrinho
+const _novosNomes = () => _j ? CO.desconhecidos(_rx, _j.todos) : [];
+const _ehNovoNome = nome => !!_rx?.cofres && !CO.idDe(_rx, nome);
+function _novoNomeHtml() {
+  const l = _novosNomes(); if (!l.length) return '';
+  const { nome, sugestoes } = l[0], outros = Object.keys(CO.cofres(_rx)).filter(id => !sugestoes.includes(id) && !_estaOculto(_nomeDoId(id))).sort((a, b) => _nomeDoId(a).localeCompare(_nomeDoId(b), 'pt-BR'));
+  const bt = id => `<button class="btn-secondary" data-cf-e-esse="${_esc(id)}" type="button">${_esc(_nomeDoId(id))}</button>`;
+  return `<div class="mp-res cf-pergunta" data-cf-novo-nome="${_esc(nome)}"><div class="mp-res-tit">🆕 Nome novo no Mercado Pago${l.length > 1 ? ` <small>(1 de ${l.length})</small>` : ''}</div>
+      <p>Chegou movimento de <b class="cf-nome">${_esc(nome)}</b>. ${sugestoes.length ? 'É um desses, com o nome mudado?' : 'É um cofrinho novo?'}</p>
+      ${sugestoes.length ? `<div class="cf-opcoes">${sugestoes.map(bt).join('')}</div>` : ''}
+      <div class="cf-bts${l.length > 1 && !sugestoes.length ? '' : ' cf-um'}"><button class="btn-primary" data-cf-e-novo type="button">É um cofrinho novo</button>${l.length > 1 && !sugestoes.length ? `<button class="btn-secondary" data-cf-todos-novos type="button">São todos novos (${l.length})</button>` : ''}</div>
+      ${outros.length ? `<details><summary>É outro cofrinho</summary><div class="cf-opcoes">${outros.map(bt).join('')}</div></details>` : ''}</div>`;
+}
+// Como fica depois de juntar: faz a junção numa cópia e calcula o saldo
+function _previaJuntar(fica, foi) {
+  const d = JSON.parse(JSON.stringify({ cofres: _rx.cofres, saldos: _saldos, planos_cofre: _planos() }));
+  CO.juntar(d, fica, foi); const nome = d.cofres[fica].nome, v = _calcSaldos(CO.comNomes(d, _j.crus), d.saldos).atual['cofre:' + nome];
+  return { nome, saldo: v === undefined ? null : Math.round(v * 100) / 100 };
+}
+function _juntarFormHtml(fica, foi, titulo, sugerido) {
+  const { nome, saldo } = _previaJuntar(fica, foi), lin = id => { const v = _saldoDe(_nomeDoId(id)); return `<div class="cf-pct-lin"><b class="cf-nome">${_esc(_nomeDoId(id))}</b><span>${v === null ? 'não informado' : brl(v)}</span></div>`; };
+  return `<form class="cf-novo-form" data-cf-juntar-form data-fica="${_esc(fica)}" data-foi="${_esc(foi)}" autocomplete="off">
+      <div class="mp-res-tit">${titulo}</div>${lin(fica)}${lin(foi)}
+      <p>Juntos, ficam como <b class="cf-nome">${_esc(nome)}</b>, com o histórico dos dois.</p>
+      <label><span class="cf-lbl">Quanto tem nele agora?</span><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" value="${saldo === null ? '' : brl(saldo)}"></label>
+      <div class="cf-bts">${sugerido ? '<button class="btn-secondary" data-cf-diferentes type="button">São diferentes</button>' : '<button class="btn-secondary" data-cf-juntar-x type="button">Cancelar</button>'}<button class="btn-primary" type="submit">Sim, juntar</button></div>
+      <small class="mp-nota">Dá pra desfazer depois, no fim dessa aba.</small></form>`;
+}
+function _repetidoHtml() {
+  if (!_rx?.cofres || _j.cortado || _j.erros.length || _juntando) return '';
+  const l = CO.repetidos(_rx, _j.todos, _estaOculto); if (!l.length) return '';
+  return `<div class="mp-res cf-pergunta">${_juntarFormHtml(l[0].fica, l[0].foi, `🔗 Esses dois são o mesmo?${l.length > 1 ? ` <small>(1 de ${l.length})</small>` : ''}`, true)}</div>`;
+}
+function _juntarEscolhaHtml(nome) {
+  const id = CO.idDe(_rx, nome); if (!id) return '';
+  if (_juntando.com) { const [fica, foi] = CO.quemFica(_rx, CO.periodos(_j.todos), id, _juntando.com); return _juntarFormHtml(fica, foi, '🔗 Juntar esses dois?', false); }
+  const l = Object.keys(CO.cofres(_rx)).filter(x => x !== id && !_estaOculto(_nomeDoId(x))).sort((a, b) => CO.semelhanca(nome, _nomeDoId(b)) - CO.semelhanca(nome, _nomeDoId(a)) || _nomeDoId(a).localeCompare(_nomeDoId(b), 'pt-BR'));
+  return `<div class="cf-novo-form"><span class="cf-lbl">Com qual cofrinho?</span><div class="cf-opcoes">${l.map(x => `<button class="btn-secondary" data-cf-juntar-com="${_esc(x)}" type="button">${_esc(_nomeDoId(x))}</button>`).join('') || '<small class="mp-nota">Não tem outro cofrinho pra juntar.</small>'}</div>
+      <div class="cf-bts cf-um"><button class="btn-secondary" data-cf-juntar-x type="button">Cancelar</button></div></div>`;
+}
+const _nomeFormHtml = nome => `<form class="cf-novo-form" data-cf-nome-form="${_esc(nome)}" autocomplete="off"><label><span class="cf-lbl">Nome do cofrinho no Falcon</span><input class="rx-nome" name="nome" maxlength="60" value="${_esc(nome)}" required></label>
+    <div class="cf-bts"><button class="btn-secondary" data-cf-nome-x type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
+    <small class="mp-nota">Muda só aqui. Os movimentos do Mercado Pago continuam entrando nele.</small></form>`;
+function _juntadosHtml() {
+  const l = [...(_rx?.cofres_juntados || [])].reverse(), c = _rx?.cofres_copia, dia = x => _dataBr(diaISO(new Date(x)));
+  if (!c) return '';
+  return `<details class="mp-res cf-ocultos"><summary>🔗 Cofrinhos juntados e cópia${l.length ? ` (${l.length})` : ''}</summary>
+      ${l.map(x => `<div class="cf-saldo"><span>${_esc(x.antes.foi.c.nome)} + ${_esc(x.antes.fica.c.nome)} <small>(${dia(x.em)})</small></span>${CO.podeDesfazer(_rx, x) ? `<button class="cf-saldo-bt" data-cf-desfazer="${_esc(x.em)}" type="button">Desfazer</button>` : ''}</div>`).join('')}
+      <div class="cf-saldo"><span>Cópia de como era em ${dia(c.em)}</span><button class="cf-saldo-bt" data-cf-voltar-copia type="button">Voltar tudo</button></div></details>`;
+}
+// Motivo do ajuste: aparece quando o valor digitado é diferente do que o Falcon mostra
+const _AJUSTE = `<div class="cf-ajuste" hidden><small></small><div class="cf-chips cf-bancos">${Object.entries(CO.MOTIVOS).map(([k, t]) => `<button class="cf-chip" data-cf-motivo="${k}" type="button">${t}</button>`).join('')}</div><input type="hidden" name="motivo"></div>`;
+function _contaAjuste(box, escolhido) {
+  const aj = box.querySelector('.cf-ajuste'), inp = box.querySelector('input[name^="valor"]'), h = aj.querySelector('input[type=hidden]'), tem = box.dataset.cfDe !== '', de = Number(box.dataset.cfDe), para = _num(inp.value), dif = Math.round((para - de) * 100) / 100;
+  aj.hidden = !tem || !/\d/.test(inp.value) || Math.abs(dif) < 0.005; if (aj.hidden) { h.value = ''; h.dataset.fixo = ''; return; }
+  if (escolhido) { h.value = escolhido; h.dataset.fixo = '1'; } else if (!h.dataset.fixo) h.value = CO.motivoProvavel(de, para);
+  const grande = CO.ehGrande(de, para); aj.classList.toggle('cf-ajuste-grande', grande);
+  aj.querySelector('small').innerHTML = `Diferença de <b>${dif > 0 ? '+' : ''}${brl(dif)}</b>. ${grande ? '⚠️ É bastante: pode ser um movimento que faltou.' : 'Por que mudou?'}`;
+  aj.querySelectorAll('[data-cf-motivo]').forEach(b => b.classList.toggle('active', b.dataset.cfMotivo === h.value));
+}
+// ✅ Conferir saldos: todos os cofrinhos numa lista. Digita só o valor do banco; a diferença vira ajuste anotado.
+function _conferirHtml() {
+  const l = _cofres().map(nome => ({ nome, v: _saldoDe(nome), cf: CO.cofres(_rx)[CO.idDe(_rx, nome)]?.conferido })).sort((a, b) => (b.v ?? -1) - (a.v ?? -1) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  return `<form class="mp-res cf-conf" data-cf-conf autocomplete="off"><div class="mp-res-tit">✅ Conferir saldos</div>
+      <p class="mp-nota">Abra os cofrinhos no Mercado Pago e ponha aqui o valor de cada um. Deixe vazio o que não quiser conferir agora.</p>
+      ${l.map(x => `<div class="cf-conf-item" data-cf-de="${x.v ?? ''}" data-nome="${_esc(x.nome)}"><label><span><b class="cf-nome">${_esc(x.nome)}</b><small>${x.v === null ? 'Saldo não informado' : `No Falcon: ${brl(x.v)}`}${x.cf ? ` · conferido em ${_dataBr(diaISO(new Date(x.cf)))}` : ''}</small></span><input class="rx-valor" name="valor" inputmode="decimal" placeholder="R$ 0,00" aria-label="Valor de ${_esc(x.nome)} no Mercado Pago"></label>${_AJUSTE}</div>`).join('')}
+      <div class="cf-bts cf-conf-pe"><button class="btn-secondary" data-cf-conf-x type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div></form>`;
+}
+// O Pet pediu: { conferir: true } ou { juntar: nome } ou { nome: nome }
+function _pedirCofre(pedido) {
+  if (pedido.conferir) { _confer = true; _pintarLista(); return true; }
+  const alvo = PC.normal(pedido.juntar || pedido.nome), ns = _cofres(), igual = ns.filter(n => PC.normal(n) === alvo), l = igual.length ? igual : ns.filter(n => alvo && PC.normal(n).includes(alvo));
+  if (l.length !== 1) return '';
+  if (pedido.juntar) _juntando = { nome: l[0] }; else _nomeando = l[0];
+  _pintarLista(); _ov.querySelector('.cf-cofre .cf-novo-form')?.scrollIntoView({ block: 'center' });
+  return l[0];
+}
+// Mudou nome, juntou ou desfez: refaz as contas e acerta os lembretes dos nomes que mudaram
+async function _mexerIdentidade(fn, nomes, msg) {
+  let erro = '', extra = [];
+  _rx = await MP.mexerDados(d => { _garantir(d); const r = fn(d); if (typeof r === 'string') erro = r; else if (Array.isArray(r)) extra = r; });
+  _saldos = _rx.saldos || {}; if (erro) { showToast(erro, 'error'); return false; }
+  _tipos(); _nomeando = ''; _juntando = null; _saldoAberto = ''; _planoAberto = ''; _hist = null; _excluindo = '';
+  const lista = _ov?.querySelector('#cf-lista'); if (lista) lista.dataset.de = '';   // já salvou: pode repintar por cima do formulário
+  await _carregarPeriodo();
+  const todos = [...new Set([...nomes, ...extra].filter(Boolean))], conhecidos = [...todos, ...Object.keys(_planos())];
+  try {
+    for (const n of todos) if (!_planoDe(n)) await PC.acertarLembretes(n, null, undefined, conhecidos);
+    for (const n of todos) if (_planoDe(n)) await PC.acertarLembretes(_planoDe(n), _planos()[_planoDe(n)], undefined, conhecidos);
+    _lembrarPlanos(); showToast(msg, 'success');
+  } catch (_) { showToast(`${msg.replace(' ✓', '')}, mas os lembretes do Ritual não mudaram.`, 'error'); }
+  return true;
+}
+async function _cliqueIdentidade(e) {
+  const q = s => e.target.closest(s), falhou = (b, er) => { if (b) b.disabled = false; showToast(`Não salvou: ${er.message}`, 'error'); };
+  const mt = q('[data-cf-motivo]'); if (mt) { _contaAjuste(mt.closest('[data-cf-de]'), mt.dataset.cfMotivo); return true; }
+  if (q('[data-cf-conferir]')) { _confer = true; _saldoAberto = ''; _planoAberto = ''; _pintarLista(); _ov.querySelector('#cf-scroll').scrollTop = 0; return true; }
+  if (q('[data-cf-conf-x]')) { _confer = false; _pintarLista(); return true; }
+  if (q('[data-cf-nome-x]')) { _nomeando = ''; _pintarLista(); return true; }
+  if (q('[data-cf-juntar-x]')) { _juntando = null; _pintarLista(); return true; }
+  const nm = q('[data-cf-nome]'); if (nm) { _juntando = null; _nomeando = _nomeando === nm.dataset.cfNome ? '' : nm.dataset.cfNome; _pintarLista(); _ov.querySelector('[data-cf-nome-form] input')?.focus(); return true; }
+  const jt = q('[data-cf-juntar]'); if (jt) { _nomeando = ''; _juntando = _juntando?.nome === jt.dataset.cfJuntar ? null : { nome: jt.dataset.cfJuntar }; _pintarLista(); return true; }
+  const jc = q('[data-cf-juntar-com]'); if (jc) { _juntando = { ..._juntando, com: jc.dataset.cfJuntarCom }; _pintarLista(); return true; }
+  const df = q('[data-cf-diferentes]');
+  if (df) { const f = df.closest('form'); df.disabled = true; try { _rx = await MP.mexerDados(d => CO.diferentes(d, f.dataset.fica, f.dataset.foi)); _pintarLista(); showToast('Certo, ficam separados ✓', 'success'); } catch (er) { falhou(df, er); } return true; }
+  const dz = q('[data-cf-desfazer]');
+  if (dz) { dz.disabled = true; try { await _mexerIdentidade(d => CO.desfazer(d, dz.dataset.cfDesfazer) || 'Desfaça primeiro a junção mais nova desse cofrinho', [], 'Separados de novo ✓'); } catch (er) { falhou(dz, er); } return true; }
+  const vt = q('[data-cf-voltar-copia]');
+  if (vt) {
+    if (!await confirmModal({ title: 'Voltar tudo como era antes?', message: 'Saldos, metas e cofrinhos repetidos voltam pro dia da cópia. O que tu ajustou, juntou ou renomeou depois sai. As transações não mudam.', confirmText: 'Voltar tudo', chainedFlow: true })) return true;
+    const nomes = Object.keys(_planos()); vt.disabled = true;
+    try { await _mexerIdentidade(d => { CO.voltarCopia(d); return Object.keys(d.planos_cofre || {}); }, nomes, 'Cofrinhos como eram antes ✓'); } catch (er) { falhou(vt, er); }
+    return true;
+  }
+  const en = q('[data-cf-e-novo]'), tn = q('[data-cf-todos-novos]'), ee = q('[data-cf-e-esse]');
+  if (en || tn) {
+    const b = en || tn, l = tn ? _novosNomes().map(x => x.nome) : [b.closest('[data-cf-novo-nome]').dataset.cfNovoNome]; b.disabled = true;
+    try { await _mexerIdentidade(d => { l.forEach(n => CO.registrar(d, n)); }, [], tn ? 'Cofrinhos criados ✓' : 'Cofrinho criado ✓'); } catch (er) { falhou(b, er); }
+    return true;
+  }
+  if (ee) {
+    const nome = ee.closest('[data-cf-novo-nome]').dataset.cfNovoNome, id = ee.dataset.cfEEsse, velho = _nomeDoId(id); ee.disabled = true;
+    // O nome do Mercado Pago vale, a não ser que a pessoa tenha posto um apelido aqui
+    try { await _mexerIdentidade(d => { const novo = CO.registrar(d, nome); CO.juntar(d, id, novo, d.cofres[id].apelido ? '' : nome); }, [velho, nome], 'Certo, é o mesmo cofrinho ✓'); } catch (er) { falhou(ee, er); }
+    return true;
+  }
+  return false;
+}
+async function _salvarIdentidade(e) {
+  const fn = e.target.closest('[data-cf-nome-form]'), fj = e.target.closest('[data-cf-juntar-form]'), fc = e.target.closest('[data-cf-conf]');
+  if (!fn && !fj && !fc) return false;
+  e.preventDefault();
+  const bt = e.target.querySelector('[type="submit"]'); bt.disabled = true;
+  try {
+    if (fn) {
+      const velho = fn.dataset.cfNomeForm, novo = fn.nome.value.replace(/\s+/g, ' ').trim(); if (novo === velho) { _nomeando = ''; _pintarLista(); return true; }
+      const abriu = () => { try { localStorage.setItem('falcon_cf_dobra_cofre:' + novo, '1'); } catch (_) {} };
+      if (!await _mexerIdentidade(d => { const er = CO.mudarNome(d, CO.registrar(d, velho), novo, MP.ehNomeDeConta); if (!er) abriu(); return er || undefined; }, [velho, novo], 'Nome mudado ✓')) bt.disabled = false;
+    } else if (fj) {
+      const { fica, foi } = fj.dataset, a = _nomeDoId(fica), b = _nomeDoId(foi), previa = _previaJuntar(fica, foi), v = /\d/.test(fj.valor.value) ? _num(fj.valor.value) : null;
+      await _mexerIdentidade(d => { CO.juntar(d, fica, foi); }, [a, b], 'Juntados ✓');
+      // Valor diferente do calculado: entra como ajuste anotado, depois da junção
+      if (v !== null && (previa.saldo === null || Math.abs(v - previa.saldo) > 0.005)) { await _salvarSaldo('cofre:' + previa.nome, v); _sal = _calcSaldos(_j.todos); _pintarLista(); }
+    } else {
+      const l = [...fc.querySelectorAll('.cf-conf-item')].filter(x => /\d/.test(x.querySelector('[name=valor]').value)).map(x => ({ nome: x.dataset.nome, para: _num(x.querySelector('[name=valor]').value), motivo: x.querySelector('[name=motivo]').value }));
+      if (!l.length) { bt.disabled = false; showToast('Ponha o valor de pelo menos um cofrinho', 'error'); return true; }
+      const mud = l.filter(x => { const v = _saldoDe(x.nome); return v === null || Math.abs(x.para - v) > 0.005; }).length;
+      _rx = await MP.mexerDados(d => l.forEach(x => _ajustar(d, x.nome, x.para, x.motivo))); _saldos = _rx.saldos || {};
+      _confer = false; _sal = _calcSaldos(_j.todos); _pintarLista(); _lembrarPlanos(); _ov.querySelector('#cf-scroll').scrollTop = 0;
+      showToast(`${l.length === 1 ? '1 conferido' : `${l.length} conferidos`}${mud ? `, ${mud === 1 ? '1 ajuste anotado' : `${mud} ajustes anotados`}` : ', tudo batendo'} ✓`, 'success');
+    }
+  } catch (er) { bt.disabled = false; showToast(`Não salvou: ${er.message}`, 'error'); }
+  return true;
+}
+
 // 🐷 Cofrinhos: saldo de cada cofre + o que guardou e resgatou no período (guardar verde, resgatar branco)
 function _abaCofres() {
-  const r = _resumo(), nomes = new Set([...Object.keys(r.cofres), ..._usadas.cofres, ...Object.keys(_saldos).filter(c => c.startsWith('cofre:')).map(c => c.slice(6))]);
+  if (_confer) return _conferirHtml();
+  const r = _resumo(), nomes = new Set([...Object.keys(r.cofres), ..._usadosCofres(), ...Object.keys(_saldos).filter(c => c.startsWith('cofre:')).map(c => c.slice(6))]);
   for (const i of _j.todos) if (i.tipo === 'cofre' && i.cofre) nomes.add(i.cofre);
   for (const n of [...Object.keys(_planos()), ...Object.keys(_metas()), ...Object.keys(_rx?.cofres_sem_meta || {})]) if (![...nomes].some(x => PC.normal(x) === PC.normal(n))) nomes.add(n);
-  for (const n of [...nomes]) if (_estaOculto(n)) nomes.delete(n);
-  if (!nomes.size) return `<div class="ag-vazio">Nenhum cofrinho ainda. Crie um com meta aqui embaixo e registre o que for guardando. Se o Mercado Pago estiver conectado, os cofrinhos de lá aparecem sozinhos.</div>
+  for (const n of [...nomes]) if (_estaOculto(n) || _ehNovoNome(n)) nomes.delete(n);
+  if (!nomes.size && !_novosNomes().length) return `<div class="ag-vazio">Nenhum cofrinho ainda. Crie um com meta aqui embaixo e registre o que for guardando. Se o Mercado Pago estiver conectado, os cofrinhos de lá aparecem sozinhos.</div>
     ${_novoPlanoHtml()}
     <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar num cofre</button>${_ocultosHtml()}`;
   const dividas = _dividas(_p, diaISO(new Date()));
   const card = nome => {
     const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) };
     // (29/12, Élton) O nome é o botão retrátil. Fechado mostra o saldo e o aviso do que faltou.
-    const k = 'cofre:' + nome, mexendo = _saldoAberto === k || [_planoAberto, _excluindo, _hist?.nome].includes(nome), aberto = mexendo || _dobraAberta(k, false);
+    const k = 'cofre:' + nome, mexendo = _saldoAberto === k || [_planoAberto, _excluindo, _hist?.nome, _nomeando, _juntando?.nome].includes(nome), aberto = mexendo || _dobraAberta(k, false);
     const v = _sal?.atual[k], dv = dividas.find(x => x.nome === nome || PC.normal(x.nome) === PC.normal(nome)), dev = dv ? dv.falta + dv.aporte : 0;
     return `<div class="cf-cofre">
         <button class="cf-dobra-top" data-cf-dobra="${_esc(k)}" type="button" aria-expanded="${aberto}"><span class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small class="cf-so-fechado">${v != null ? `Saldo <b>${brl(v)}</b>` : 'Saldo não informado'}</small>${dev ? `<small class="cf-so-fechado">⏳ Falta repor ${brl(dev)}</small>` : ''}</span><i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(aberto)}</i></button>
@@ -1458,7 +1669,8 @@ function _abaCofres() {
         <small class="cf-cofre-mes">${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small>
         ${_saldoCampo(nome)}
         ${c.conta ? '' : _metaBloco(nome)}
-        <div class="cf-bts cf-cofre-acoes"><button class="cf-saldo-bt" data-cf-hist="${_esc(nome)}" type="button" aria-expanded="${_hist?.nome === nome}">📋 Histórico ${_hist?.nome === nome ? '▴' : '▾'}</button>${_excluindo === nome ? '' : _excluirHtml(nome)}</div>
+        <div class="cf-bts cf-cofre-acoes"><button class="cf-saldo-bt" data-cf-hist="${_esc(nome)}" type="button" aria-expanded="${_hist?.nome === nome}">📋 Histórico ${_hist?.nome === nome ? '▴' : '▾'}</button><button class="cf-saldo-bt" data-cf-nome="${_esc(nome)}" type="button">✏️ Mudar nome</button><button class="cf-saldo-bt" data-cf-juntar="${_esc(nome)}" type="button">🔗 Juntar com outro</button>${_excluindo === nome ? '' : _excluirHtml(nome)}</div>
+        ${_nomeando === nome ? _nomeFormHtml(nome) : ''}${_juntando?.nome === nome ? _juntarEscolhaHtml(nome) : ''}
         ${_histHtml(nome)}
         ${_excluindo === nome ? _excluirHtml(nome) : ''}
         </div>
@@ -1467,11 +1679,13 @@ function _abaCofres() {
   const todos = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const reservas = todos.filter(n => !MP.ehCofreDeConta(n)), contas = todos.filter(n => MP.ehCofreDeConta(n));
   return `<small class="mp-nota mp-nota-top">Guardar e resgatar não é ganho nem gasto: é o seu dinheiro mudando de lugar.</small>
+    ${_novoNomeHtml() || _repetidoHtml()}
     ${_devendoHtml(dividas)}
+    <button class="btn-primary cf-add" data-cf-conferir type="button">✅ Conferir saldos</button>
     ${_novoPlanoHtml()}
     ${reservas.length ? `<div class="mp-res"><div class="mp-res-tit">Reservas e objetivos</div>${reservas.map(card).join('')}</div>` : ''}
     ${contas.length ? `<div class="mp-res"><div class="mp-res-tit">Contas do mês <small>(o que você separa já conta como gasto fixo; pagar com ele não conta de novo)</small></div>${contas.map(card).join('')}</div>` : ''}
-    <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar ou resgatar</button>${_ocultosHtml()}`;
+    <button class="btn-secondary cf-add" data-cf-novo="transf" type="button">＋ Guardar ou resgatar</button>${_ocultosHtml()}${_juntadosHtml()}`;
 }
 
 function _mpHtml() {
@@ -1725,11 +1939,12 @@ function _catSelect(i) {
 // === BLOCO 7: FORMULÁRIO ===
 // Contas pra escolher: Mercado Pago, Dinheiro e as que a pessoa já usou
 function _contas() { return [...new Set([CONTA_MP, 'Dinheiro', ..._usadas.contas, ...Object.keys(_saldos).filter(c => !c.includes(':'))])]; }
+const _usadosCofres = () => _usadas.cofres.map(n => CO.nomeAtual(_rx, n));
 function _cofres() {
-  const doMp = (_j?.todos || []).filter(i => i.tipo === 'cofre' && i.cofre).map(i => i.cofre);
+  const doMp = (_j?.todos || []).filter(i => i.tipo === 'cofre' && i.cofre && !_ehNovoNome(i.cofre)).map(i => i.cofre);
   // (26/12) + os que só têm saldo ou meta: cofrinho novo já aparece no Registrar Transação
   const doSaldo = Object.keys(_saldos).filter(c => c.startsWith('cofre:')).map(c => c.slice(6)), vistos = new Set();
-  return [..._usadas.cofres, ...doMp, ...doSaldo, ...Object.keys(_planos()), ...Object.keys(_metas()), ...Object.keys(_rx?.cofres_sem_meta || {})].filter(n => !_estaOculto(n) && !vistos.has(PC.normal(n)) && vistos.add(PC.normal(n))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return [..._usadosCofres(), ...doMp, ...doSaldo, ...Object.keys(_planos()), ...Object.keys(_metas()), ...Object.keys(_rx?.cofres_sem_meta || {})].filter(n => !_estaOculto(n) && !vistos.has(PC.normal(n)) && vistos.add(PC.normal(n))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 // (11/12, Élton) Nada de select padrão do celular no registrar: tudo vira botão.
 // O valor escolhido vai num campo escondido com o mesmo nome (o FormData lê igual).
@@ -2218,12 +2433,13 @@ async function _clique(e) {
     // Fechou o cofrinho: larga o que estava aberto dentro dele, senão ele reabre sozinho
     if (!abrir && k.startsWith('cofre:')) {
       const n = k.slice(6);
-      if (_saldoAberto === k) _saldoAberto = ''; if (_planoAberto === n) _planoAberto = ''; if (_excluindo === n) _excluindo = ''; if (_hist?.nome === n) _hist = null;
+      if (_saldoAberto === k) _saldoAberto = ''; if (_planoAberto === n) _planoAberto = ''; if (_excluindo === n) _excluindo = ''; if (_nomeando === n) _nomeando = ''; if (_juntando?.nome === n) _juntando = null; if (_hist?.nome === n) _hist = null;
       _pintarLista();
     }
     return;
   }
   if (e.target.closest('[data-cf-saldo-x]')) { _saldoAberto = ''; _pintarLista(); return; }
+  if (await _cliqueIdentidade(e)) return;
   const ex = e.target.closest('[data-cf-excluir]');
   if (ex) { _excluindo = ex.dataset.cfExcluir; _pintarLista(); return; }
   if (e.target.closest('[data-cf-excluir-x]')) { _excluindo = ''; _pintarLista(); return; }
@@ -2342,6 +2558,7 @@ const _recarregarNegocio = () => negocioManual().then(l => { _negAporte = l; }).
 
 // Nome do gasto que já tem regra: a categoria vem sozinha
 function _digitou(e) {
+  const aj = e.target.closest('[data-cf-de]'); if (aj && e.target.name.startsWith('valor')) _contaAjuste(aj);
   if (e.target.name === 'descricao') _mostrarNomes(e.target.closest('form'), true);
   // (28/12, Élton) Corrida particular: já vem "Vou receber" na segunda seguinte (junto com a Uber); dá pra mudar
   if (e.target.name === 'descricao' && /particular/i.test(e.target.value)) {
@@ -2409,6 +2626,7 @@ async function _mudou(e) {
 }
 
 async function _salvar(e) {
+  if (await _salvarIdentidade(e)) return;
   const fpr = e.target.closest('[data-cf-pra-form]');
   if (fpr) {
     e.preventDefault();
@@ -2486,11 +2704,10 @@ async function _salvar(e) {
     if (novo && !semMeta && MP.ehCofreDeConta(nome)) return showToast('Nome com "Dia" é de conta do mês: crie sem meta, ou tire o "Dia"', 'error');
     if (novo && (semMeta ? _cofres().some(n => PC.normal(n) === PC.normal(nome)) : _planoDe(nome) || _metaLivre(nome))) return showToast(semMeta ? 'Já existe um cofrinho com esse nome' : 'Já existe uma meta com esse nome', 'error');
     const bt = fp.querySelector('[type="submit"]'); bt.disabled = true;
-    const saldo = p ? p.ja : ja, antes = novo ? null : _jaNoCofre(nome), sabia = !novo && _saldoDe(nome) !== null;
+    const antes = novo ? null : _saldoDe(nome), tem = /\d/.test(fp.ja.value) ? _num(fp.ja.value) : null;
     try {
-      // Cofrinho novo, ou meta sem prazo com o "já tem" mudado: vale como saldo. Vazio = não informado, nunca zero.
-      if (novo ? saldo !== null && !Object.keys(_saldos).some(c => PC.normal(c) === PC.normal('cofre:' + nome))
-        : livre && ja !== null && (!sabia || Math.abs(ja - antes) > 0.005)) await _salvarSaldo('cofre:' + nome, saldo + (novo || _planoDe(nome) ? 0 : _guardouHoje(nome)));
+      // O "já tem" é o saldo do cofrinho: mudou, fica anotado como ajuste. Vazio = não informado, nunca zero.
+      if (tem !== null && (antes === null ? !(novo && Object.keys(_saldos).some(c => PC.normal(c) === PC.normal('cofre:' + nome))) : Math.abs(tem - antes) > 0.005)) await _salvarSaldo('cofre:' + nome, tem);
       await _salvarPlano(nome, p || null, livre || null);
     } catch (er) { bt.disabled = false; return showToast(`Não salvou: ${er.message}`, 'error'); }
     _planoAberto = '';
@@ -2527,7 +2744,7 @@ async function _salvar(e) {
       if (!nome) return showToast('Diga o nome da conta', 'error');
       conta = _contasSaldo().find(c => c.toLowerCase() === nome.toLowerCase()) || nome;
     }
-    try { await _salvarSaldo(conta, v); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Saldo anotado ✓', 'success'); }
+    try { await _salvarSaldo(conta, v, fs.motivo?.value); _saldoAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); showToast('Saldo anotado ✓', 'success'); }
     catch (er) { showToast(`Não salvou: ${er.message}`, 'error'); }
     return;
   }

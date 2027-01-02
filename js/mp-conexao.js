@@ -75,7 +75,11 @@ export async function lerSaidas() {
 
 // Cofrinho de CONTA (ex.: "Internet Casa - Dia 10"): guardar e usar pra pagar é o normal.
 // Reserva/objetivo: o saldo do período (guardou − resgatou) importa.
-export const ehCofreDeConta = nome => /\bdia\s*\d/i.test(String(nome || ''));
+// (02/01/2027) Mudou o apelido no Falcon? O tipo continua o de antes: _tipoFixo = { [nome]: é de conta? }
+let _tipoFixo = {};
+export const ehNomeDeConta = nome => /\bdia\s*\d/i.test(String(nome || ''));
+export const tiposDosCofres = m => { _tipoFixo = m; };
+export const ehCofreDeConta = nome => _tipoFixo[String(nome || '')] ?? ehNomeDeConta(nome);
 
 // O que saiu, classificado (Élton, 09/12): aporte = cofre ou negócio; investimento = mercado financeiro
 export const CATS = { fixo: '📌 Gasto fixo', variavel: '🛍️ Gasto variável', divida: '💳 Dívida e parcela', cofre: '🐷 Aporte no cofre', negocio: '💼 Aporte no negócio', investimento: '📈 Investimento', conta_negocio: '🏢 Gasto do negócio', trabalho: '⛽ Gasolina e custo do trabalho', ja_lancado: '✅ Pagamento de algo já lançado' };

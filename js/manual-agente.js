@@ -67,7 +67,7 @@ O olho de falcão que flutua no canto da tela é o Pet. Ele entende português c
 - Ficha de treino: "o que eu treino hoje?", "põe supino 4x10 com 40 kg na ficha de segunda", "tira o supino da ficha de segunda", "copia a ficha de segunda pra quinta". Mentor: "como tá meu treino?".
 - Contas: "todo mês pago a luz dia 10 e a água dia 15".
 - Dinheiro: "gastei 40 de gasolina no Next", "recebi 150 de freela". Ele abre o registro preenchido pra conferir e salvar.
-- Cofrinho: "exclui o cofrinho Viagem". Ele abre o cartão com a confirmação.
+- Cofrinho: "exclui o cofrinho Viagem". Ele abre o cartão com a confirmação. Também "confere os cofrinhos", "junta o cofrinho Viagem" e "muda o nome do cofrinho Viagem".
 - Negócio: "quem eu atendo na quinta?", "quanto já entrou na rifa?", "coloca a Joana como cliente na agência".
 - Desafio: "em que posição eu tô no desafio da leitura?".
 - Ajustes: "muda pro tema claro", "abre o desempenho", "abre o manual".
@@ -297,7 +297,7 @@ O valor entra sozinho, mas às vezes o Falcon não sabe do que se trata. Esses f
 - [[Planejamento financeiro]] e [[Educação financeira]] ainda estão em construção.
 - O agente não faz pagamento nem Pix. O Falcon só registra.
 
-# 🐷 Cofrinhos, reserva e investir | js/plano-cofre.js js/raio-x.js
+# 🐷 Cofrinhos, reserva e investir | js/plano-cofre.js js/cofres.js js/raio-x.js
 (organizar os cofrinhos, valor da reserva e a ordem antes de investir)
 Cofrinho é dinheiro separado com um destino. A ordem do Falcon é: primeiro as contas, depois a reserva, e só então o mercado financeiro.
 ## A ordem antes de investir
@@ -338,7 +338,22 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 1. Conecte o Mercado Pago e abra a aba [[Cofrinhos]]. Os que tiveram movimento aparecem sozinhos.
 2. Toque no nome de cada um pra abrir. No campo [[Saldo]], ponha quanto tem agora e toque em [[Salvar]]. É uma vez só.
 3. Dali pra frente, cada valor guardado ou tirado no Mercado Pago muda o saldo aqui.
-- O rendimento não vem pela conexão. Por isso o saldo daqui fica um pouco menor que o de lá. De vez em quando, toque no campo [[Saldo]] e ponha o valor certo.
+- O rendimento não vem pela conexão. Por isso o saldo daqui fica um pouco menor que o de lá. De vez em quando, use [[✅ Conferir saldos]].
+- O saldo é um número só: o último valor informado, mais o que entrou, menos o que saiu. A meta usa esse mesmo saldo.
+## Conferir saldos com o banco
+1. Na aba [[Cofrinhos]], toque em [[✅ Conferir saldos]]. Aparecem todos, com o valor que o Falcon tem.
+2. Ponha o valor do Mercado Pago em cada um. Pode deixar vazio o que não quiser conferir.
+3. Se tiver diferença, o Falcon mostra quanto é e sugere o motivo: [[Rendimento]], [[Movimento que faltou]] ou [[Correção]]. Toque em outro se for o caso e depois em [[Salvar]].
+- Nada muda em silêncio. Cada ajuste fica no [[📋 Histórico]] do cofrinho, com o dia, o valor e o motivo.
+- Diferença grande vem com ⚠️: quase sempre é um movimento que faltou, não rendimento.
+- Cofrinho com meta e prazo: o valor por semana é refeito com o saldo certo. O que faltou até ali continua valendo.
+## Nome novo ou cofrinho repetido
+Cada cofrinho tem uma identidade fixa no Falcon. O nome é só um apelido e pode mudar.
+- Mudou o nome no Mercado Pago? O Falcon avisa [[🆕 Nome novo no Mercado Pago]] e pergunta se é algum que já existe ou [[É um cofrinho novo]]. Ele não cria sozinho.
+- Achou dois parecidos? Ele pergunta [[🔗 Esses dois são o mesmo?]]. Confira o saldo e toque em [[Sim, juntar]] ou [[São diferentes]].
+- Pra juntar por conta própria, abra o cofrinho e toque em [[🔗 Juntar com outro]]. O histórico dos dois continua.
+- Pra mudar o nome só no Falcon, toque em [[✏️ Mudar nome]]. Os movimentos continuam entrando nele, e conta fixa continua conta fixa.
+- Juntou errado? No fim da aba, abra [[Cofrinhos juntados e cópia]] e toque em [[Desfazer]]. O [[Voltar tudo]] devolve saldos e metas de como eram antes de existir a identidade fixa, e pede confirmação.
 ## Criar a reserva no Falcon
 1. No Controle financeiro, abra [[Raio-X]] e veja o valor sugerido da reserva.
 2. Vá na aba [[Cofrinhos]] e toque em [[＋ Novo cofrinho]].
@@ -369,7 +384,7 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 - Mudar a meta não reinicia a conta: o que já guardou e o que faltou continuam. O valor novo vale das próximas semanas em diante.
 - [[Começou em]] é o dia em que a meta começou. Se estiver errado, ponha o dia certo ali.
 - Meta criada depois do dia de guardar: se já entrou dinheiro no cofrinho nessa semana, ela conta e o aviso mostra o que faltou. Se não entrou nada, começa na próxima semana.
-- [[📋 Histórico]] mostra tudo que entrou e saiu do cofrinho.
+- [[📋 Histórico]] mostra tudo que entrou e saiu do cofrinho, e os ajustes de saldo.
 - Na visão de [[Mês]], a [[Meta do mês: guardar 20%]] soma reserva e investimento.
 ## Excluir um cofrinho
 1. Na aba [[Cofrinhos]], toque no nome dele pra abrir, depois em [[🗑️ Excluir]] e confirme em [[Excluir]].
