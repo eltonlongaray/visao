@@ -253,7 +253,7 @@ Caminho: Home › Organização Financeira › [[Controle financeiro]]. No alto,
 - Tirou da Reserva de Segurança (ou de emergência) ou de um cofrinho com meta: o gráfico avisa que foi um empréstimo da pessoa pra ela mesma e quanto falta repor. Com meta, o valor da semana é aporte e não paga o empréstimo: só o que passar dele abate. Sem meta, tudo que guardar depois abate. Conta desde 28/12/2026. Objetivo com prazo terminado ou já juntado não entra: usar o dinheiro era o combinado.
 - Os avisos do gráfico fecham no ✕. Voltam se o valor mudar ou na semana seguinte, se ainda faltar repor.
 - Na aba [[Cofrinhos]], "Falta repor nos cofrinhos" fica fixo no alto: quanto a pessoa deve pra cada um, separando o que pegou emprestado do aporte da semana que faltou. Some quando zera.
-- As linhas do gráfico: reserva de segurança (ou emergência), de oportunidade e cofrinho com meta aparecem pelo nome. "Outros cofres" soma todos os demais, mesmo os que têm "Reserva" no nome. "Contas" são os de conta fixa, com "Dia" no nome.
+- As linhas do gráfico: reserva de segurança (ou emergência), de oportunidade e cofrinho com meta aparecem pelo nome. "Outros cofres" soma todos os demais, mesmo os que têm "Reserva" no nome. "Pagou a conta" mostra cada conta fixa (cofrinho com "Dia" no nome) numa linha. "Retirou das contas pra outros fins" é dinheiro que saiu desses cofrinhos sem pagar a conta: pode faltar no vencimento. Entre parênteses vem de quais cofrinhos foi.
 - No gráfico da semana, [[Detalhes]] lista cada ida e volta dos cofrinhos: o dia, se guardou ou retirou, qual cofrinho e o valor. Retirada de cofrinho de conta (com "Dia" no nome) diz se pagou a conta ou foi pra outros fins. Só vira "pagou a conta" se, em até 24 horas, teve um pagamento marcado como Gasto fixo.
 - Pra dizer o destino de uma retirada, toque em "outros fins" ou "pra quê?" nos [[Detalhes]], escreva (ex.: Viagem) e toque em [[Salvar]]. Dá pra usar o mesmo destino nas outras retiradas da semana.
 - [[Cofrinhos]]: o que está guardado, com meta e histórico.
@@ -297,7 +297,7 @@ O valor entra sozinho, mas às vezes o Falcon não sabe do que se trata. Esses f
 - [[Planejamento financeiro]] e [[Educação financeira]] ainda estão em construção.
 - O agente não faz pagamento nem Pix. O Falcon só registra.
 
-# 🐷 Cofrinhos, reserva e investir | js/plano-cofre.js js/cofres.js js/raio-x.js
+# 🐷 Cofrinhos, reserva e investir | js/plano-cofre.js js/cofres.js js/rendimento.js js/raio-x.js
 (organizar os cofrinhos, valor da reserva e a ordem antes de investir)
 Cofrinho é dinheiro separado com um destino. A ordem do Falcon é: primeiro as contas, depois a reserva, e só então o mercado financeiro.
 ## A ordem antes de investir
@@ -338,8 +338,16 @@ O Falcon entende o cofrinho pelo nome. Vale pros criados aqui e pros que vêm do
 1. Conecte o Mercado Pago e abra a aba [[Cofrinhos]]. Os que tiveram movimento aparecem sozinhos.
 2. Toque no nome de cada um pra abrir. No campo [[Saldo]], ponha quanto tem agora e toque em [[Salvar]]. É uma vez só.
 3. Dali pra frente, cada valor guardado ou tirado no Mercado Pago muda o saldo aqui.
-- O rendimento não vem pela conexão. Por isso o saldo daqui fica um pouco menor que o de lá. De vez em quando, use [[✅ Conferir saldos]].
+- O rendimento não vem pela conexão. O Falcon calcula sozinho (veja Rendimento automático, logo abaixo).
 - O saldo é um número só: o último valor informado, mais o que entrou, menos o que saiu. A meta usa esse mesmo saldo.
+## Rendimento automático
+1. Na aba [[Cofrinhos]], toque em [[Dizer quanto rendem]]. Escolha a taxa que aparece no Mercado Pago, como 115% do CDI, e toque em [[Salvar]]. Vale pra todos os cofrinhos.
+2. Algum rende diferente? Abra ele, toque em [[✏️ Rendimento]] e ponha a taxa dele. Dá pra dizer até quanto de saldo vale, até que dia e se tem condição.
+3. Pronto. Todo dia útil o Falcon pega o CDI no Banco Central, calcula sobre o saldo do dia anterior e soma.
+- É estimado. O cofrinho mostra quanto rendeu desde a última conferência e até que dia o CDI saiu. O de hoje só sai no próximo dia útil.
+- Passou do saldo máximo, acabou o prazo ou não cumpriu a condição: essa parte rende 100% do CDI.
+- "Se tirar tudo hoje" mostra o valor já sem o Imposto de Renda, que cai só sobre o que rendeu: 22,5% até 180 dias, 20% até 360, 17,5% até 720 e 15% depois. O saldo de cima não desconta nada.
+- Mudar a taxa vale do dia em diante. [[Usar a regra geral]] volta pra taxa de todos, e [[Esse cofrinho não rende]] desliga só nele.
 ## Conferir saldos com o banco
 1. Na aba [[Cofrinhos]], toque em [[✅ Conferir saldos]]. Aparecem todos, com o valor que o Falcon tem.
 2. Ponha o valor do Mercado Pago em cada um. Pode deixar vazio o que não quiser conferir.

@@ -10407,6 +10407,17 @@ input:autofill { background: var(--bg) !important; color: var(--text) !important
 #cf-ov .cf-conf-item label small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
 #cf-ov .cf-conf-pe { position: sticky; bottom: 0; margin: 0 -2px; padding: 12px 2px; background: var(--card); border-top: 1px solid var(--border); }
 #cf-ov .cf-ajuste { margin: 8px 0; }
+/* (02/01/2027) Rendimento automático */
+#cf-ov .cf-rende { padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; font-size: 14px; }
+#cf-ov .cf-rende-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#cf-ov .cf-rende-top .cf-saldo-bt { flex: none; margin: 0; }
+#cf-ov .cf-rende-tx { margin-top: 8px; line-height: 1.5; }
+#cf-ov .cf-rende-tx small { color: var(--muted); }
+#cf-ov .cf-rende-form .fd-btn { height: 46px; margin-top: 6px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+#cf-ov .cf-rende-form .cf-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+#cf-ov .cf-rende-form .cf-lbl small { font-weight: 400; color: var(--muted); }
+#cf-ov .cf-rende-form label.cf-plano-lembrar { flex-direction: row; align-items: center; }
+#cf-ov .cf-rende-form label.cf-plano-lembrar input { width: auto; height: auto; }
 #cf-ov .cf-ajuste > small { display: block; margin-bottom: 6px; font-size: 13px; }
 #cf-ov .cf-ajuste-grande > small { color: #f59e0b; }
 #cf-ov .cf-ajuste .cf-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }

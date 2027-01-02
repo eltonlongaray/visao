@@ -2,7 +2,7 @@
 // (02/01/2027, Élton) Identidade do cofrinho: cada um tem um id fixo, e o nome é só um apelido que pode mudar.
 // Antes o Falcon reconhecia pelo nome: mudou no Mercado Pago, nascia um repetido e o saldo antigo parava.
 // Tudo aqui é conta pura, em cima de fin_raiox.dados (testes/cofres). Nada apaga transação.
-//   cofres = { [id]: { nome, nomes: [todos os que já teve], apelido?, conta?, conferido?, ajustes: [{ em, de, para, motivo }] } }
+//   cofres = { [id]: { nome, nomes: [todos os que já teve], apelido?, conta?, conferido?, rende?, ajustes: [{ em, de, para, motivo, rendeu? }] } }
 //   saldos['cofre:'+nome], planos_cofre, cofres_metas, cofres_sem_meta e cofres_ocultos continuam pelo nome ATUAL
 //   cofres_copia = { em, dados }: como tudo estava antes da identidade (pra poder voltar)
 //   cofres_juntados = [{ em, fica, foi, antes }]: cada junção guarda os dois como eram (pra desfazer)
@@ -94,11 +94,13 @@ export const MOTIVOS = { rendimento: 'Rendimento', faltou: 'Movimento que faltou
 export const ehGrande = (de, para) => de !== null && Math.abs(cent(para - de)) > Math.max(2, Math.abs(de) * 0.02);
 export const motivoProvavel = (de, para) => ehGrande(de, para) ? 'faltou' : cent(para - de) > 0 ? 'rendimento' : 'correcao';
 // de = o que o Falcon mostrava (null = não informado) · guardado = data → quanto entrou desde ela · plano = o real (com o saldo)
-export function ajustar(d, nome, { de, para, motivo, guardado, plano, hoje, agora = new Date().toISOString(), conferiu = true }) {
+export function ajustar(d, nome, { de, para, motivo, rendeu = 0, guardado, plano, hoje, agora = new Date().toISOString(), conferiu = true }) {
   const id = registrar(d, nome), c = d.cofres[id], k = PRE + c.nome, mudou = de === null || para === null || Math.abs(cent(para - de)) > 0.005;
   d.saldos = { ...(d.saldos || {}) };
   if (para === null) delete d.saldos[k]; else d.saldos[k] = { valor: cent(para), em: agora };
-  if (mudou) c.ajustes = [...(c.ajustes || []), { em: agora, de: de === null ? null : cent(de), para: para === null ? null : cent(para), motivo: para === null ? 'parou' : de === null ? 'inicial' : motivo || motivoProvavel(de, para) }].slice(-200);
+  // rendeu = o rendimento estimado que já estava no saldo desde a última conferência: fica anotado junto
+  const re = rendeu >= 0.005 ? { rendeu: cent(rendeu) } : {};
+  if (mudou || re.rendeu) c.ajustes = [...(c.ajustes || []), { em: agora, de: de === null ? null : cent(de), para: para === null ? null : cent(para), motivo: para === null ? 'parou' : de === null ? 'inicial' : !mudou ? 'conferiu' : motivo || motivoProvavel(de, para), ...re }].slice(-200);
   if (conferiu && para !== null) c.conferido = agora;
   // O valor da semana sai do saldo: mudou o saldo, divide de novo o que falta. A falta até aqui continua.
   if (mudou && para !== null && plano && guardado) {
@@ -128,7 +130,7 @@ export function juntar(d, fica, foi, nome, agora = new Date().toISOString()) {
   const novo = nome || ea.c.nome, e = copia(ea);
   e.c = { ...ea.c, nome: novo, nomes: [...new Set([...(ea.c.nomes || []), ea.c.nome, ...(eb.c.nomes || []), eb.c.nome])],
     ajustes: [...(ea.c.ajustes || []), ...(eb.c.ajustes || [])].sort((x, y) => x.em.localeCompare(y.em)) };
-  delete e.c.conta; const dono = novo === eb.c.nome ? eb.c : ea.c; if (dono.conta !== undefined) e.c.conta = dono.conta; if (eb.c.apelido) e.c.apelido = true;
+  delete e.c.conta; const dono = novo === eb.c.nome ? eb.c : ea.c; if (dono.conta !== undefined) e.c.conta = dono.conta; if (eb.c.apelido) e.c.apelido = true; if (!e.c.rende && eb.c.rende) e.c.rende = copia(eb.c.rende);
   // Saldo: vale o que foi informado por último. Meta: a de quem fica; se não tem, a do outro.
   e.saldo = [ea.saldo, eb.saldo].filter(Boolean).sort((x, y) => String(y.em).localeCompare(String(x.em)))[0];
   const m = ea.planos_cofre || ea.cofres_metas ? ea : eb;

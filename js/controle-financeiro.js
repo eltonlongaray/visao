@@ -34,6 +34,7 @@ import * as PU from './pet-uber.js?v=20261214f';
 import { usaApp } from './raio-x.js';
 import * as PC from './plano-cofre.js';
 import * as CO from './cofres.js';
+import * as RD from './rendimento.js';
 import { lerTransacoes, salvarTransacao, apagarTransacao, contasUsadas, paraMovimento, negocioManual } from './transacoes.js';
 
 const _esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -117,7 +118,7 @@ export async function abrirControle({ aba, excluir, cofre } = {}) {
     sc.querySelectorAll('.cf-campos.aberto').forEach(x => { if (x !== f) { x.reset(); x.classList.remove('aberto'); } });
     f.classList.add('aberto'); _saldoAberto = f.dataset.cfSaldoSalvar;
   });
-  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = ''; _hist = null; _planoAberto = ''; _excluindo = ''; _detAberto = false; _praId = ''; _confer = false; _nomeando = ''; _juntando = null;
+  _aba = aba || 'transacoes'; _filtro = 'todas'; _form = null; _cacheMp = {}; _cacheMan = {}; _saidasMp = null; _uberBusca = null; _uberSobra = null; _mexidos = new Set(); _j = null; _saldoAberto = ''; _hist = null; _planoAberto = ''; _excluindo = ''; _detAberto = false; _praId = ''; _confer = false; _nomeando = ''; _juntando = null; _rendeAberto = ''; _cdi = null;
   _p = periodo(localStorage.getItem('falcon_mp_tipo') === 'semana' ? 'semana' : 'mes', diaISO(new Date()));
   _pintarAbas();
   await _carregarBase();
@@ -263,6 +264,7 @@ async function _carregarPeriodo() {
   const itens = todos.filter(i => { const d = dataEfetiva(i, m); return d >= _p.ini && d <= _p.fim; });
   const mesItens = _p.tipo === 'semana' ? todos.filter(i => dataEfetiva(i, m).slice(0, 7) === mesRef) : null;
   _j = { itens, mesItens, mesRef, todos, crus, desde, cortado: mpResp.some(j => j.total > (j.itens || []).length), erros };
+  _buscarCdi();
   _sal = _calcSaldos(todos);
   lista.classList.remove('cf-carregando');
   if (!_escrevendoCofre(lista)) _pintarLista();
@@ -412,14 +414,20 @@ function _quando(i) {
   if (c && diaISO(c) === i.manual.data) return c.getTime();
   const [y, m, d] = i.manual.data.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime();
 }
-function _calcSaldos(todos, saldos = _saldos) {
+function _calcSaldos(todos, saldos = _saldos, dados = _rx) {
   const _fimDeHoje = new Date().setHours(23, 59, 59, 999);
   const porConta = {};
   for (const i of todos) for (const [c, d] of _efeitos(i)) (porConta[c] ||= []).push({ i, d, t: _quando(i) });
-  const porItem = {}, atual = {};
+  const porItem = {}, atual = {}, rend = {}, hoje = diaISO(new Date());
   for (const [c, ancora] of Object.entries(saldos)) {
     const T = Date.parse(ancora.em), V = Number(ancora.valor) || 0;
     const movs = (porConta[c] || []).sort((a, b) => a.t - b.t || String(a.i.id).localeCompare(String(b.i.id)));
+    // (02/01/2027) Rendimento estimado: um lançamento por dia útil, no começo do dia, desde a última conferência
+    if (c.startsWith('cofre:') && _cdi) {
+      rend[c] = RD.rendimentos({ valor: V, em: ancora.em, movs, cdi: _cdi.serie, hoje, regra: dia => _regraDe(c.slice(6), dia, dados) });
+      for (const x of rend[c]) movs.push({ i: { id: 'rende:' + c + x.dia }, d: x.v, t: Date.parse(x.dia + 'T00:00:01') });
+      movs.sort((a, b) => a.t - b.t || String(a.i.id).localeCompare(String(b.i.id)));
+    }
     const ate = movs.filter(x => x.t <= T).reduce((s, x) => s + x.d, 0);   // o que já tinha acontecido quando informou
     let acum = 0, ateHoje = 0;
     for (const x of movs) {
@@ -430,7 +438,7 @@ function _calcSaldos(todos, saldos = _saldos) {
     // (28/12) Lançamento com data à frente (semana/mês que vem) só mexe no saldo de agora quando o dia chegar
     atual[c] = V + ateHoje - ate;
   }
-  return { porItem, atual };
+  return { porItem, atual, rend };
 }
 async function _salvarSaldo(conta, valor, motivo) {
   const d = _rx = await MP.mexerDados(d => {
@@ -1004,8 +1012,14 @@ function _detalhesHtml(idas) {
 // "Retirou pra viagem", "Retirou pra outros fins": soma por destino, só dos cofrinhos de conta
 function _destinosHtml(itens) {
   const por = new Map();
-  for (const x of itens) { if (x.ok) continue; const n = _praDe(x) || 'outros fins', k = PC.normal(n), a = por.get(k) || { n, v: 0 }; a.v += x.v; por.set(k, a); }
-  return [...por.values()].map(a => `🐷 Retirou das contas pra ${_esc(a.n)} <b>${brl(a.v)}</b>`);
+  for (const x of itens) { if (x.ok) continue; const n = _praDe(x) || 'outros fins', k = PC.normal(n), a = por.get(k) || { n, v: 0, de: new Set() }; a.v += x.v; a.de.add(x.nome); por.set(k, a); }
+  return [...por.values()].map(a => `🐷 Retirou das contas pra ${_esc(a.n)}${_deQuais(a.de)} <b>${brl(a.v)}</b>`);
+}
+// (02/01/2027, Élton) O nome no lugar da soma: cada conta paga numa linha, e de quais cofrinhos saiu o resto
+const _deQuais = ns => { const l = [...ns]; return l.length ? ` (${_esc(l.slice(0, 4).join(', '))}${l.length > 4 ? ` e mais ${l.length - 4}` : ''})` : ''; };
+function _pagouHtml(itens) {
+  const por = new Map(); for (const x of itens) if (x.ok) por.set(x.nome, (por.get(x.nome) || 0) + x.v);
+  return [...por].filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]).map(([n, v]) => `🐷 Pagou a conta ${_esc(n)} <b>${brl(v)}</b>`);
 }
 function _idasCofrinhos(per, m, itensConta) {
   const limpa = n => String(n).replace(/\s*-\s*dia\b.*$/i, '').trim(), sem = c => String(c || '').replace(/^cofre:/, '');
@@ -1105,7 +1119,7 @@ function _graficoHtml() {
   // (17/12, Élton) Reserva no resultado da semana: guardar sai da conta e tirar entra (as barras seguem
   // só com ganho e gasto de verdade). Embaixo, quanto de cada reserva ficou guardado sobre o que ganhou.
   const at = fatias[2], porRes = {};
-  let guard = 0, tirou = 0, investiu = 0, resgInv = 0, aporte = 0, devolveu = 0, cofG = 0, cofT = 0, somaG = 0, somaT = 0; const linRes = {};
+  let guard = 0, tirou = 0, investiu = 0, resgInv = 0, aporte = 0, devolveu = 0, cofG = 0, cofT = 0, somaG = 0, somaT = 0; const linRes = {}, cofGn = new Set(), cofTn = new Set();
   for (const i of _j.todos) {
     if (i.status !== 'approved') continue; const d = dataEfetiva(i, m); if (d < at.per.ini || d > at.per.fim) continue;
     // (17/12, Élton) Dinheiro teu que foi pro negócio sai da conta; o que o negócio te devolve no Pix entra
@@ -1114,7 +1128,7 @@ function _graficoHtml() {
     if (!i.manual && i.tipo === 'gasto' && _cat(i) === 'investimento') { investiu += Number(i.valor) || 0; porRes.__inv = (porRes.__inv || 0) + (Number(i.valor) || 0); continue; }
     // (02/01, Élton) Reserva de verdade (segurança, oportunidade ou cofrinho com meta) aparece pelo NOME; o resto, mesmo
     // com "Reserva" no nome, soma em "outros cofres". Só muda a linha: o resultado é o mesmo.
-    const poe = (nome, v) => { if (_ehReservaReal(nome)) { const a = linRes[PC.normal(nome)] ||= { nome, g: 0, t: 0 }; if (v > 0) a.t += v; else a.g -= v; } else if (v > 0) cofT += v; else cofG -= v; };
+    const poe = (nome, v) => { if (_ehReservaReal(nome)) { const a = linRes[PC.normal(nome)] ||= { nome, g: 0, t: 0 }; if (v > 0) a.t += v; else a.g -= v; } else if (v > 0) { cofT += v; cofTn.add(nome); } else { cofG -= v; cofGn.add(nome); } };
     const mc = _movCofre(i);
     if (mc) { const nm = i.manual?.tipo === 'gasto' ? String(i.manual.conta).slice(6) : i.cofre; if (mc > 0) somaT += mc; else somaG -= mc; poe(nm, mc); continue; }
     const mv = _movReserva(i); if (!mv) continue;
@@ -1130,7 +1144,7 @@ function _graficoHtml() {
   // (17/12, Élton) Quanto do que ganhou no período ficou em cada reserva (tirar mais do que guardou dá negativo)
   const gTot = at.g, resTot = porRes;
   const pct = v => `${v < 0 ? '−' : ''}${Math.round(Math.abs(v) / gTot * 100)}%`, pct2 = r => `${r < 0 ? '−' : ''}${Math.round(Math.abs(r) * 100)}%`;
-  const mov = [...Object.values(linRes).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).flatMap(x => [x.g > 0.005 && `🐷 Guardou em ${_esc(x.nome)} <b>${brl(x.g)}</b>`, x.t > 0.005 && `🐷 Retirou de ${_esc(x.nome)} <b>${brl(x.t)}</b>`]), investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou em outros cofres <b>${brl(cofG)}</b>`, cofT && `🐷 Retirou de outros cofres <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, desvio.pagou > 0.005 && `🐷 Pagou contas <b>${brl(desvio.pagou)}</b>`, ..._destinosHtml(desvio.itens)].filter(Boolean);
+  const mov = [...Object.values(linRes).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).flatMap(x => [x.g > 0.005 && `🐷 Guardou em ${_esc(x.nome)} <b>${brl(x.g)}</b>`, x.t > 0.005 && `🐷 Retirou de ${_esc(x.nome)} <b>${brl(x.t)}</b>`]), investiu && `📈 Investiu <b>${brl(investiu)}</b>`, resgInv && `📈 Resgatou do investimento <b>${brl(resgInv)}</b>`, cofG && `🐷 Guardou em outros cofres${_deQuais(cofGn)} <b>${brl(cofG)}</b>`, cofT && `🐷 Retirou de outros cofres${_deQuais(cofTn)} <b>${brl(cofT)}</b>`, aporte && `💼 Pôs no negócio <b>${brl(aporte)}</b>`, devolveu && `↩️ O negócio te devolveu <b>${brl(devolveu)}</b>`, ..._pagouHtml(desvio.itens), ..._destinosHtml(desvio.itens)].filter(Boolean);
   // (28/12, Élton) Botão Detalhes: cada ida e volta dos cofrinhos (data, guardou ou retirou, cofre, valor, pra quê)
   const idas = _idasCofrinhos(at.per, m, desvio.itens);
   const detCofre = _detalhesHtml(idas);
@@ -1275,6 +1289,7 @@ function _abrirPlano(nome) {
 }
 // Liga os formulários de meta da tela (sem meta, os campos já ficam à vista em cada cofrinho)
 function _ligarPlanos() {
+  _ov.querySelectorAll('.cf-rende-form').forEach(f => datasDoFalcon(f));
   _ov.querySelectorAll('.cf-plano-form').forEach(f => {
     datasDoFalcon(f); _contaDoPlano(f);
     f.addEventListener('input', () => _contaDoPlano(f)); f.addEventListener('change', () => _contaDoPlano(f));
@@ -1344,8 +1359,12 @@ async function _abrirHist(nome, mais = false) {
     const alvo = 'cofre:' + PC.normal(nome), itens = [];
     for (const i of CO.comNomes(_rx, [...mp.flatMap(j => j.itens || []), ...man.flat().map(t => paraMovimento(t).item)]))
       for (const [c, v] of _efeitos(i)) if (PC.normal(c) === alvo) itens.push({ i, v });
-    for (const aj of CO.cofres(_rx)[CO.idDe(_rx, nome)]?.ajustes || []) if (aj.para !== null && diaISO(new Date(aj.em)).slice(0, 7) >= h.de) itens.push({ aj });
-    const qd = x => x.aj ? Date.parse(x.aj.em) : _quando(x.i);
+    for (const aj of CO.cofres(_rx)[CO.idDe(_rx, nome)]?.ajustes || []) if (aj.para !== null && aj.motivo !== 'conferiu' && diaISO(new Date(aj.em)).slice(0, 7) >= h.de) itens.push({ aj });
+    // Rendimento estimado: uma linha por mês desde a última conferência (o de antes está anotado em cada ajuste)
+    const porMes = {}; for (const x of _sal?.rend?.['cofre:' + nome] || []) { const m = porMes[x.dia.slice(0, 7)] ||= { v: 0 }; m.v += x.v; m.ate = x.dia; }
+    for (const x of Object.values(porMes)) if (x.ate.slice(0, 7) >= h.de && x.v >= 0.005) itens.push({ re: { em: x.ate + 'T00:00:01', v: x.v } });
+    for (const aj of CO.cofres(_rx)[CO.idDe(_rx, nome)]?.ajustes || []) if (aj.rendeu >= 0.005 && diaISO(new Date(aj.em)).slice(0, 7) >= h.de) itens.push({ re: { em: aj.em, v: aj.rendeu } });
+    const qd = x => x.re ? Date.parse(x.re.em) - 1 : x.aj ? Date.parse(x.aj.em) : _quando(x.i);
     itens.sort((a, b) => qd(b) - qd(a));
     Object.assign(h, { itens, carregando: false, cortado: mp.some(j => j.total > (j.itens || []).length) });
   } catch (e) { Object.assign(h, { carregando: false, erro: e.message }); }
@@ -1354,7 +1373,8 @@ async function _abrirHist(nome, mais = false) {
 function _histHtml(nome) {
   const h = _hist?.nome === nome ? _hist : null;
   if (!h) return '';
-  const linha = ({ i, v, aj }) => {
+  const linha = ({ i, v, aj, re }) => {
+    if (re) return `<div class="cf-hist"><span><b>Rendimento estimado</b><small>até ${diaISO(new Date(re.em)).split('-').reverse().join('/')} · CDI do Banco Central</small></span><b class="mp-v-mais">+${brl(re.v)}</b></div>`;
     if (aj) {
       const dif = aj.de === null ? null : aj.para - aj.de, q = diaISO(new Date(aj.em)).split('-').reverse().join('/');
       return `<div class="cf-hist"><span><b>${dif === null ? 'Saldo informado' : 'Ajuste'}</b><small>${q}${dif === null ? '' : ' · ' + (CO.MOTIVOS[aj.motivo] || 'Correção')}</small></span><b class="${dif > 0 ? 'mp-v-mais' : ''}">${dif === null ? brl(aj.para) : `${dif > 0 ? '+' : '−'}${brl(Math.abs(dif))}`}</b></div>`;
@@ -1466,7 +1486,7 @@ function _garantir(d) { if (!d.cofres && CO.comecar(d, _nomesDosMovs(_j?.crus ||
 function _ajustar(d, nome, para, motivo) {
   _garantir(d);
   const ok = _j && !_j.cortado && !_j.erros.length;
-  CO.ajustar(d, nome, { de: _saldoDe(nome), para, motivo, guardado: x => PC.guardadoNoCofre(_j.todos, nome, x), plano: ok ? _planoReal(nome) : null, hoje: diaISO(new Date()) });
+  CO.ajustar(d, nome, { de: _saldoDe(nome), para, motivo, rendeu: (_sal?.rend?.['cofre:' + nome] || []).reduce((a, x) => a + x.v, 0), guardado: x => PC.guardadoNoCofre(_j.todos, nome, x), plano: ok ? _planoReal(nome) : null, hoje: diaISO(new Date()) });
 }
 // Primeira vez: cópia de segurança, um id pra cada cofrinho, e saldo e meta viram um número só.
 async function _identificar(crus, completo) {
@@ -1484,7 +1504,7 @@ async function _identificar(crus, completo) {
 }
 // O saldo informado manda. Sem saldo, vale o que a meta já sabia (foi a pessoa que disse).
 function _unirSaldoEMeta(d, itens) {
-  const atual = _calcSaldos(itens, d.saldos || {}).atual, hoje = diaISO(new Date()), agora = new Date().toISOString();
+  const atual = _calcSaldos(itens, d.saldos || {}, d).atual, hoje = diaISO(new Date()), agora = new Date().toISOString();
   for (const [nome, salvo] of Object.entries(d.planos_cofre || {})) {
     const g = x => PC.guardadoNoCofre(itens, nome, x), p = PC.comecoReal(salvo, g), k = 'cofre:' + nome, daMeta = Math.round(((p.ja || 0) + g(p.ini)) * 100) / 100;
     if (!(k in atual)) { if (p.ja !== undefined) CO.ajustar(d, nome, { de: null, para: Math.max(0, daMeta), agora, conferiu: false }); continue; }
@@ -1507,8 +1527,8 @@ function _novoNomeHtml() {
 }
 // Como fica depois de juntar: faz a junção numa cópia e calcula o saldo
 function _previaJuntar(fica, foi) {
-  const d = JSON.parse(JSON.stringify({ cofres: _rx.cofres, saldos: _saldos, planos_cofre: _planos() }));
-  CO.juntar(d, fica, foi); const nome = d.cofres[fica].nome, v = _calcSaldos(CO.comNomes(d, _j.crus), d.saldos).atual['cofre:' + nome];
+  const d = JSON.parse(JSON.stringify({ cofres: _rx.cofres, rende_geral: _rendeGeral(), saldos: _saldos, planos_cofre: _planos() }));
+  CO.juntar(d, fica, foi); const nome = d.cofres[fica].nome, v = _calcSaldos(CO.comNomes(d, _j.crus), d.saldos, d).atual['cofre:' + nome];
   return { nome, saldo: v === undefined ? null : Math.round(v * 100) / 100 };
 }
 function _juntarFormHtml(fica, foi, titulo, sugerido) {
@@ -1574,7 +1594,7 @@ async function _mexerIdentidade(fn, nomes, msg) {
   let erro = '', extra = [];
   _rx = await MP.mexerDados(d => { _garantir(d); const r = fn(d); if (typeof r === 'string') erro = r; else if (Array.isArray(r)) extra = r; });
   _saldos = _rx.saldos || {}; if (erro) { showToast(erro, 'error'); return false; }
-  _tipos(); _nomeando = ''; _juntando = null; _saldoAberto = ''; _planoAberto = ''; _hist = null; _excluindo = '';
+  _tipos(); _nomeando = ''; _juntando = null; _saldoAberto = ''; _planoAberto = ''; _hist = null; _excluindo = ''; _rendeAberto = '';
   const lista = _ov?.querySelector('#cf-lista'); if (lista) lista.dataset.de = '';   // já salvou: pode repintar por cima do formulário
   await _carregarPeriodo();
   const todos = [...new Set([...nomes, ...extra].filter(Boolean))], conhecidos = [...todos, ...Object.keys(_planos())];
@@ -1647,6 +1667,90 @@ async function _salvarIdentidade(e) {
   return true;
 }
 
+// === (02/01/2027, Élton) 📈 RENDIMENTO AUTOMÁTICO (a conta fica em rendimento.js) ===
+let _cdi = null, _rendeAberto = '';   // _rendeAberto = '__geral' ou o nome do cofrinho
+const GERAL = '__geral', _rendeGeral = (d = _rx) => d?.rende_geral || null;
+const _regraDe = (nome, dia, d = _rx) => RD.regraDoDia(_rendeGeral(d), CO.cofres(d)[CO.idDe(d, nome)]?.rende, dia);
+const _movsDe = (nome, itens = _j?.todos || []) => itens.flatMap(i => _efeitos(i).filter(([c]) => c === 'cofre:' + nome).map(([, d]) => ({ t: _quando(i), d })));
+// Busca o CDI no fundo: a tela abre com o que já tinha, e refaz as contas quando ele chega
+function _buscarCdi() {
+  _cdi ||= RD.cdiGuardado();
+  const ems = Object.entries(_saldos).filter(([c]) => c.startsWith('cofre:')).map(([, s]) => diaISO(new Date(s.em))).sort(), ov = _ov;
+  if (!ems.length || !(_rendeGeral() || Object.values(CO.cofres(_rx)).some(c => c.rende))) return;
+  RD.lerCdi(ems[0]).then(c => {
+    const mudou = JSON.stringify(c.serie) !== JSON.stringify(_cdi.serie) || !!c.erro !== !!_cdi.erro; _cdi = c;
+    if (!mudou || _ov !== ov || !_j) return;
+    _sal = _calcSaldos(_j.todos); const l = _ov.querySelector('#cf-lista'); if (!_escrevendoCofre(l) && !_form && !l.contains(document.activeElement)) _pintarLista();
+  });
+}
+function _regraTxt(r) {
+  if (!r) return 'Rendimento não calculado'; if (!(r.pct > 0)) return 'Não rende';
+  return `${String(r.pct).replace('.', ',')}% do CDI${r.pct > RD.PADRAO && r.ate && diaISO(new Date()) > r.ate ? ', prazo terminou: 100%' : r.condicao && r.cumpre === false ? ', sem a condição: 100%' : ''}`;
+}
+// Linha no cartão: quanto rende, quanto já rendeu desde a conferência e quanto sai líquido
+function _rendeHtml(nome) {
+  if (_rendeAberto === nome) return _rendeFormHtml(nome);
+  const hoje = diaISO(new Date()), r = _regraDe(nome, hoje), k = 'cofre:' + nome, v = _saldoDe(nome), dias = _sal?.rend?.[k] || [], soma = dias.reduce((a, x) => a + x.v, 0), c = CO.cofres(_rx)[CO.idDe(_rx, nome)];
+  let txt = '';
+  if (r?.pct > 0 && v === null) txt = 'Ponha o saldo ali em cima pra calcular o rendimento.';
+  else if (r?.pct > 0) {
+    const ult = Object.keys(_cdi?.serie || {}).sort().pop(), movs = _movsDe(nome), A = _saldos[k], aj = c?.ajustes || [], L = RD.liquido({ saldo: v, rendeu: RD.rendeuNoSaldo({ ajustes: aj.some(x => x.em === A.em) ? aj : [...aj, { em: A.em, de: null, para: Number(A.valor) || 0, motivo: 'inicial' }], movs, dias }), movs, hoje });
+    txt = `Rendeu <b class="mp-v-mais">${brl(soma)}</b> desde ${_dataBr(diaISO(new Date(_saldos[k].em)))} <small>(estimado${ult ? `, CDI até ${_dataBr(ult)}` : ''})</small>${_cdi?.erro ? '<br>⚠️ O Banco Central não respondeu agora. Tento de novo depois.' : ''}${v > 0 ? `<br>Se tirar tudo hoje: <b>${brl(L.liquido)}</b> <small>(Imposto de Renda de ${brl(L.ir)})</small>` : ''}`;
+  }
+  return `<div class="cf-rende"><div class="cf-rende-top"><span>📈 ${_regraTxt(r)}</span><button class="cf-saldo-bt" data-cf-rende="${_esc(nome)}" type="button">✏️ Rendimento</button></div>${txt ? `<div class="cf-rende-tx">${txt}</div>` : ''}</div>`;
+}
+const _PRONTOS = nome => [['100% do CDI', { pct: 100 }], ['115% até R$ 5 mil', { pct: 115, teto: 5000, condicao: 'Depositar R$ 1.000 por mês' }], ['120% até R$ 10 mil', { pct: 120, teto: 10000, condicao: 'Assinar o Meli+' }], ...(/virada/i.test(nome) ? [['130% da virada', { pct: 130, teto: 5000, ate: '2027-02-11' }]] : [])];
+function _rendeFormHtml(nome) {
+  const geral = nome === GERAL, hoje = diaISO(new Date()), propria = !geral && CO.cofres(_rx)[CO.idDe(_rx, nome)]?.rende, r = (geral ? RD.regraDoDia(_rendeGeral(), null, hoje) : _regraDe(nome, hoje)) || {};
+  return `<form class="cf-novo-form cf-rende-form" data-cf-rende-form="${_esc(nome)}" autocomplete="off">
+      <div class="mp-res-tit">📈 ${geral ? 'Quanto os cofrinhos rendem?' : 'Quanto esse cofrinho rende?'}</div>
+      <p class="mp-nota">Veja no Mercado Pago, embaixo do nome do cofrinho.</p>
+      <div class="cf-chips cf-bancos">${_PRONTOS(nome).map(([t], i) => `<button class="cf-chip" data-cf-rende-pronto="${i}" type="button">${t}</button>`).join('')}</div>
+      <label><span class="cf-lbl">Porcentagem do CDI</span><input name="pct" inputmode="decimal" maxlength="6" placeholder="Ex.: 115" value="${r.pct > 0 ? String(r.pct).replace('.', ',') : ''}"></label>
+      <label><span class="cf-lbl">Até quanto de saldo? <small>(opcional)</small></span><input class="rx-valor" name="teto" inputmode="decimal" placeholder="R$ 0,00" value="${r.teto ? brl(r.teto) : ''}"></label>
+      <div><span class="cf-lbl">Vale até quando? <small>(opcional)</small></span><input type="date" name="ate" value="${_esc(r.ate || '')}" aria-label="Vale até quando"><button class="mt-link-mini" data-cf-rende-semdata type="button">Sem data</button></div>
+      <label><span class="cf-lbl">Tem condição? <small>(opcional)</small></span><input name="condicao" maxlength="80" placeholder="Ex.: depositar R$ 1.000 por mês" value="${_esc(r.condicao || '')}"></label>
+      <label class="cf-plano-lembrar"><input type="checkbox" name="cumpre"${r.cumpre === false ? '' : ' checked'}><span>Estou cumprindo a condição</span></label>
+      <small class="mp-nota">Passou do saldo máximo, acabou o prazo ou não cumpriu a condição: essa parte rende 100% do CDI.</small>
+      <div class="cf-bts"><button class="btn-secondary" data-cf-rende-x type="button">Cancelar</button><button class="btn-primary" type="submit">Salvar</button></div>
+      ${propria && !propria[propria.length - 1].geral ? `<button class="mt-link-mini" data-cf-rende-geral type="button">Usar a regra geral</button>` : ''}
+      <button class="mt-link-mini" data-cf-rende-zero type="button">${geral ? 'Não calcular rendimento' : 'Esse cofrinho não rende'}</button></form>`;
+}
+// Na aba: pergunta uma vez; depois fica só a linha com a regra geral
+function _rendeGeralHtml() {
+  if (_rendeAberto === GERAL) return `<div class="mp-res">${_rendeFormHtml(GERAL)}</div>`;
+  const r = RD.regraDoDia(_rendeGeral(), null, diaISO(new Date()));
+  if (!_rendeGeral() && (_novoNomeHtml() || _repetidoHtml())) return '';   // uma pergunta de cada vez
+  if (!_rendeGeral()) return `<div class="mp-res cf-pergunta"><div class="mp-res-tit">📈 Rendimento automático</div><p>O Falcon calcula todo dia útil quanto os teus cofrinhos renderam, com o CDI do Banco Central.</p><div class="cf-bts cf-um"><button class="btn-primary" data-cf-rende="${GERAL}" type="button">Dizer quanto rendem</button></div></div>`;
+  return `<div class="mp-res cf-rende-geral"><div class="cf-rende-top"><span>📈 Regra geral: <b>${_regraTxt(r)}</b></span><button class="cf-saldo-bt" data-cf-rende="${GERAL}" type="button">✏️ Mudar</button></div></div>`;
+}
+async function _salvarRegra(nome, regra) {
+  const hoje = diaISO(new Date());
+  _rx = await MP.mexerDados(d => { _garantir(d); if (nome === GERAL) d.rende_geral = RD.porRegra(d.rende_geral, regra, hoje); else { const c = d.cofres[CO.registrar(d, nome)]; c.rende = RD.porRegra(c.rende, regra, hoje); } });
+  _rendeAberto = ''; _sal = _calcSaldos(_j.todos); _pintarLista(); _buscarCdi(); showToast('Rendimento salvo ✓', 'success');
+}
+async function _cliqueRende(e) {
+  const q = s => e.target.closest(s), a = q('[data-cf-rende]');
+  if (a) { _rendeAberto = a.dataset.cfRende; _nomeando = ''; _juntando = null; _pintarLista(); _ov.querySelector('.cf-rende-form')?.scrollIntoView({ block: 'nearest' }); return true; }
+  if (q('[data-cf-rende-x]')) { _rendeAberto = ''; _pintarLista(); return true; }
+  const p = q('[data-cf-rende-pronto]');
+  if (p) { const f = p.closest('form'), [, r] = _PRONTOS(f.dataset.cfRendeForm)[+p.dataset.cfRendePronto]; f.pct.value = r.pct; f.teto.value = r.teto ? brl(r.teto) : ''; f.ate.value = r.ate || ''; f.ate.dispatchEvent(new Event('change', { bubbles: true })); f.condicao.value = r.condicao || ''; f.querySelectorAll('.cf-chip').forEach(x => x.classList.toggle('active', x === p)); return true; }
+  const sd = q('[data-cf-rende-semdata]'); if (sd) { sd.closest('form').ate.value = ''; return true; }
+  const g = q('[data-cf-rende-geral]'), z = q('[data-cf-rende-zero]');
+  if (g || z) { const b = g || z; b.disabled = true; try { await _salvarRegra(b.closest('form').dataset.cfRendeForm, g ? { geral: true } : { pct: 0 }); } catch (er) { b.disabled = false; showToast(`Não salvou: ${er.message}`, 'error'); } return true; }
+  return false;
+}
+async function _salvarRende(e) {
+  const f = e.target.closest('[data-cf-rende-form]'); if (!f) return false;
+  e.preventDefault();
+  const pct = _num(f.pct.value), teto = _num(f.teto.value), condicao = f.condicao.value.trim(), ate = f.ate.value;
+  if (!(pct > 0 && pct <= 300)) { showToast('Diga a porcentagem do CDI, ex.: 115', 'error'); return true; }
+  const bt = f.querySelector('[type="submit"]'); bt.disabled = true;
+  try { await _salvarRegra(f.dataset.cfRendeForm, { pct, ...(teto > 0 ? { teto } : {}), ...(/^\d{4}-\d{2}-\d{2}$/.test(ate) ? { ate } : {}), ...(condicao ? { condicao, cumpre: f.cumpre.checked } : {}) }); }
+  catch (er) { bt.disabled = false; showToast(`Não salvou: ${er.message}`, 'error'); }
+  return true;
+}
+
 // 🐷 Cofrinhos: saldo de cada cofre + o que guardou e resgatou no período (guardar verde, resgatar branco)
 function _abaCofres() {
   if (_confer) return _conferirHtml();
@@ -1661,13 +1765,14 @@ function _abaCofres() {
   const card = nome => {
     const c = r.cofres[nome] || { guardou: 0, resgatou: 0, conta: MP.ehCofreDeConta(nome) };
     // (29/12, Élton) O nome é o botão retrátil. Fechado mostra o saldo e o aviso do que faltou.
-    const k = 'cofre:' + nome, mexendo = _saldoAberto === k || [_planoAberto, _excluindo, _hist?.nome, _nomeando, _juntando?.nome].includes(nome), aberto = mexendo || _dobraAberta(k, false);
+    const k = 'cofre:' + nome, mexendo = _saldoAberto === k || [_planoAberto, _excluindo, _hist?.nome, _nomeando, _juntando?.nome, _rendeAberto].includes(nome), aberto = mexendo || _dobraAberta(k, false);
     const v = _sal?.atual[k], dv = dividas.find(x => x.nome === nome || PC.normal(x.nome) === PC.normal(nome)), dev = dv ? dv.falta + dv.aporte : 0;
     return `<div class="cf-cofre">
         <button class="cf-dobra-top" data-cf-dobra="${_esc(k)}" type="button" aria-expanded="${aberto}"><span class="mp-item-tx"><b>🐷 ${_esc(nome)}</b><small class="cf-so-fechado">${v != null ? `Saldo <b>${brl(v)}</b>` : 'Saldo não informado'}</small>${dev ? `<small class="cf-so-fechado">⏳ Falta repor ${brl(dev)}</small>` : ''}</span><i class="cf-setas cf-setas-mini" aria-hidden="true">${_setas(aberto)}</i></button>
         <div class="cf-dobra-corpo cf-cofre-corpo"${aberto ? '' : ' hidden'}>
         <small class="cf-cofre-mes">${_doPeriodo()}: guardou <span class="mp-v-mais">${brl(c.guardou)}</span> · ${c.conta ? 'usou' : 'resgatou'} ${brl(c.resgatou)}</small>
         ${_saldoCampo(nome)}
+        ${_rendeHtml(nome)}
         ${c.conta ? '' : _metaBloco(nome)}
         <div class="cf-bts cf-cofre-acoes"><button class="cf-saldo-bt" data-cf-hist="${_esc(nome)}" type="button" aria-expanded="${_hist?.nome === nome}">📋 Histórico ${_hist?.nome === nome ? '▴' : '▾'}</button><button class="cf-saldo-bt" data-cf-nome="${_esc(nome)}" type="button">✏️ Mudar nome</button><button class="cf-saldo-bt" data-cf-juntar="${_esc(nome)}" type="button">🔗 Juntar com outro</button>${_excluindo === nome ? '' : _excluirHtml(nome)}</div>
         ${_nomeando === nome ? _nomeFormHtml(nome) : ''}${_juntando?.nome === nome ? _juntarEscolhaHtml(nome) : ''}
@@ -1681,6 +1786,7 @@ function _abaCofres() {
   return `<small class="mp-nota mp-nota-top">Guardar e resgatar não é ganho nem gasto: é o seu dinheiro mudando de lugar.</small>
     ${_novoNomeHtml() || _repetidoHtml()}
     ${_devendoHtml(dividas)}
+    ${_rendeGeralHtml()}
     <button class="btn-primary cf-add" data-cf-conferir type="button">✅ Conferir saldos</button>
     ${_novoPlanoHtml()}
     ${reservas.length ? `<div class="mp-res"><div class="mp-res-tit">Reservas e objetivos</div>${reservas.map(card).join('')}</div>` : ''}
@@ -2433,13 +2539,13 @@ async function _clique(e) {
     // Fechou o cofrinho: larga o que estava aberto dentro dele, senão ele reabre sozinho
     if (!abrir && k.startsWith('cofre:')) {
       const n = k.slice(6);
-      if (_saldoAberto === k) _saldoAberto = ''; if (_planoAberto === n) _planoAberto = ''; if (_excluindo === n) _excluindo = ''; if (_nomeando === n) _nomeando = ''; if (_juntando?.nome === n) _juntando = null; if (_hist?.nome === n) _hist = null;
+      if (_saldoAberto === k) _saldoAberto = ''; if (_planoAberto === n) _planoAberto = ''; if (_excluindo === n) _excluindo = ''; if (_nomeando === n) _nomeando = ''; if (_rendeAberto === n) _rendeAberto = ''; if (_juntando?.nome === n) _juntando = null; if (_hist?.nome === n) _hist = null;
       _pintarLista();
     }
     return;
   }
   if (e.target.closest('[data-cf-saldo-x]')) { _saldoAberto = ''; _pintarLista(); return; }
-  if (await _cliqueIdentidade(e)) return;
+  if (await _cliqueIdentidade(e) || await _cliqueRende(e)) return;
   const ex = e.target.closest('[data-cf-excluir]');
   if (ex) { _excluindo = ex.dataset.cfExcluir; _pintarLista(); return; }
   if (e.target.closest('[data-cf-excluir-x]')) { _excluindo = ''; _pintarLista(); return; }
@@ -2626,7 +2732,7 @@ async function _mudou(e) {
 }
 
 async function _salvar(e) {
-  if (await _salvarIdentidade(e)) return;
+  if (await _salvarIdentidade(e) || await _salvarRende(e)) return;
   const fpr = e.target.closest('[data-cf-pra-form]');
   if (fpr) {
     e.preventDefault();
