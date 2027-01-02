@@ -250,6 +250,7 @@ Caminho: Home › Organização Financeira › [[Controle financeiro]]. No alto,
 - [[Pessoal]]: resultado do período, saldo das contas, limites e pra onde foi o dinheiro.
 - [[Transações]]: a lista de tudo que entrou e saiu, com filtros.
 - No gráfico, o "Sobrou" ou "Faltou" do alto é ganhos menos gastos, sem contar os cofrinhos. O quadro logo embaixo diz o que o dinheiro guardado fez: se cobriu o que faltou, ou quanto do que sobrou foi guardado e quanto ficou livre.
+- Tirou da Reserva de Segurança (ou de emergência): o gráfico avisa que foi um empréstimo dela pra ela mesma e quanto falta repor. Guardar na mesma reserva vai abatendo, até aparecer que já repôs tudo. Conta desde 28/12/2026. Reserva com outro objetivo no nome, como Férias, não entra.
 - No gráfico da semana, [[Detalhes]] lista cada ida e volta dos cofrinhos: o dia, se guardou ou retirou, qual cofrinho e o valor. Retirada de cofrinho de conta (com "Dia" no nome) diz se pagou a conta ou foi pra outros fins. Só vira "pagou a conta" se, em até 24 horas, teve um pagamento marcado como Gasto fixo.
 - Pra dizer o destino de uma retirada, toque em "outros fins" ou "pra quê?" nos [[Detalhes]], escreva (ex.: Viagem) e toque em [[Salvar]]. Dá pra usar o mesmo destino nas outras retiradas da semana.
 - [[Cofrinhos]]: o que está guardado, com meta e histórico.

@@ -10591,6 +10591,8 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* (17/12, Élton) Reservas num quadradinho, alinhado à esquerda */
 #cf-ov .cf-graf-mais { margin: 10px 0 8px; padding: 9px 12px; border-radius: 10px; background: rgba(74,222,128,.1); color: var(--text); font-size: 13px; line-height: 1.45; text-align: left; }
 #cf-ov .cf-graf-mais b { white-space: nowrap; }
+#cf-ov .cf-graf-mais b.cf-nome { white-space: normal; }
+#cf-ov .cf-graf-mais.cf-graf-repor { background: rgba(245,158,11,.14); }
 #cf-ov .cf-graf-mais.cf-graf-alerta { background: rgba(248,113,113,.12); }
 #cf-ov .cf-graf-mov { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
 #cf-ov .cf-graf-det { align-self: stretch; margin-top: 4px; }
